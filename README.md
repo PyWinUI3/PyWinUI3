@@ -11,7 +11,7 @@
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.0-1479D4?style=flat-square)
-![License](https://img.shields.io/badge/License-GPL--3.0--only-orange?style=flat-square)
+![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
 [![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml)
 [![Build Wheels](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml)
 
@@ -643,7 +643,7 @@ dotnet test host/PyWinUI.Host.Tests/PyWinUI.Host.Tests.csproj -c Release
 
 ## 📄 许可证
 
-本项目基于 [GNU General Public License v3.0](LICENSE) 开源（GPL-3.0-only）。
+本项目基于 [Mozilla Public License 2.0](LICENSE) 开源（MPL-2.0）。
 
 <div align="center">
 

@@ -11,13 +11,13 @@ version = "1.0.0"
 description = "Tkinter-style Python UI library backed by a real WinUI 3 renderer"
 readme = { text = "用 tkinter 的写法，渲染真正的 WinUI 3 界面。详见仓库根目录 README.md。", content-type = "text/markdown" }
 requires-python = ">=3.10"
-license = { text = "GPL-3.0-only" }
+license = { text = "MPL-2.0" }
 keywords = ["winui", "winui3", "windows", "gui", "tkinter", "desktop"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Win32 (MS Windows)",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
     "Operating System :: Microsoft :: Windows :: Windows 10",
     "Operating System :: Microsoft :: Windows :: Windows 11",
     "Programming Language :: Python :: 3",

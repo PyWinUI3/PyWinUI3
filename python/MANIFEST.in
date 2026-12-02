@@ -1,2 +1,5 @@
 # sdist 也要带上宿主构建产物，否则从源码包安装同样缺 exe。
 recursive-include pywinui3/runtime *
+
+# 许可正文随 wheel 分发（根目录 LICENSE 的副本，MPL-2.0 要求分发时附许可）
+include LICENSE
