@@ -1,4 +1,4 @@
-"""D3D11 三维视口：真 GPU 管线，带深度缓冲和着色器。
+"""D3D11 三维视口：真 GPU 管线，带深度缓冲、多种着色器与纹理。
 
 运行：
     python examples/16_viewport3d.py
@@ -7,6 +7,8 @@
 - Win2D 路线每帧由 Python 投影 + 排序 + 下发多边形，面数上千就掉帧
 - 这里 Python 只给一次网格和相机，渲染循环全在宿主里跑，
   面数上限几十万，拖动旋转时不产生任何跨进程流量
+
+本例同时展示：Lambert + 点光源、Blinn-Phong + 棋盘格纹理、无光照贴图。
 """
 
 import math
@@ -47,8 +49,19 @@ viewport = ui.Viewport3D(
     col,
     width=780,
     height=460,
-    mesh={"vertices": _vertices, "indices": _indices, "color": "#4FC3F7"},
+    mesh={"vertices": _vertices, "indices": _indices},
     camera=dict(camera),
+    material={
+        "color": "#4FC3F7",
+        "shading": "phong",
+        "shininess": 48,
+        "specular": 0.7,
+        "specularColor": "#FFFFFF",
+        "light": {
+            "intensity": 0.6,
+            "point": {"x": 0, "y": 2.5, "z": 2, "radius": 9, "intensity": 1.2, "color": "#FFD9A0"},
+        },
+    },
 )
 
 status = ui.Label(
@@ -135,5 +148,48 @@ ui.Label(
     wrap=True,
     foreground="#8A8A8A",
 )
+
+# ---------------------------------------------------------------------------
+# 第二个视口：棋盘格纹理 + 无光照，演示材质切换
+# ---------------------------------------------------------------------------
+ui.Separator(col)
+ui.Label(col, "纹理与着色模型", font_size=15, weight="semibold")
+
+uv = []
+for x, y, z in _vertices:
+    # 球面近似 UV：按顶点方向映射到 0..1
+    u = (math.atan2(z, x) / (2 * math.pi)) + 0.5
+    v = (math.asin(max(-1.0, min(1.0, y))) / math.pi) + 0.5
+    uv.append([u, v])
+
+textured = ui.Viewport3D(
+    col,
+    width=780,
+    height=260,
+    mesh={"vertices": _vertices, "indices": _indices, "uv": uv},
+    camera={"yaw": 20, "pitch": 12, "distance": 4.2, "autoRotate": 18},
+    material={
+        "shading": "unlit",
+        "texture": ui.checker_texture(128, 128, cell=16, color_a="#162E99", color_b="#EDF3FF"),
+        "textureScaleU": 2,
+        "textureScaleV": 2,
+        "background": "#0F1118",
+    },
+)
+
+row3 = ui.Row(col, spacing=12)
+ui.Label(row3, "切换：", font_size=12)
+for label, model in (("Lambert", "lambert"), ("Phong", "phong"), ("无光照", "unlit"), ("法线", "normals")):
+    ui.Button(
+        row3,
+        label,
+        command=lambda m=model: setattr(textured, "material", {
+            "shading": m,
+            "texture": ui.checker_texture(128, 128, cell=16, color_a="#162E99", color_b="#EDF3FF"),
+            "textureScaleU": 2,
+            "textureScaleV": 2,
+        }),
+    )
+
 
 win.mainloop()

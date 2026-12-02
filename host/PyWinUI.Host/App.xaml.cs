@@ -70,13 +70,10 @@ public sealed partial class HostApp : Application
             Title = _silent ? "应用" : "正在加载",
         };
 
-        // 透明 backdrop 必须在 Activate 之前挂上（WinUIEx 的 DWM 接管要赶在
-        // 窗口激活、表面建好之前，否则窗口外缘会留一圈白色底色）。
-        CustomChrome.EnableBackdrop(_window);
-
-        // 无系统标题栏 + 圆角裁剪：标题栏由 FormRenderer 的自绘外壳提供，
-        // 透明是为了让圆角外侧能露出后面的东西（否则四角还是直角底色）。
-        CustomChrome.Enable(_window);
+        // 启动阶段的窗口（加载圈 / 加载失败）用**原生系统标题栏**：
+        // 不调 CustomChrome.Enable——那个是去掉系统标题栏、改自绘的，
+        // 只给 render 之后 Session.CreateWindow 建的主窗口用。
+        // 启动窗口保留系统标题栏 + 系统边框 + 系统底色，最省事也最稳。
 
         if (_silent)
         {
@@ -96,16 +93,6 @@ public sealed partial class HostApp : Application
             ApplyInitialGeometry(silent: false);
             _window.Activate();
             _windowShown = true;
-
-            // 圆角是 XAML 合成出来的，Activate() 返回时首帧布局还没跑完，
-            // 这一瞬间窗口是直角（或白底）——延后一帧等布局完成，再让 DWM
-            // 把带圆角的结果提交上去，用户就不会看到「先直角后圆角」的跳变。
-            var queue = DispatcherQueue.GetForCurrentThread();
-            queue.TryEnqueue(() =>
-            {
-                (_window?.Content as FrameworkElement)?.UpdateLayout();
-                DwmFlush();
-            });
             HostLog.Write("OnLaunched: window activated");
         }
 
@@ -190,13 +177,6 @@ public sealed partial class HostApp : Application
                 : detail!);
         CenterWindow();
         _window.Activate();
-
-        // 同加载圈：等圆角布局完成再提交合成，避免先显示直角/无底色
-        DispatcherQueue.GetForCurrentThread().TryEnqueue(() =>
-        {
-            (_window.Content as FrameworkElement)?.UpdateLayout();
-            DwmFlush();
-        });
     }
 
     /// <summary>
@@ -242,11 +222,10 @@ public sealed partial class HostApp : Application
 
             appWindow.Resize(new SizeInt32(width, height));
 
-            // 加载阶段这个窗口只是个提示，不该让人最大化或最小化。
-            // 收尾能力由 Session 在收到第一条 render 时恢复。
+            // 加载阶段这个窗口只是个提示：保留系统最小化按钮（默认就是 true），
+            // 但不让最大化/缩放——收尾能力由 Session 在收到第一条 render 时恢复。
             if (!silent && appWindow.Presenter is OverlappedPresenter presenter)
             {
-                presenter.IsMinimizable = false;
                 presenter.IsMaximizable = false;
                 presenter.IsResizable = false;
             }
@@ -316,135 +295,6 @@ public sealed partial class HostApp : Application
     }
 
     /// <summary>
-    /// 启动阶段两个窗口（加载圈 / 加载失败）共用的外壳。
-    ///
-    /// 这两个窗口和首帧后的主窗口走同一条路：CustomChrome 去掉了系统标题栏，
-    /// 自绘标题栏平时由 FormRenderer 在收到 render 时才建——启动阶段还没 render，
-    /// 于是窗口没有标题栏、拖不动也关不掉。这里补一个简版自绘标题栏。
-    /// 同时给内容垫一层带圆角的底色：窗口是真透明的，不垫底文字就飘在桌面上。
-    /// </summary>
-    private FrameworkElement BuildStartupShell(FrameworkElement content, string title)
-    {
-        var dark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        var background = dark
-            ? Color.FromArgb(255, 0x20, 0x20, 0x20)
-            : Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-        var glyphColor = dark
-            ? Color.FromArgb(255, 0xF0, 0xF0, 0xF0)
-            : Color.FromArgb(255, 0x33, 0x33, 0x33);
-
-        // ---- 标题栏 ----
-        var titleBlock = new TextBlock
-        {
-            Text = title,
-            FontSize = 12,
-            Foreground = new SolidColorBrush(glyphColor),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(12, 0, 0, 0),
-        };
-
-        var closeGlyph = new FontIcon
-        {
-            Glyph = "\uE8BB",
-            FontSize = 10,
-            Foreground = new SolidColorBrush(glyphColor),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var closeBox = new Border
-        {
-            Width = 46,
-            Height = WindowChrome.TitleBarHeight,
-            Child = closeGlyph,
-            HorizontalAlignment = HorizontalAlignment.Right,
-        };
-        closeBox.PointerPressed += (_, e) => e.Handled = true;
-        closeBox.PointerReleased += (_, e) =>
-        {
-            e.Handled = true;
-            CloseStartupWindow();
-        };
-
-        var closeButtons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Stretch,
-        };
-        closeButtons.Children.Add(closeBox);
-
-        var bar = new Grid { Height = WindowChrome.TitleBarHeight };
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        Grid.SetColumn(titleBlock, 0);
-        Grid.SetColumn(closeButtons, 1);
-        bar.Children.Add(titleBlock);
-        bar.Children.Add(closeButtons);
-
-        // 手动拖动：PointerPressed 记屏幕坐标与窗口位置，Moved 时 Move。
-        // 不用 WM_NCLBUTTONDOWN：CustomChrome 已把非客户区归零，那条路会失效。
-        bar.PointerPressed += (_, e) =>
-        {
-            e.Handled = true;
-            if (GetCursorPos(out var cursor))
-            {
-                _startupDrag = true;
-                _dragCursor = cursor;
-                _dragWindow = _window?.AppWindow.Position ?? default;
-            }
-        };
-        bar.PointerMoved += (_, _) =>
-        {
-            if (_startupDrag && _window is not null && GetCursorPos(out var cursor))
-            {
-                _window.AppWindow.Move(new PointInt32(
-                    _dragWindow.X + cursor.X - _dragCursor.X,
-                    _dragWindow.Y + cursor.Y - _dragCursor.Y));
-            }
-        };
-        void EndDrag()
-        {
-            _startupDrag = false;
-        }
-        bar.PointerReleased += (_, _) => EndDrag();
-        bar.PointerCaptureLost += (_, _) => EndDrag();
-
-        // ---- 两行：标题栏 + 内容 ----
-        var shell = new Grid
-        {
-            Background = new SolidColorBrush(background),
-            CornerRadius = new CornerRadius(8),
-        };
-        shell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        shell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        Grid.SetRow(bar, 0);
-        Grid.SetRow(content, 1);
-        shell.Children.Add(bar);
-        shell.Children.Add(content);
-        return shell;
-    }
-
-    private bool _startupDrag;
-    private POINT _dragCursor;
-    private PointInt32 _dragWindow;
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct POINT
-    {
-        public int X;
-        public int Y;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out POINT point);
-
-    [DllImport("dwmapi.dll")]
-    private static extern void DwmFlush();
-
-    /// <summary>启动阶段关闭窗口：直接退出进程，Python 侧会因管道断开而收尾。</summary>
-    private void CloseStartupWindow() => Application.Current.Exit();
-
-    /// <summary>
     /// 等待 Python 发来 render 之前的占位界面：居中转圈的加载指示器 + 一行说明。
     /// </summary>
     private FrameworkElement BuildLoadingView()
@@ -474,9 +324,8 @@ public sealed partial class HostApp : Application
         stack.Children.Add(ring);
         stack.Children.Add(caption);
 
-        // 底色和圆角交给 BuildStartupShell：那里同时补了标题栏，
-        // 加载圈窗口和失败页窗口才不会是「一个圈飘在透明窗口上」。
-        return BuildStartupShell(stack, "正在加载");
+        // 原生窗口自带标题栏和底色，内容直接放进去即可
+        return stack;
     }
 
     /// <summary>
@@ -524,8 +373,7 @@ public sealed partial class HostApp : Application
         stack.Children.Add(titleBlock);
         stack.Children.Add(detailBlock);
 
-        // 之前直接返回 StackPanel：窗口透明 + 没有标题栏，
-        // 文字就飘在桌面上、拖不动也关不掉。统一套上启动期外壳。
-        return BuildStartupShell(stack, "加载失败");
+        // 原生窗口自带标题栏和底色，内容直接放进去即可
+        return stack;
     }
 }

@@ -74,6 +74,9 @@ from .extended import (
     TwoPaneView,
     Viewbox,
     Viewport3D,
+    checker_texture,
+    solid_texture,
+    png_texture,
 )
 from .layout import Column, Frame, Grid, Row, Scroll
 from .protocol import PROTOCOL_VERSION
@@ -102,7 +105,7 @@ from .widgets import (
 )
 from .window import Window
 
-__version__ = "1.0.0rc3"
+__version__ = "1.0.0"
 
 
 def dialog(title: str, message: str, kind: str = "info") -> None:
@@ -224,6 +227,9 @@ __all__ = [
     "BorderBox",
     "Viewbox",
     "Viewport3D",
+    "checker_texture",
+    "solid_texture",
+    "png_texture",
     "RelativePanel",
     "TwoPaneView",
     "RefreshContainer",

@@ -94,7 +94,7 @@ Python                          Host
 #### `hello` — 握手
 
 ```json
-{ "op": "hello", "protocol": 1, "client": "pywinui3/1.0.0rc3", "pid": 12345 }
+{ "op": "hello", "protocol": 1, "client": "pywinui3/1.0.0", "pid": 12345 }
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -378,7 +378,7 @@ picker（标题被忽略）。用户取消时回 `ok=false`，`paths` 为空。
 {
   "t": "ready",
   "protocol": 1,
-  "host": "PyWinUI.Host/1.0.0rc3",
+  "host": "PyWinUI.Host/1.0.0",
   "os": { "version": "10.0.19044", "build": 19044 },
   "capabilities": {
     "mica": false,
@@ -531,7 +531,8 @@ Python 侧据此抑制双向绑定回环。
 | `layer` | string | `highest` | 嵌入子窗口的 z 序：`highest` / `lowest`。TOPMOST 对 WS_CHILD 无效，不开放 |
 | `maximizeRequestable` | bool | `false` | 是否启用标题栏最大化按钮并把它交给 Python 回调。**默认禁用**，见下方说明 |
 | `returnButton` | bool | `false` | 在应用图标左边显示返回按钮，点击发 `returnRequested`。兼容拼错的 `RetrunButtom` |
-| `textInputBox` | bool | `false` | 在标题右侧显示带放大镜图标的输入框，发 `textInputChanged` / `textInputSubmitted`。兼容 `TextInputBox` |
+| `textInputBox` | bool | `false` | 在标题右侧显示带图标的输入框，发 `textInputChanged` / `textInputSubmitted`。兼容 `TextInputBox` |
+| `textInputIcon` | string | `"\uE721"` | 输入框左侧图标：字形（Segoe Fluent Icons 码点）或图片路径（`.png` / `.jpg` / `.jpeg` / `.ico` / `.bmp` / `.svg`）。空串恢复默认放大镜。与标签页等控件的 `icon` 写法一致 |
 
 窗口尺寸上限（`maxWidth` / `maxHeight`）没有对应字段：`AppWindow` 不提供这个能力，只能靠
 Win32 子类化拦 `WM_GETMINMAXINFO`，代价与收益不成比例。
@@ -552,6 +553,12 @@ Win32 子类化拦 `WM_GETMINMAXINFO`，代价与收益不成比例。
 通过事件交给 Python，自己不改窗口状态。两者都可以在首帧的 `spec` 里给，也可以用
 `patch` 的 `window` 操作在运行期切换（部件始终存在，只切可见性）。任一为真时
 标题栏高度从 32 加到 46，运行期切换同步生效。
+
+`textInputIcon` 的写法和其它控件的 `icon` 属性一致：不带路径分隔符、也不像图片扩展名时
+当成 Segoe Fluent Icons 字形（如 `"\uE721"` 是放大镜、`"\uE71B"` 是文件夹）；带
+`.png` / `.svg` 等扩展名（或含 `\` / `/`）时当成图片文件路径，相对路径按进程工作目录解析。
+SVG 用 `SvgImageSource` 光栅化到 32px，其它图片用 `BitmapImage`。可以在首帧 `spec` 里给，
+也可以用 `patch` 的 `window` 操作在运行期切换。
 
 Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_return_request`，
 `textInputBox=True` 必须注册 `on_text_input` 或 `on_text_changed`，否则 render 时
@@ -1175,6 +1182,85 @@ Python 真的 `bind()` 了对应事件名才往管道推；设置属性如果来
   `zoomFactor`**，只有 `isZoomControlEnabled` 控制用户 Ctrl+滚轮缩放；
 - `addHostObjectToScript`、完整多窗口仍未实现（见第 8 章）。
 
+#### 3.5.6 `Viewport3D` 网格、材质与相机
+
+`Viewport3D` 是 D3D11 渲染节点。Python 只下发场景描述，渲染循环完全在宿主里跑，
+不产生跨进程流量。三个属性都是 `JsonObject`，通过普通 `set` 补丁下发。
+
+**`mesh`（几何）**
+
+| 键 | 类型 | 说明 |
+|---|---|---|
+| `vertices` | 数组 | `[[x, y, z], ...]`，至少 3 个顶点 |
+| `indices` | 数组 | 三角形索引，每 3 个一组 |
+| `uv` | 数组 | 可选，`[[u, v], ...]`，须与 `vertices` 等长；纹理坐标 |
+| `normals` | 数组 | 可选，`[[x, y, z], ...]`，须与 `vertices` 等长；省略时宿主按面法线累加 |
+| `color` | 颜色 | 基础色，兼容旧写法；也可写在 `material.color` |
+| `material` | 对象 | 可选，等价于单独下发 `material` 属性 |
+
+**`material`（材质与光照）**
+
+| 键 | 类型 | 默认 | 说明 |
+|---|---|---|---|
+| `color` | 颜色 | `#4FC3F7` | 基础色（`albedo`）；有纹理时相乘 |
+| `opacity` | 0..1 | 1 | 不透明度，启用 alpha 混合 |
+| `shading` | 字符串或整数 | `lambert` | `lambert` / `phong` / `unlit` / `normals`；整数 0..3 等价 |
+| `ambient` | 0..1 | 0.32 | 环境光灰度；`ambientColor` 可单独指定 RGB |
+| `ambientColor` | 颜色 | 灰度 | 环境光颜色 |
+| `specular` | 0..1 | 0 | 高光强度；`specularColor` 默认白 |
+| `shininess` | 1..512 | 32 | 高光指数，仅 `phong` 生效 |
+| `light` | 对象 | — | 见下 |
+| `texture` | 对象或 `"none"` | — | 见下；`"none"` 移除贴图 |
+| `textureScaleU` / `textureScaleV` | 数 | 1 | 纹理重复次数 |
+| `flat` | 布尔 | true | 平面着色：每个面用法线，锐利棱角不被抹圆；false 用平滑法线 |
+| `skyColor` / `skyIntensity` | 颜色 / 数 | `#8CADDB` / 0.35 | 半球环境光的天空色与强度（背光面层次） |
+| `groundColor` | 颜色 | `#2E3342` | 半球环境光的地面色 |
+| `rim` | 数 | 0.25 | 边缘光强度，勾出背光面轮廓 |
+| `wireframe` | 布尔 | false | 线框模式 |
+| `cull` | 字符串 | `back` | `back` / `front` / `none` |
+| `background` | 颜色 | `#171A21` | 清屏色 |
+
+`light` 对象：
+
+| 键 | 说明 |
+|---|---|
+| `direction` | `[x, y, z]` 平行光方向，默认 `[0.4, -0.7, -0.6]` |
+| `color` | 平行光颜色，默认白 |
+| `intensity` | 平行光强度，0..4，默认 0.68 |
+| `point` | 点光源对象：`{x, y, z, radius, intensity, color}`；`radius <= 0` 表示关闭 |
+
+**`texture` 二进制布局**
+
+纹理以 JSON 数组逐像素传 BGRA 字节，**顶行优先**（宿主上传时翻转到底行）：
+
+```json
+{"width": 128, "height": 128, "data": [B, G, R, A, B, G, R, A, ...]}
+```
+
+长度必须严格等于 `width * height * 4`，尺寸上限 4096×4096。Python 侧提供三个纯标准库助手：
+
+- `ui.checker_texture(width, height, cell, color_a, color_b)` —— 棋盘格
+- `ui.solid_texture(color, width, height)` —— 单色
+- `ui.png_texture(path)` —— 读取 8 位 RGB/RGBA 非隔行 PNG（标准库 `zlib` 解码）
+
+**着色模型**
+
+| 值 | 模型 | 说明 |
+|---|---|---|
+| `lambert` | 兰伯特 | 环境光 + 平行光 + 点光，无高光（默认，兼容旧版） |
+| `phong` | Blinn-Phong | 在兰伯特基础上加高光，受 `specular` / `shininess` 控制 |
+| `unlit` | 无光照 | 直接输出 `albedo × 纹理`，适合贴图展示 |
+| `normals` | 法线可视化 | 把法线编码成 RGB 调试显示，不做光照 |
+
+**`camera`（轨道相机）**
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `yaw` / `pitch` | 0 / 20 | 水平 / 俯仰角（度），`pitch` 夹在 ±89 |
+| `distance` | 3.2 | 相机到原点距离 |
+| `autoRotate` | 0 | 每秒自转角度，宿主按帧推进 |
+| `fov` | 45 | 垂直视场角（度），夹在 10..120 |
+
 ### 3.6 值类型约定
 
 **颜色**接受四种写法：
@@ -1393,8 +1479,8 @@ win.mainloop()
 对应线上流量：
 
 ```
-→ {"op":"hello","protocol":1,"client":"pywinui3/1.0.0rc3","pid":8123}
-← {"t":"ready","protocol":1,"host":"PyWinUI.Host/1.0.0rc3","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
+→ {"op":"hello","protocol":1,"client":"pywinui3/1.0.0","pid":8123}
+← {"t":"ready","protocol":1,"host":"PyWinUI.Host/1.0.0","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
 → {"op":"render","rev":1,"window":{"title":"Demo","width":640,"height":480,"backdrop":"auto"},"root":"n0","nodes":[{"id":"n0","type":"Column","props":{"padding":24,"spacing":12},"children":["n1","n2"]},{"id":"n1","type":"Label","props":{"text":"你好","fontSize":28}},{"id":"n2","type":"Button","props":{"text":"点我"},"events":{"click":"h1"}}]}
 ← {"t":"ack","rev":1}
 ← {"t":"event","id":"n2","event":"click","rev":1,"data":{}}

@@ -20,6 +20,7 @@ _TITLE_BAR_KEYS = {
     "returnbutton": "returnButton",
     "retrunbuttom": "returnButton",
     "textinputbox": "textInputBox",
+    "textinputicon": "textInputIcon",
 }
 
 
@@ -98,6 +99,9 @@ class Window(Widget):
             "text_input_box",
             "textInputBox",
             "TextInputBox",
+            "text_input_icon",
+            "textInputIcon",
+            "TextInputIcon",
             "maximized",
             "scroll",
             "theme",

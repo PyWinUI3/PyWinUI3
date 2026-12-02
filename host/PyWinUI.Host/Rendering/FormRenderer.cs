@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -37,6 +38,9 @@ internal sealed class FormRenderer
     private readonly Dictionary<string, string> _parentOf = new();
 
     private string? _pendingTheme;
+
+    /// <summary>边缘缩放命中条所在层；最大化/嵌入时关掉命中，避免挡内容。</summary>
+    private Grid? _resizeGrips;
 
     /// <summary>当前根节点 id。窗口级事件按它识别「这条事件属于窗口」。</summary>
     private string? _rootId;
@@ -374,6 +378,194 @@ internal sealed class FormRenderer
     private const int WindowTransparentMargin = WindowChrome.TransparentMargin;
 
     /// <summary>
+    /// 调试：把边缘缩放判定带画成半透明红框。
+    ///
+    /// 用环境变量 PYWINUI3_RESIZE_DEBUG=1 打开，正常显示不受影响。
+    /// 位置和宽度都取自 <see cref="WindowChrome"/> 的共享常量，
+    /// 与 CustomChrome 的命中判定完全同源——标出来的就是真在判的范围。
+    /// </summary>
+    private static bool ResizeDebugEnabled =>
+        (Environment.GetEnvironmentVariable("PYWINUI3_RESIZE_DEBUG") ?? "")
+            .Trim().Trim('"') == "1";
+
+    /// <summary>
+    /// 建一层覆盖窗口的调试矩形：可见框线内外各一条带。
+    ///
+    /// 用 Grid 的对齐 + Margin 定位，跟着窗口尺寸自动伸缩：
+    /// 可见边缘在距窗口边 OuterTrim 处，判定带中心就在那里，宽 2*ResizeEdge。
+    /// </summary>
+    private static UIElement BuildResizeDebugOverlay()
+    {
+        var layer = new Grid { IsHitTestVisible = false };
+
+        var brush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 255, 0, 0));
+        var inset = WindowChrome.TransparentMargin;  // 可见框线距窗口边
+        var half = WindowChrome.ResizeEdge;          // 判定带半宽
+        var band = 2 * half;                          // 框线内外各 5px
+        var start = inset - half;                     // 带起点距窗口边
+
+        // 左带：贴左，垂直铺满
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Fill = brush,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Width = band,
+            Margin = new Thickness(start, 0, 0, 0),
+        });
+        // 右带
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Fill = brush,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            Width = band,
+            Margin = new Thickness(0, 0, start, 0),
+        });
+        // 上带
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Fill = brush,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Top,
+            Height = band,
+            Margin = new Thickness(0, start, 0, 0),
+        });
+        // 下带
+        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Fill = brush,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Height = band,
+            Margin = new Thickness(0, 0, 0, start),
+        });
+
+        return layer;
+    }
+
+    /// <summary>
+    /// 带自定义指针的透明命中条。
+    ///
+    /// UIElement.ProtectedCursor 是 protected，元素外部设不了，
+    /// 只能在派生类里赋值——这就是这个子类的唯一用途。
+    /// </summary>
+    private sealed class ResizeGrip : UserControl
+    {
+        private readonly Window _window;
+        private readonly WindowResizer.Edge _edge;
+        private bool _resizing;
+
+        public ResizeGrip(Window window, WindowResizer.Edge edge, InputCursor cursor,
+            double? width, double? height, Thickness margin,
+            HorizontalAlignment ha, VerticalAlignment va)
+        {
+            _window = window;
+            _edge = edge;
+
+            // null 背景不吃鼠标；alpha=0 的画刷透明但可命中
+            Content = new Border
+            {
+                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0)),
+            };
+            ProtectedCursor = cursor;
+            Width = width ?? double.NaN;
+            Height = height ?? double.NaN;
+            Margin = margin;
+            HorizontalAlignment = ha;
+            VerticalAlignment = va;
+
+            // 缩放：手动指针驱动，和标题栏拖动同一套。捕获指针以便拖出命中条后继续收到事件。
+            PointerPressed += (_, e) =>
+            {
+                e.Handled = true;
+                _resizing = true;
+                CapturePointer(e.Pointer);
+                WindowResizer.BeginResize(_window, _edge);
+            };
+            PointerMoved += (_, _) =>
+            {
+                if (_resizing)
+                {
+                    WindowResizer.UpdateResize(_window);
+                }
+            };
+            PointerReleased += (_, e) =>
+            {
+                if (!_resizing)
+                {
+                    return;
+                }
+                _resizing = false;
+                ReleasePointerCapture(e.Pointer);
+                WindowResizer.EndResize(_window);
+            };
+            PointerCaptureLost += (_, _) =>
+            {
+                if (!_resizing)
+                {
+                    return;
+                }
+                _resizing = false;
+                WindowResizer.EndResize(_window);
+            };
+        }
+    }
+
+    /// <summary>
+    /// 边缘缩放命中条：可见框线内外各一条透明带，四条边 + 四个角。
+    ///
+    /// 自绘窗口没有系统边框，鼠标落在边缘时 WinUI3 的 XAML island 会自己
+    /// 处理指针（挂在顶层 HWND 的 WM_NCHITTEST/WM_SETCURSOR 子类收不到），
+    /// 所以缩放命中只能在 XAML 层做：透明带铺在框线上，靠 ProtectedCursor
+    /// 把指针换成方向箭头。拖拽缩放由这些带的 Pointer 事件驱动。
+    ///
+    /// 位置与 <see cref="BuildResizeDebugOverlay"/> 同源，红框压在哪条带就在哪。
+    /// </summary>
+    private Grid BuildResizeGrips()
+    {
+        var layer = new Grid();
+        var inset = WindowChrome.TransparentMargin;
+        var half = WindowChrome.ResizeEdge;
+        var band = 2 * half;   // 框线内外各 5px
+        var start = inset - half;
+
+        // 带子本身只改指针；四个角后加，盖在两条边之上，斜角指针才生效。
+        var we = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
+        var ns = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth);
+        var nwse = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthwestSoutheast);
+        var nesw = InputSystemCursor.Create(InputSystemCursorShape.SizeNortheastSouthwest);
+
+        // 左 / 右
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Left, we, band, null,
+            new Thickness(start, 0, 0, 0), HorizontalAlignment.Left, VerticalAlignment.Stretch));
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Right, we, band, null,
+            new Thickness(0, 0, start, 0), HorizontalAlignment.Right, VerticalAlignment.Stretch));
+        // 上 / 下
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Top, ns, null, band,
+            new Thickness(0, start, 0, 0), HorizontalAlignment.Stretch, VerticalAlignment.Top));
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Bottom, ns, null, band,
+            new Thickness(0, 0, 0, start), HorizontalAlignment.Stretch, VerticalAlignment.Bottom));
+
+        // 四角：横竖各加 10px 补偿，角更好选中。
+        // 方块以框线角为中心向四周扩：起点退 cornerPad，尺寸 = band + 2*cornerPad。
+        // 后添加，压在两条边之上，斜角指针才生效。
+        const int cornerPad = 10;
+        var cornerSize = band + 2 * cornerPad;
+        var cornerStart = start - cornerPad;
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.TopLeft, nwse, cornerSize, cornerSize,
+            new Thickness(cornerStart, cornerStart, 0, 0), HorizontalAlignment.Left, VerticalAlignment.Top));
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.TopRight, nesw, cornerSize, cornerSize,
+            new Thickness(0, cornerStart, cornerStart, 0), HorizontalAlignment.Right, VerticalAlignment.Top));
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.BottomLeft, nesw, cornerSize, cornerSize,
+            new Thickness(cornerStart, 0, 0, cornerStart), HorizontalAlignment.Left, VerticalAlignment.Bottom));
+        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.BottomRight, nwse, cornerSize, cornerSize,
+            new Thickness(0, 0, cornerStart, cornerStart), HorizontalAlignment.Right, VerticalAlignment.Bottom));
+
+        return layer;
+    }
+
+    /// <summary>
     /// 建好窗口外壳（自绘标题栏 + 内容区），只建一次。
     ///
     /// 用常驻外壳而不是每次 render 重新包一层，是因为标题栏要保留状态：
@@ -434,7 +626,27 @@ internal sealed class FormRenderer
         _shell = shell;
         _outerFrame = root;
         _innerFrame = inner;
-        _window.Content = root;
+
+        // 边缘缩放命中条 + 可选调试红框，都盖在内容之上。
+        // 只在顶层窗口铺：嵌入子窗口由父窗口管几何，不自己缩放。
+        if (!_embedded)
+        {
+            _resizeGrips = BuildResizeGrips();
+            var content = new Grid();
+            content.Children.Add(root);
+            content.Children.Add(_resizeGrips);
+            if (ResizeDebugEnabled)
+            {
+                // 红框画在最上面，纯显示、不吃鼠标
+                content.Children.Add(BuildResizeDebugOverlay());
+                HostLog.Write("[debug] 缩放判定带已用红色矩形标出");
+            }
+            _window.Content = content;
+        }
+        else
+        {
+            _window.Content = root;
+        }
 
         // 窗口状态（最大化 / 嵌入）变了就要重算外观
         UpdateChrome();
@@ -512,6 +724,13 @@ internal sealed class FormRenderer
 
         var margin = (_embedded || maximized) ? 0 : WindowTransparentMargin;
         _outerFrame.Padding = new Thickness(margin);
+
+        // 最大化时窗口铺满工作区、没有透明边，也不能缩放：
+        // 命中条整层关掉，免得透明带挡住全屏内容、指针乱变箭头。
+        if (_resizeGrips is not null)
+        {
+            _resizeGrips.IsHitTestVisible = !maximized;
+        }
 
         var radius = CornerRadiusForWindow();
         _innerFrame.CornerRadius = new CornerRadius(radius);
@@ -737,16 +956,19 @@ internal sealed class FormRenderer
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        var inputIcon = new FontIcon
+        // 图标和普通控件一致：字形 / png / jpg / ico / bmp / svg 都能用。
+        // IconSourceElement 把 IconSource 变成可放进 Grid 的 UIElement。
+        var inputIcon = new IconSourceElement
         {
-            Glyph = "\uE721",
-            FontSize = 12,
-            Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8A)),
+            IconSource = CreateTitleInputIconSource(),
+            Width = 16,
+            Height = 16,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(9, 0, 0, 0),
             IsHitTestVisible = false,
         };
+        _titleInputIcon = inputIcon;
 
         // 宽度不写死：放在 Star 列里，随标题栏剩下的空间伸缩。
         // 高度固定 32，在 46 的加高标题栏里垂直居中。
@@ -968,6 +1190,22 @@ internal sealed class FormRenderer
     }
 
     /// <summary>
+    /// <summary>
+    /// 标题栏输入框的图标源：字形走 FontIconSource 并着色，图片走 IconResolver
+    /// （和 TabView 等控件同一套）；空串回到默认放大镜。
+    /// </summary>
+    private IconSource? CreateTitleInputIconSource()
+    {
+        var icon = string.IsNullOrWhiteSpace(_textInputIcon) ? "\uE721" : _textInputIcon;
+        var source = IconResolver.ResolveSource(icon, _warn);
+        if (source is FontIconSource glyph)
+        {
+            glyph.FontSize = 12;
+            glyph.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x8A, 0x8A, 0x8A));
+        }
+        return source;
+    }
+
     /// 按 window spec 显隐标题栏上的返回按钮和输入框。
     ///
     /// 两者始终建好，只切 Visibility——这样 configure() 改属性时不必重建
@@ -992,6 +1230,13 @@ internal sealed class FormRenderer
         if (_titleInputHost is not null && _titleInputHost.Visibility != inputVisibility)
         {
             _titleInputHost.Visibility = inputVisibility;
+        }
+
+        // 输入框图标可自定义（字形 / 图片）；空串回到默认放大镜。
+        if (_titleInputIcon is not null && _appliedInputIcon != _textInputIcon)
+        {
+            _appliedInputIcon = _textInputIcon;
+            _titleInputIcon.IconSource = CreateTitleInputIconSource();
         }
 
         // 任一扩展部件打开，标题栏从 32 加高到 46：
@@ -1796,11 +2041,20 @@ internal sealed class FormRenderer
     /// <summary>标题栏输入框本体，供运行期读写文本。</summary>
     private TextBox? _titleInput;
 
+    /// <summary>标题栏输入框左侧图标，供运行期换图标。</summary>
+    private IconSourceElement? _titleInputIcon;
+
     /// <summary>标题栏是否显示返回按钮。</summary>
     private bool _returnButton;
 
     /// <summary>标题栏是否显示输入框。</summary>
     private bool _textInputBox;
+
+    /// <summary>标题栏输入框左侧图标；缺省用放大镜。字形或图片文件路径。</summary>
+    private string _textInputIcon = "\uE721";
+
+    /// <summary>已经应用到图标元素上的值，避免每次 ApplyTitleBarOptions 都重建。</summary>
+    private string _appliedInputIcon = "\uE721";
 
     /// <summary>
     /// 最大化是否交给 Python 回调处理。
@@ -1849,6 +2103,7 @@ internal sealed class FormRenderer
                 ?? ValueParsers.AsBool(props["RetrunButtom"]),
             TextInputBox = ValueParsers.AsBool(props["textInputBox"])
                 ?? ValueParsers.AsBool(props["TextInputBox"]),
+            TextInputIcon = ValueParsers.AsString(props["textInputIcon"]),
             Minimizable = ValueParsers.AsBool(props["minimizable"]),
             Maximizable = ValueParsers.AsBool(props["maximizable"]),
             Maximized = ValueParsers.AsBool(props["maximized"]),
@@ -1892,6 +2147,12 @@ internal sealed class FormRenderer
                 _textInputBox = textInputBox;
             }
 
+            if (spec.TextInputIcon is { } textInputIcon)
+            {
+                // 空串恢复默认放大镜（CreateTitleInputIconSource 里兜底）
+                _textInputIcon = textInputIcon;
+            }
+
             ApplyTitleBarOptions();
 
             if (Embedded)
@@ -1915,16 +2176,21 @@ internal sealed class FormRenderer
 
             if (spec.Width is { } width || spec.Height is { } height)
             {
+                // 声明尺寸是**可见内容区**大小，不是 HWND 大小。
+                // 自绘外壳四周有 TransparentMargin 的透明边（最大化时变 0），
+                // 所以 HWND 要把这圈加回去，内容区才等于用户声明的尺寸。
+                // 补偿量和声明尺寸同为 DIP，一起乘 scale 换成物理像素。
                 var current = appWindow.Size;
+                var chrome = 2 * WindowTransparentMargin;
                 var pixelWidth = spec.Width is { } w
-                    ? (int)Math.Round(w * scale)
+                    ? (int)Math.Round((w + chrome) * scale)
                     : current.Width;
                 var pixelHeight = spec.Height is { } h
-                    ? (int)Math.Round(h * scale)
+                    ? (int)Math.Round((h + chrome) * scale)
                     : current.Height;
 
                 appWindow.Resize(new SizeInt32(pixelWidth, pixelHeight));
-                HostLog.Write($"[window] resized to {pixelWidth}x{pixelHeight}");
+                HostLog.Write($"[window] resized to {pixelWidth}x{pixelHeight} (chrome {chrome} added)");
             }
 
             if (appWindow.Presenter is OverlappedPresenter presenter)

@@ -624,6 +624,16 @@ internal sealed class Session
                 // 上游误判渲染成功（错误页被当成正常界面）。只有成功才回执。
                 if (context.Renderer.Render(render))
                 {
+                    // main 复用的是 App.xaml.cs 启动时那扇窗口：加载阶段它是原生系统
+                    // 标题栏（圈 + 失败页都靠它）。必须等 Render 成功、自绘外壳建好后
+                    // 再摘系统标题栏——早了会出现「系统栏已摘、自绘栏还没画」的空窗，
+                    // 用户看到一瞬没标题栏。非 main 窗口在 CreateWindow 里已做过。
+                    if (ReferenceEquals(context, _main) && !context.FirstRenderNotified)
+                    {
+                        CustomChrome.EnableBackdrop(context.Window);
+                        CustomChrome.Enable(context.Window);
+                    }
+
                     Send(Outbound.Ack(render.Rev));
 
                     if (!context.FirstRenderNotified)

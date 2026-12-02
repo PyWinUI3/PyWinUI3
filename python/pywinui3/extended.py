@@ -747,26 +747,173 @@ class Canvas2D(Widget):
         self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
 
 
+def checker_texture(
+    width: int = 128,
+    height: int = 128,
+    cell: int = 16,
+    color_a: str = "#FFFFFF",
+    color_b: str = "#C8D8E8",
+) -> dict[str, Any]:
+    """生成棋盘格纹理，返回可直接放进 ``material["texture"]`` 的字典。
+
+    纯 Python 计算，不依赖 PIL。像素自顶行开始按 ``B, G, R, A`` 排列，
+    上传时由宿主翻转成 D3D11 需要的底行优先顺序。
+
+    :param cell: 单格边长（像素），必须为正
+    :param color_a / color_b: 两个交替的 ``#RRGGBB`` 颜色
+    """
+    if width <= 0 or height <= 0 or cell <= 0 or width > 4096 or height > 4096:
+        raise ValueError("纹理尺寸须在 1..4096 之间，cell 须为正")
+
+    def rgb(hex_color: str) -> tuple[int, int, int]:
+        text = hex_color.lstrip("#")
+        if len(text) != 6:
+            raise ValueError(f"颜色须为 #RRGGBB：{hex_color}")
+        return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
+
+    a, b = rgb(color_a), rgb(color_b)
+    data: list[int] = []
+    for y in range(height):
+        row = y // cell
+        for x in range(width):
+            r, g, bl = a if (x // cell + row) % 2 == 0 else b
+            data.extend((bl, g, r, 255))
+    return {"width": width, "height": height, "data": data}
+
+
+def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]:
+    """生成单色纹理，常用于给无贴图网格加一层统一底色。"""
+    text = color.lstrip("#")
+    if len(text) != 6:
+        raise ValueError(f"颜色须为 #RRGGBB：{color}")
+    r, g, b = int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
+    if width <= 0 or height <= 0 or width > 4096 or height > 4096:
+        raise ValueError("纹理尺寸须在 1..4096 之间")
+    return {
+        "width": width,
+        "height": height,
+        "data": [b, g, r, 255] * (width * height),
+    }
+
+
+def png_texture(path: str | Path) -> dict[str, Any]:
+    """读取 PNG 文件为纹理字典（仅标准库，支持 8 位 RGB/RGBA、非隔行）。
+
+    逐行反滤波后转成 ``B, G, R, A`` 字节流；不支持的颜色类型会抛 ``ValueError``。
+    需要更复杂格式（JPEG、16 位、隔行）时，请自行解码后按同样结构传入。
+    """
+    import pathlib
+    import struct
+    import zlib
+
+    raw = pathlib.Path(path).read_bytes()
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("不是 PNG 文件")
+
+    pos = 8
+    width = height = bit_depth = color_type = 0
+    idat = bytearray()
+    while pos + 8 <= len(raw):
+        length = struct.unpack(">I", raw[pos : pos + 4])[0]
+        kind = raw[pos + 4 : pos + 8]
+        chunk = raw[pos + 8 : pos + 8 + length]
+        pos += 12 + length
+        if kind == b"IHDR":
+            width, height, bit_depth, color_type, compression, filtering, interlace = struct.unpack(
+                ">IIBBBBB", chunk[:13]
+            )
+            if compression or filtering or interlace:
+                raise ValueError("仅支持非隔行、标准压缩/滤波的 PNG")
+        elif kind == b"IDAT":
+            idat.extend(chunk)
+        elif kind == b"IEND":
+            break
+
+    if bit_depth != 8 or color_type not in (2, 6):
+        raise ValueError(f"仅支持 8 位 RGB/RGBA 的 PNG（收到 depth={bit_depth}, type={color_type}）")
+
+    channels = 3 if color_type == 2 else 4
+    stride = width * channels
+    decoded = zlib.decompress(bytes(idat))
+    if len(decoded) < (stride + 1) * height:
+        raise ValueError("PNG 数据不完整")
+
+    out: list[int] = []
+    prev = bytearray(stride)
+    offset = 0
+    for _ in range(height):
+        filter_type = decoded[offset]
+        line = bytearray(decoded[offset + 1 : offset + 1 + stride])
+        offset += 1 + stride
+        for i in range(stride):
+            left = line[i - channels] if i >= channels else 0
+            up = prev[i]
+            up_left = prev[i - channels] if i >= channels else 0
+            if filter_type == 1:
+                line[i] = (line[i] + left) & 0xFF
+            elif filter_type == 2:
+                line[i] = (line[i] + up) & 0xFF
+            elif filter_type == 3:
+                line[i] = (line[i] + (left + up) // 2) & 0xFF
+            elif filter_type == 4:
+                p = left + up - up_left
+                pa, pb, pc = abs(p - left), abs(p - up), abs(p - up_left)
+                predictor = left if pa <= pb and pa <= pc else (up if pb <= pc else up_left)
+                line[i] = (line[i] + predictor) & 0xFF
+            elif filter_type != 0:
+                raise ValueError(f"未知 PNG 滤波类型 {filter_type}")
+        for x in range(width):
+            r, g, b = line[x * channels], line[x * channels + 1], line[x * channels + 2]
+            a = line[x * channels + 3] if channels == 4 else 255
+            out.extend((b, g, r, a))
+        prev = line
+
+    return {"width": width, "height": height, "data": out}
+
+
 class Viewport3D(Widget):
-    """D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器。
+    """D3D11 三维视口：真 GPU 管线，可切换着色模型、材质与纹理。
 
     与 :class:`Canvas2D` 的区别是「谁来算」：
 
     - ``Canvas2D`` 每帧由 Python 投影、排序、下发多边形，面数上限几百
-    - ``Viewport3D`` 只把网格和相机交出去，渲染循环完全在宿主里跑，
+    - ``Viewport3D`` 只把网格、材质和相机交出去，渲染循环完全在宿主里跑，
       面数上限几十万，且不产生跨进程流量
 
-    ``mesh`` 是单个网格：
+    ``mesh`` 支持：
 
     ::
 
-        {"vertices": [[x, y, z], ...], "indices": [0, 1, 2, 0, 2, 3, ...], "color": "#4FC3F7"}
+        {
+            "vertices": [[x, y, z], ...],
+            "indices": [0, 1, 2, ...],
+            "uv": [[u, v], ...],        # 可选，纹理坐标
+            "normals": [[x, y, z], ...], # 可选，省略则按面法线累加
+            "color": "#4FC3F7",          # 基础色（兼容旧写法）
+        }
+
+    ``material`` 支持：
+
+    - ``color`` / ``opacity``：基础色与不透明度
+    - ``shading``：``"lambert"``（默认）/ ``"phong"`` / ``"unlit"`` / ``"normals"``
+    - ``ambient``（0..1 灰度）或 ``ambientColor``（``#RRGGBB``）
+    - ``specularColor`` / ``specular``（高光强度）/ ``shininess``（1..512）
+    - ``light``：``{"direction": [x,y,z], "intensity": 0.68, "color": "#FFFFFF",
+      "point": {"x":0,"y":2,"z":0,"radius":5,"intensity":1,"color":"#FFFFFF"}}``
+    - ``texture``：:func:`checker_texture` / :func:`solid_texture` / :func:`png_texture`
+      返回的字典；传 ``"none"`` 移除贴图
+    - ``textureScaleU`` / ``textureScaleV``：纹理重复次数
+    - ``flat``：平面着色（默认 true，锐利棱角不被抹圆）；false 用平滑法线
+    - ``skyColor`` / ``skyIntensity`` / ``groundColor``：半球环境光，给背光面层次
+    - ``rim``：边缘光强度，勾出背光面轮廓
+    - ``wireframe``：线框模式；``cull``：``"back"`` / ``"front"`` / ``"none"``
+    - ``background``：清屏色
 
     ``camera`` 是轨道相机（绕原点）：
 
     ::
 
-        {"yaw": 30, "pitch": 20, "distance": 4, "autoRotate": 0}
+        {"yaw": 30, "pitch": 20, "distance": 4, "autoRotate": 0, "fov": 45}
 
     ``autoRotate`` 为每秒自转角度，0 表示不自转。
     """
@@ -778,12 +925,15 @@ class Viewport3D(Widget):
         master: Any,
         mesh: dict[str, Any] | None = None,
         camera: dict[str, Any] | None = None,
+        material: dict[str, Any] | None = None,
         **kwargs: Any,
     ):
         if mesh is not None:
             kwargs["mesh"] = mesh
         if camera is not None:
             kwargs["camera"] = camera
+        if material is not None:
+            kwargs["material"] = material
         super().__init__(master, **kwargs)
 
 

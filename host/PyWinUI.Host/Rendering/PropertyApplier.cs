@@ -930,51 +930,7 @@ internal sealed class PropertyApplier
     /// 也接受本地图片路径（.png / .jpg / .ico / .bmp / .svg）。
     /// 传空字符串表示去掉图标。
     /// </summary>
-    private IconSource? BuildTabIcon(string? icon)
-    {
-        if (string.IsNullOrWhiteSpace(icon))
-        {
-            return null;
-        }
-
-        var looksLikePath = icon.Contains('\\') || icon.Contains('/')
-            || new[] { ".png", ".jpg", ".jpeg", ".ico", ".bmp", ".svg" }
-                .Any(ext => icon.EndsWith(ext, StringComparison.OrdinalIgnoreCase));
-
-        if (!looksLikePath)
-        {
-            return new FontIconSource { Glyph = icon, FontSize = 16 };
-        }
-
-        try
-        {
-            var path = Path.IsPathRooted(icon) ? icon : Path.GetFullPath(icon);
-            if (!File.Exists(path))
-            {
-                _warn($"icon 文件不存在: {path}");
-                return null;
-            }
-
-            // SVG 要用 SvgImageSource，BitmapImage 不解码矢量图。
-            // 固定栅格化成 32px：图标槽是 16 逻辑像素，32 能覆盖 200% DPI，
-            // 又不至于像无尺寸 SVG 那样按自然大小撑出巨大位图。
-            ImageSource source = Path.GetExtension(path).Equals(
-                ".svg", StringComparison.OrdinalIgnoreCase)
-                ? new SvgImageSource(new Uri(path))
-                {
-                    RasterizePixelWidth = 32,
-                    RasterizePixelHeight = 32,
-                }
-                : new BitmapImage(new Uri(path));
-
-            return new ImageIconSource { ImageSource = source };
-        }
-        catch (Exception ex)
-        {
-            _warn($"icon 加载失败: {ex.Message}");
-            return null;
-        }
-    }
+    private IconSource? BuildTabIcon(string? icon) => IconResolver.ResolveSource(icon, _warn);
 
     private void ApplyButtonText(FrameworkElement element, string text)
     {

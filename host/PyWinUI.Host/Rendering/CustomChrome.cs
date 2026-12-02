@@ -89,30 +89,25 @@ internal static class CustomChrome
         _uiCompositor = compositor;
     }
 
-    private const uint WM_MOVE = 0x0003;
-
-    [DllImport("user32.dll", EntryPoint = "PostMessageW")]
-    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
     /// <summary>
-    /// 强制发一次「原地移动」通知。
+    /// 首帧落地后把窗口向左上角各挪 50px。
     ///
-    /// 窗口加载完成、首帧落地时，框架那边的状态往往还没跟上——最大化图标
-    /// 是不是该切、圆角该不该去掉、拖动的基准在哪，都是在这之后才定的。
-    /// 发一次 WM_MOVE 让它把这些重新算一遍。
-    ///
-    /// 消息里不带任何实际位移，窗口**不会真的动**，只是通知「位置变了」
-    /// （Windows 内部就是这么用它的）。
+    /// 原来这里发一个不带位移的 WM_MOVE，只为让框架重算最大化图标、圆角、
+    /// 拖动基准。现在改成真实移动：位置真变了，系统照样发 WM_MOVE，
+    /// 重算照做，同时按用户要求往左上挪 50px（物理像素）。
     /// </summary>
     public static void NotifyMove(Window window)
     {
         var hwnd = WindowNative.GetWindowHandle(window);
-        if (hwnd == IntPtr.Zero)
+        if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var rect))
         {
             return;
         }
 
-        PostMessage(hwnd, WM_MOVE, IntPtr.Zero, IntPtr.Zero);
+        const int shift = 50;
+        SetWindowPos(hwnd, IntPtr.Zero,
+            rect.Left - shift, rect.Top - shift, 0, 0,
+            SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
     // ---- 系统版本 ----
@@ -325,6 +320,15 @@ internal static class CustomChrome
     [DllImport("dwmapi.dll")]
     private static extern int DwmFlush();
 
+    /// <summary>
+    /// 强制 DWM 把当前这一轮合成提交掉。
+    ///
+    /// SetWindowRgn 改的是窗口区域，但 DWM 是异步合成的——不 flush 的话，
+    /// 裁剪要慢窗口一帧才生效：拖得快时每帧位移大，滞后的那一圈就宽，
+    /// 表现就是白边随拖动速度变宽。改完尺寸/裁剪后必须等这一帧提交。
+    /// </summary>
+    internal static void FlushComposition() => DwmFlush();
+
     private const int BLACK_BRUSH = 4;
 
     // ---- Win11 的系统描边与系统圆角 ----
@@ -371,7 +375,7 @@ internal static class CustomChrome
     /// DWM 合成状态一变（焦点切换就会触发），blur behind 配置会被重置，
     /// 窗口随即退回不透明白底——所以每次收到 WM_DWMCOMPOSITIONCHANGED 都要重做。
     /// </summary>
-    private static void ApplyDwmTransparency(IntPtr hwnd)
+    internal static void ApplyDwmTransparency(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero)
         {
@@ -429,7 +433,7 @@ internal static class CustomChrome
     /// 区域就按旧尺寸裁好了——窗口随后变大，区域却还是小的，
     /// 表现就是「初始化时窗口缩成一团，最小化再还原就好了」。
     /// </summary>
-    private static void ApplyOuterTrim(IntPtr hwnd, int width, int height)
+    internal static void ApplyOuterTrim(IntPtr hwnd, int width, int height)
     {
         if (hwnd == IntPtr.Zero)
         {
@@ -467,6 +471,9 @@ internal static class CustomChrome
         // WindowChrome.OuterTrim 是 DIP（XAML 的 Padding 按 DIP 布局），
         // 而 SetWindowRgn / WM_SIZE 的宽高都是物理像素。高 DPI 下必须换算，
         // 否则裁的边比 XAML 留的透明边宽（或窄），边框线就错位。
+        //
+        // 只裁最外 10px 遮 DWM 脏边。缩放命中条铺在 TransparentMargin(50px)
+        // 的框线上，离这 10px 远得很，不会被裁掉。
         var trim = DipsToPixels(hwnd, WindowChrome.OuterTrim);
         if (width <= trim * 2 || height <= trim * 2)
         {

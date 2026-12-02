@@ -104,10 +104,20 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           PREFIX="本版本由 CI/CD 自动构建。"
+          # rc / beta / alpha 等带后缀的 tag 是预发布；纯 vX.Y.Z 是正式版。
+          # 预发布标成正式版会让 pip 用户误装到测试版，反之正式版标成预发布
+          # 则不会出现在 GitHub「最新发布」里——两边都要按 tag 正确区分。
+          case "$TAG" in
+            *rc*|*beta*|*alpha*|*a[0-9]*|*b[0-9]*) PRERELEASE=1 ;;
+            *) PRERELEASE=0 ;;
+          esac
+
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            # rc / beta 等 v* tag 都是预发布，标成正式版会让 pip 用户误装到
-            # 测试版（GitHub 也会把它放进「最新发布」）。
-            gh release create "$TAG" --title "$TAG" --generate-notes --prerelease
+            if [ "$PRERELEASE" = "1" ]; then
+              gh release create "$TAG" --title "$TAG" --generate-notes --prerelease
+            else
+              gh release create "$TAG" --title "$TAG" --generate-notes
+            fi
           fi
           body="$(gh release view "$TAG" --json body -q .body)"
           new_body="$body"
@@ -115,7 +125,11 @@ jobs:
             "$PREFIX"*) ;;  # 已有前缀，不重复添加
             *) new_body="$(printf '%s\n\n%s' "$PREFIX" "$body")" ;;
           esac
-          # 无论新建还是已存在，都强制标记为预发布：重推同名 tag 时
-          # create 分支不会走，必须靠 edit 才能修正历史遗留的正式版标记。
-          gh release edit "$TAG" --notes "$new_body" --prerelease
+          # 无论新建还是已存在，都按 tag 显式设定标记：重推同名 tag 时
+          # create 分支不会走，必须靠 edit 才能修正历史遗留的标记。
+          if [ "$PRERELEASE" = "1" ]; then
+            gh release edit "$TAG" --notes "$new_body" --prerelease
+          else
+            gh release edit "$TAG" --notes "$new_body" --latest
+          fi
           gh release upload "$TAG" dist/*.whl --clobber

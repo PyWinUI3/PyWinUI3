@@ -46,6 +46,12 @@ public sealed class WindowSpec
     /// </summary>
     public bool? TextInputBox { get; set; }
 
+    /// <summary>
+    /// 标题栏输入框左侧的图标字形（Segoe Fluent Icons 的码点字符串）。
+    /// 缺省或空串用默认的放大镜（\uE721）。
+    /// </summary>
+    public string? TextInputIcon { get; set; }
+
     public bool? Minimizable { get; set; }
     public bool? Maximizable { get; set; }
 

@@ -591,8 +591,18 @@ internal static class ExtendedProperties
 
                 return false;
 
+            case "material":
+                // D3D 视口的材质：着色模型 / 颜色 / 纹理 / 光照
+                if (e is SwapChainPanel materialViewport && v is JsonObject material)
+                {
+                    Viewport3DSupport.SetMaterial(materialViewport, material);
+                    return true;
+                }
+
+                return false;
+
             case "camera":
-                // D3D 视口的轨道相机：yaw / pitch / distance
+                // D3D 视口的轨道相机：yaw / pitch / distance / fov
                 if (e is SwapChainPanel cameraViewport && v is JsonObject camera)
                 {
                     Viewport3DSupport.SetCamera(cameraViewport, camera);

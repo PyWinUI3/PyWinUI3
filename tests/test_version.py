@@ -28,8 +28,8 @@ class TestVersionConsistency(unittest.TestCase):
         assert m is not None
         version = m.group(1)
 
-        # README 顶部版本表 + 安装链接
-        self.assertIn(f"| **版本 / 许可** | {version} ·", self.readme)
+        # README 顶部版本徽章 + 安装链接
+        self.assertIn(f"version-{version}-", self.readme)
         self.assertIn(f"releases/download/v{version}/pywinui3-{version}-py3-none-win_amd64.whl", self.readme)
 
         # 协议标识

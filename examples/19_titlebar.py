@@ -128,7 +128,7 @@ def main() -> None:
     status = ui.Label(col, "等待标题栏事件…", font_size=14, foreground="#0F6CBD")
     ui.Separator(col)
 
-    state = {"return": True, "input": True}
+    state = {"return": True, "input": True, "icon": False}
 
     def on_return(_event) -> None:
         # 宿主什么都不会替你做，这里只改状态文字；
@@ -152,6 +152,12 @@ def main() -> None:
         win.configure(text_input_box=state["input"])
         btn_input.configure(text="隐藏输入框" if state["input"] else "显示输入框")
 
+    def toggle_icon() -> None:
+        # 图标写法和其它控件一致：字形或图片路径都能用
+        state["icon"] = not state["icon"]
+        win.configure(text_input_icon="\uE71B" if state["icon"] else "\uE721")
+        btn_icon.configure(text="换回放大镜" if state["icon"] else "换成文件夹")
+
     win.on_return_request(on_return)
     win.on_text_changed(on_changed)
     win.on_text_input(on_submit)
@@ -159,6 +165,7 @@ def main() -> None:
     row = ui.Row(col, spacing=10)
     btn_return = ui.Button(row, "隐藏返回按钮", command=toggle_return, width=132)
     btn_input = ui.Button(row, "隐藏输入框", command=toggle_input, width=116)
+    btn_icon = ui.Button(row, "换成文件夹", command=toggle_icon, width=116)
 
     ui.Label(
         col,
