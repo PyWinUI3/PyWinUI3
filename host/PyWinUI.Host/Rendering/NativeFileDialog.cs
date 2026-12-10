@@ -1,24 +1,26 @@
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace PyWinUI.Host.Rendering;
 
 /// <summary>
-/// IFileDialog 的 COM 定义。
+/// 系统原生文件对话框。
 ///
-/// WinRT 的 FileOpenPicker 不支持设置标题（SetTitle），而系统 IFileDialog 支持。
-/// 这里直接用 COM 调系统对话框：能自定义标题、初始目录、按钮文字，
-/// 外观与 WinRT picker 一致（本来就是同一个对话框）。
+/// 文件选择（open / openMultiple / save）走 comdlg32.GetOpenFileNameW /
+/// GetSaveFileNameW：这就是 explorer 的标准「打开文件」对话框，能自定义标题、
+/// 初始目录、过滤器，且 natively 支持多选（目录\0文件1\0文件2\0\0）。
+/// 文件夹选择（folder）没有对应的 comdlg32 函数，仍走 IFileDialog COM
+/// （FOS_PICKFOLDERS）。
+///
+/// 任何一步失败都抛异常，由 SystemFilePicker 决定要不要回退到 WinRT picker。
 /// </summary>
 internal static class NativeFileDialog
 {
     private const int SIGDN_FILESYSPATH = unchecked((int)0x80058000);
-    private const uint FOS_OVERWRITEPROMPT = 0x00000002;
     private const uint FOS_PICKFOLDERS = 0x00000020;
     private const uint FOS_FORCEFILESYSTEM = 0x00000040;
-    private const uint FOS_ALLOWMULTISELECT = 0x00000200;
 
     private static readonly Guid CLSID_FileOpenDialog = new("DC1C5A9C-E88A-4DDE-A5A1-60F82A20AEF7");
-    private static readonly Guid CLSID_FileSaveDialog = new("C0B4B2E6-3F02-4D65-9C80-FD295E0A41D0");
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct ComdlgFilterSpec
@@ -70,27 +72,6 @@ internal static class NativeFileDialog
     }
 
     [ComImport]
-    [Guid("D57C7288-D4AD-4768-BE02-9D969532D960")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IFileOpenDialog : IFileDialog
-    {
-        void GetResults(out IntPtr array);
-        void GetSelectedFiles(out IntPtr array);
-    }
-
-    [ComImport]
-    [Guid("84BCCB23-389F-4594-A167-B21DA307B2AD")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IFileSaveDialog : IFileDialog
-    {
-        void SetSaveAsItem(IntPtr shellItem);
-        void SetProperties(IntPtr store);
-        void SetCollectedProperties(IntPtr list, int appendDefault);
-        void GetProperties(out IntPtr store);
-        void ApplyProperties(IntPtr item, IntPtr store, IntPtr hwnd, IntPtr sink);
-    }
-
-    [ComImport]
     [Guid("43826D1E-E718-42EE-BC55-A1E261C37BFE")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IShellItem
@@ -102,19 +83,54 @@ internal static class NativeFileDialog
         void Compare(IntPtr item, int hint, out int order);
     }
 
-    [ComImport]
-    [Guid("B63EA76D-1F85-456F-A19C-48159EFA858B")]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    private interface IShellItemArray
+    // ---- comdlg32 的 GetOpenFileNameW / GetSaveFileNameW ----
+    // 文件选择用老牌 comdlg32：标准 explorer 对话框，原生支持多选。
+    // OPENFILENAMEW 的字段顺序与 Win32 头文件严格一致（含末尾三个保留字段）。
+    private const uint OFN_EXPLORER = 0x00080000;
+    private const uint OFN_FILEMUSTEXIST = 0x00001000;
+    private const uint OFN_PATHMUSTEXIST = 0x00000800;
+    private const uint OFN_HIDEREADONLY = 0x00000004;
+    private const uint OFN_ALLOWMULTISELECT = 0x00000200;
+    private const uint OFN_OVERWRITEPROMPT = 0x00000002;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct OPENFILENAMEW
     {
-        void BindToHandler(IntPtr bindCtx, Guid bhid, Guid riid, out IntPtr result);
-        void GetPropertyStore(int flags, Guid riid, out IntPtr result);
-        void GetPropertyDescriptionList(Guid key, Guid riid, out IntPtr result);
-        void GetAttributes(uint mask, out uint attributes);
-        void GetCount(out uint count);
-        void GetItemAt(uint index, out IntPtr item);
-        void EnumItems(out IntPtr enumerator);
+        public uint lStructSize;
+        public IntPtr hwndOwner;
+        public IntPtr hInstance;
+        public IntPtr lpstrFilter;
+        public IntPtr lpstrCustomFilter;
+        public uint nMaxCustFilter;
+        public uint nFilterIndex;
+        public IntPtr lpstrFile;
+        public uint nMaxFile;
+        public IntPtr lpstrFileTitle;
+        public uint nMaxFileTitle;
+        public IntPtr lpstrInitialDir;
+        public IntPtr lpstrTitle;
+        public uint Flags;
+        public ushort nFileOffset;
+        public ushort nFileExtension;
+        public IntPtr lpstrDefExt;
+        public IntPtr lCustData;
+        public IntPtr lpfnHook;
+        public IntPtr lpTemplateName;
+        public IntPtr pvReserved;
+        public uint dwReserved;
+        public uint FlagsEx;
     }
+
+    [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetOpenFileNameW(ref OPENFILENAMEW ofn);
+
+    [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSaveFileNameW(ref OPENFILENAMEW ofn);
+
+    [DllImport("comdlg32.dll")]
+    private static extern uint CommDlgExtendedError();
 
     [DllImport("ole32.dll")]
     private static extern void CoTaskMemFree(IntPtr ptr);
@@ -132,6 +148,10 @@ internal static class NativeFileDialog
     /// 用系统 IFileDialog 显示对话框，支持自定义标题。
     /// 任何一步失败都抛异常，由调用方决定要不要回退到 WinRT picker。
     /// </summary>
+    /// <summary>
+    /// 显示系统原生文件对话框。文件选择走 comdlg32，文件夹选择走 IFileDialog。
+    /// 任何一步失败都抛异常，由 SystemFilePicker 决定要不要回退到 WinRT picker。
+    /// </summary>
     public static FileDialogOutcome Show(
         IntPtr hwnd,
         string mode,
@@ -140,9 +160,158 @@ internal static class NativeFileDialog
         string? filter,
         string? defaultName)
     {
+        return mode == "folder"
+            ? ShowFolder(hwnd, title, initialDir)
+            : ShowComdlg(hwnd, mode, title, initialDir, filter, defaultName);
+    }
+
+    /// <summary>
+    /// 文件选择：comdlg32.GetOpenFileNameW / GetSaveFileNameW。
+    /// openMultiple 靠 OFN_ALLOWMULTISELECT，缓冲区里是"目录\0文件1\0文件2\0\0"。
+    /// </summary>
+    private static FileDialogOutcome ShowComdlg(
+        IntPtr hwnd,
+        string mode,
+        string? title,
+        string? initialDir,
+        string? filter,
+        string? defaultName)
+    {
         var isSave = mode == "save";
-        var clsid = isSave ? CLSID_FileSaveDialog : CLSID_FileOpenDialog;
-        var comType = Type.GetTypeFromCLSID(clsid, throwOnError: true)!;
+        var multi = mode == "openMultiple";
+
+        // 过滤器：把协议的 "*.txt;*.py" 转成 Win32 的 "描述\0*.txt;*.py\0..." 双 NUL 结尾
+        var filterText = BuildFilterString(filter);
+
+        // 多选时缓冲区要够大：路径以 NUL 分隔，64 KB 足够数百个文件。
+        const int bufferChars = 32768;
+        var fileBuffer = Marshal.AllocHGlobal(bufferChars * 2);
+        var filterPtr = Marshal.StringToHGlobalUni(filterText);
+        var titlePtr = string.IsNullOrWhiteSpace(title)
+            ? IntPtr.Zero : Marshal.StringToHGlobalUni(title);
+        var dirPtr = !string.IsNullOrWhiteSpace(initialDir) && Directory.Exists(initialDir)
+            ? Marshal.StringToHGlobalUni(initialDir) : IntPtr.Zero;
+
+        try
+        {
+            // 缓冲区先清零，再用默认名预填（save 模式）
+            for (var i = 0; i < bufferChars; i++)
+            {
+                Marshal.WriteInt16(fileBuffer, i * 2, 0);
+            }
+            if (isSave && !string.IsNullOrWhiteSpace(defaultName))
+            {
+                for (var i = 0; i < defaultName!.Length && i < bufferChars - 1; i++)
+                {
+                    Marshal.WriteInt16(fileBuffer, i * 2, defaultName[i]);
+                }
+            }
+
+            var ofn = new OPENFILENAMEW
+            {
+                lStructSize = (uint)Marshal.SizeOf<OPENFILENAMEW>(),
+                hwndOwner = hwnd,
+                lpstrFilter = filterPtr,
+                lpstrFile = fileBuffer,
+                nMaxFile = bufferChars,
+                lpstrInitialDir = dirPtr,
+                lpstrTitle = titlePtr,
+                Flags = OFN_EXPLORER | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY
+                    | (isSave ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST)
+                    | (multi ? OFN_ALLOWMULTISELECT : 0),
+                nFilterIndex = 1,
+            };
+
+            var ok = isSave ? GetSaveFileNameW(ref ofn) : GetOpenFileNameW(ref ofn);
+            if (!ok)
+            {
+                // CommDlgExtendedError() == 0 表示用户主动取消
+                var err = CommDlgExtendedError();
+                if (err == 0)
+                {
+                    return FileDialogOutcome.Cancelled;
+                }
+                throw new IOException($"comdlg32 文件对话框失败: 0x{err:X8}");
+            }
+
+            // 从缓冲区读出 NUL 分隔的字符串序列（遇空串结束）
+            var parts = new List<string>();
+            var sb = new StringBuilder();
+            for (var i = 0; i < bufferChars; i++)
+            {
+                var ch = (char)Marshal.ReadInt16(fileBuffer, i * 2);
+                if (ch == '\0')
+                {
+                    if (sb.Length == 0)
+                    {
+                        break;
+                    }
+                    parts.Add(sb.ToString());
+                    sb.Clear();
+                }
+                else
+                {
+                    sb.Append(ch);
+                }
+            }
+
+            if (parts.Count == 0)
+            {
+                return FileDialogOutcome.Cancelled;
+            }
+
+            if (parts.Count == 1)
+            {
+                // 单选：缓冲区里就是完整路径
+                return FileDialogOutcome.Selected(parts[0]);
+            }
+
+            // 多选：第一项是目录，后面是文件名（相对目录）
+            var dir = parts[0];
+            var paths = parts.Skip(1).Select(name => Path.Combine(dir, name)).ToList();
+            return paths.Count > 0
+                ? new FileDialogOutcome(true, paths)
+                : FileDialogOutcome.Selected(dir);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(fileBuffer);
+            if (filterPtr != IntPtr.Zero) Marshal.FreeHGlobal(filterPtr);
+            if (titlePtr != IntPtr.Zero) Marshal.FreeHGlobal(titlePtr);
+            if (dirPtr != IntPtr.Zero) Marshal.FreeHGlobal(dirPtr);
+        }
+    }
+
+    /// <summary>
+    /// 把协议过滤器转成 Win32 的 NUL 分隔格式："描述\0*.zip\0所有文件\0*.*\0\0"。
+    /// 协议写法："*.txt;*.py" 或 "文本|*.txt;*.py"。
+    /// </summary>
+    private static string BuildFilterString(string? filter)
+    {
+        var specs = ParseFilter(filter);
+        if (specs.Length == 0)
+        {
+            return "所有文件\0*.*\0\0";
+        }
+
+        var sb = new StringBuilder();
+        foreach (var spec in specs)
+        {
+            sb.Append(spec.Name).Append('\0').Append(spec.Spec).Append('\0');
+        }
+        sb.Append('\0');
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// 文件夹选择：comdlg32 没有对应函数，仍走 IFileDialog（FOS_PICKFOLDERS）。
+    /// </summary>
+    private static FileDialogOutcome ShowFolder(
+        IntPtr hwnd,
+        string? title,
+        string? initialDir)
+    {
+        var comType = Type.GetTypeFromCLSID(CLSID_FileOpenDialog, throwOnError: true)!;
         var instance = Activator.CreateInstance(comType)!;
 
         try
@@ -170,78 +339,16 @@ internal static class NativeFileDialog
                 }
             }
 
-            // 文件类型过滤
-            var filters = ParseFilter(filter);
-            if (filters.Length > 0)
-            {
-                dialog.SetFileTypes((uint)filters.Length, filters);
-            }
-
-            uint options = FOS_FORCEFILESYSTEM;
-            if (mode == "folder")
-            {
-                options |= FOS_PICKFOLDERS;
-            }
-
-            if (mode == "openMultiple")
-            {
-                options |= FOS_ALLOWMULTISELECT;
-            }
-
-            if (isSave)
-            {
-                options |= FOS_OVERWRITEPROMPT;
-            }
-
-            dialog.SetOptions(options);
-
-            if (isSave && !string.IsNullOrWhiteSpace(defaultName))
-            {
-                dialog.SetFileName(defaultName!);
-            }
+            dialog.SetOptions(FOS_FORCEFILESYSTEM | FOS_PICKFOLDERS);
 
             var showResult = dialog.Show(hwnd);
-            // HRESULT_FROM_WIN32(ERROR_CANCELLED) = 0x800704C7
             if (showResult == unchecked((int)0x800704C7))
             {
                 return FileDialogOutcome.Cancelled;
             }
-
             if (showResult < 0)
             {
                 Marshal.ThrowExceptionForHR(showResult);
-            }
-
-            if (mode == "openMultiple")
-            {
-                var open = (IFileOpenDialog)instance;
-                open.GetResults(out var arrayPtr);
-                try
-                {
-                    var array = (IShellItemArray)Marshal.GetObjectForIUnknown(arrayPtr);
-                    array.GetCount(out var count);
-                    var paths = new List<string>();
-                    for (uint i = 0; i < count; i++)
-                    {
-                        array.GetItemAt(i, out var itemPtr);
-                        try
-                        {
-                            paths.Add(GetPath(itemPtr));
-                        }
-                        finally
-                        {
-                            Marshal.Release(itemPtr);
-                        }
-                    }
-
-                    return paths.Count > 0
-                        ? new FileDialogOutcome(true, paths)
-                        : FileDialogOutcome.Cancelled;
-                }
-                finally
-                {
-                    Marshal.Release(arrayPtr);
-                }
             }
 
             dialog.GetResult(out var resultPtr);

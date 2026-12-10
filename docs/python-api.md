@@ -848,7 +848,10 @@ def Icon(self, master: Any, glyph: str = '', **kwargs: Any):
 
 ### `RichTextBlock`
 
-只读富文本块。
+只读富文本块。除 `text=` 纯文本外，接受 `rich_text=[...]` 分段混排：每段可带
+`text` / `bold` / `italic` / `underline` / `size` / `color` / `url`（超链接）/ `image`（内联图片，
+可配 `width` / `height`）/ `break`（另起一段）。文字里的 `\n` 也分段。详见
+[协议 3.3 富文本](protocol.md#富文本richText)。
 
 定义位置：`python/pywinui3/extended.py`
 
@@ -860,7 +863,8 @@ def RichTextBlock(self, master: Any, text: str = '', **kwargs: Any):
 
 ### `RichEditBox`
 
-多行可编辑文本框。
+多行可编辑富文本框。同样接受 `rich_text=[...]`（字段同上）：文字格式、多段落、超链接样式
+与内联图片都支持；可编辑区里的超链接显示为蓝色下划线文字，不导航。
 
 定义位置：`python/pywinui3/extended.py`
 
@@ -1814,6 +1818,6 @@ def window_action(session: str, action: str) -> dict[str, Any]:
 ## 常量
 
 ```python
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 PROTOCOL_VERSION = 1
 ```

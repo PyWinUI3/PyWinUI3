@@ -39,9 +39,6 @@ internal sealed class FormRenderer
 
     private string? _pendingTheme;
 
-    /// <summary>边缘缩放命中条所在层；最大化/嵌入时关掉命中，避免挡内容。</summary>
-    private Grid? _resizeGrips;
-
     /// <summary>当前根节点 id。窗口级事件按它识别「这条事件属于窗口」。</summary>
     private string? _rootId;
 
@@ -55,6 +52,10 @@ internal sealed class FormRenderer
         _warn = warn;
         _error = error;
         _emit = emit;
+        // 没显式 theme 时跟随系统主题（读注册表，AppTheme.IsDark）。
+        // 系统深色下 XAML 控件是白字，自绘底色也必须变深，
+        // 否则白底白字内容全看不见。
+        _isDark = AppTheme.IsDark;
         _applier = new PropertyApplier(warn, emit, CreateItemChild, ResetItemChildren);
         _bridge = new EventBridge(emit, warn, TryGetNodeId, OwnerOrNull);
     }
@@ -370,201 +371,6 @@ internal sealed class FormRenderer
     private const double TitleInputFontSize = 12;
     private const double TitleInputHeight = 32;
 
-    /// <summary>窗口圆角半径（DIP）。</summary>
-    /// <summary>自绘窗口圆角半径（父窗口、子窗口共用）。</summary>
-    private const int WindowCornerRadius = 8;
-
-    /// <summary>窗口外围那圈完全透明的边（宽多少像素）。</summary>
-    private const int WindowTransparentMargin = WindowChrome.TransparentMargin;
-
-    /// <summary>
-    /// 调试：把边缘缩放判定带画成半透明红框。
-    ///
-    /// 用环境变量 PYWINUI3_RESIZE_DEBUG=1 打开，正常显示不受影响。
-    /// 位置和宽度都取自 <see cref="WindowChrome"/> 的共享常量，
-    /// 与 CustomChrome 的命中判定完全同源——标出来的就是真在判的范围。
-    /// </summary>
-    private static bool ResizeDebugEnabled =>
-        (Environment.GetEnvironmentVariable("PYWINUI3_RESIZE_DEBUG") ?? "")
-            .Trim().Trim('"') == "1";
-
-    /// <summary>
-    /// 建一层覆盖窗口的调试矩形：可见框线内外各一条带。
-    ///
-    /// 用 Grid 的对齐 + Margin 定位，跟着窗口尺寸自动伸缩：
-    /// 可见边缘在距窗口边 OuterTrim 处，判定带中心就在那里，宽 2*ResizeEdge。
-    /// </summary>
-    private static UIElement BuildResizeDebugOverlay()
-    {
-        var layer = new Grid { IsHitTestVisible = false };
-
-        var brush = new SolidColorBrush(Windows.UI.Color.FromArgb(90, 255, 0, 0));
-        var inset = WindowChrome.TransparentMargin;  // 可见框线距窗口边
-        var half = WindowChrome.ResizeEdge;          // 判定带半宽
-        var band = 2 * half;                          // 框线内外各 5px
-        var start = inset - half;                     // 带起点距窗口边
-
-        // 左带：贴左，垂直铺满
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
-        {
-            Fill = brush,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            Width = band,
-            Margin = new Thickness(start, 0, 0, 0),
-        });
-        // 右带
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
-        {
-            Fill = brush,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            Width = band,
-            Margin = new Thickness(0, 0, start, 0),
-        });
-        // 上带
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
-        {
-            Fill = brush,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Top,
-            Height = band,
-            Margin = new Thickness(0, start, 0, 0),
-        });
-        // 下带
-        layer.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
-        {
-            Fill = brush,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Height = band,
-            Margin = new Thickness(0, 0, 0, start),
-        });
-
-        return layer;
-    }
-
-    /// <summary>
-    /// 带自定义指针的透明命中条。
-    ///
-    /// UIElement.ProtectedCursor 是 protected，元素外部设不了，
-    /// 只能在派生类里赋值——这就是这个子类的唯一用途。
-    /// </summary>
-    private sealed class ResizeGrip : UserControl
-    {
-        private readonly Window _window;
-        private readonly WindowResizer.Edge _edge;
-        private bool _resizing;
-
-        public ResizeGrip(Window window, WindowResizer.Edge edge, InputCursor cursor,
-            double? width, double? height, Thickness margin,
-            HorizontalAlignment ha, VerticalAlignment va)
-        {
-            _window = window;
-            _edge = edge;
-
-            // null 背景不吃鼠标；alpha=0 的画刷透明但可命中
-            Content = new Border
-            {
-                Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0)),
-            };
-            ProtectedCursor = cursor;
-            Width = width ?? double.NaN;
-            Height = height ?? double.NaN;
-            Margin = margin;
-            HorizontalAlignment = ha;
-            VerticalAlignment = va;
-
-            // 缩放：手动指针驱动，和标题栏拖动同一套。捕获指针以便拖出命中条后继续收到事件。
-            PointerPressed += (_, e) =>
-            {
-                e.Handled = true;
-                _resizing = true;
-                CapturePointer(e.Pointer);
-                WindowResizer.BeginResize(_window, _edge);
-            };
-            PointerMoved += (_, _) =>
-            {
-                if (_resizing)
-                {
-                    WindowResizer.UpdateResize(_window);
-                }
-            };
-            PointerReleased += (_, e) =>
-            {
-                if (!_resizing)
-                {
-                    return;
-                }
-                _resizing = false;
-                ReleasePointerCapture(e.Pointer);
-                WindowResizer.EndResize(_window);
-            };
-            PointerCaptureLost += (_, _) =>
-            {
-                if (!_resizing)
-                {
-                    return;
-                }
-                _resizing = false;
-                WindowResizer.EndResize(_window);
-            };
-        }
-    }
-
-    /// <summary>
-    /// 边缘缩放命中条：可见框线内外各一条透明带，四条边 + 四个角。
-    ///
-    /// 自绘窗口没有系统边框，鼠标落在边缘时 WinUI3 的 XAML island 会自己
-    /// 处理指针（挂在顶层 HWND 的 WM_NCHITTEST/WM_SETCURSOR 子类收不到），
-    /// 所以缩放命中只能在 XAML 层做：透明带铺在框线上，靠 ProtectedCursor
-    /// 把指针换成方向箭头。拖拽缩放由这些带的 Pointer 事件驱动。
-    ///
-    /// 位置与 <see cref="BuildResizeDebugOverlay"/> 同源，红框压在哪条带就在哪。
-    /// </summary>
-    private Grid BuildResizeGrips()
-    {
-        var layer = new Grid();
-        var inset = WindowChrome.TransparentMargin;
-        var half = WindowChrome.ResizeEdge;
-        var band = 2 * half;   // 框线内外各 5px
-        var start = inset - half;
-
-        // 带子本身只改指针；四个角后加，盖在两条边之上，斜角指针才生效。
-        var we = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
-        var ns = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthSouth);
-        var nwse = InputSystemCursor.Create(InputSystemCursorShape.SizeNorthwestSoutheast);
-        var nesw = InputSystemCursor.Create(InputSystemCursorShape.SizeNortheastSouthwest);
-
-        // 左 / 右
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Left, we, band, null,
-            new Thickness(start, 0, 0, 0), HorizontalAlignment.Left, VerticalAlignment.Stretch));
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Right, we, band, null,
-            new Thickness(0, 0, start, 0), HorizontalAlignment.Right, VerticalAlignment.Stretch));
-        // 上 / 下
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Top, ns, null, band,
-            new Thickness(0, start, 0, 0), HorizontalAlignment.Stretch, VerticalAlignment.Top));
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.Bottom, ns, null, band,
-            new Thickness(0, 0, 0, start), HorizontalAlignment.Stretch, VerticalAlignment.Bottom));
-
-        // 四角：横竖各加 10px 补偿，角更好选中。
-        // 方块以框线角为中心向四周扩：起点退 cornerPad，尺寸 = band + 2*cornerPad。
-        // 后添加，压在两条边之上，斜角指针才生效。
-        const int cornerPad = 10;
-        var cornerSize = band + 2 * cornerPad;
-        var cornerStart = start - cornerPad;
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.TopLeft, nwse, cornerSize, cornerSize,
-            new Thickness(cornerStart, cornerStart, 0, 0), HorizontalAlignment.Left, VerticalAlignment.Top));
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.TopRight, nesw, cornerSize, cornerSize,
-            new Thickness(0, cornerStart, cornerStart, 0), HorizontalAlignment.Right, VerticalAlignment.Top));
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.BottomLeft, nesw, cornerSize, cornerSize,
-            new Thickness(cornerStart, 0, 0, cornerStart), HorizontalAlignment.Left, VerticalAlignment.Bottom));
-        layer.Children.Add(new ResizeGrip(_window, WindowResizer.Edge.BottomRight, nwse, cornerSize, cornerSize,
-            new Thickness(0, 0, cornerStart, cornerStart), HorizontalAlignment.Right, VerticalAlignment.Bottom));
-
-        return layer;
-    }
-
     /// <summary>
     /// 建好窗口外壳（自绘标题栏 + 内容区），只建一次。
     ///
@@ -594,15 +400,13 @@ internal sealed class FormRenderer
         {
             Background = new SolidColorBrush(ContentBackground()),
 
-            // 这 1px 就是窗口的外框线。
-            //
-            // 两点注意：
-            // - BorderThickness 不能给 0。WinUI 的 Border 是按 border geometry
-            //   画圆角边框的，厚度为 0 会退化成直角（实测外框线整个消失）。
-            // - 这条线跟着 CornerRadius 走，是圆角的，不会变成方形轮廓。
+            // 两个系统都画 1px 外框线（#707070），区别只在圆角：
+            // - Win11：DWM 画 8px 系统圆角，XAML 线本身走 9px 圆角
+            //   （比 DWM 大 1px，直角边缘藏在圆角遮罩内）。
+            // - Win10：DWM 没有系统圆角，XAML 保持直角。
             BorderBrush = new SolidColorBrush(FrameColor()),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(CornerRadiusForWindow()),
+            CornerRadius = new CornerRadius(ContentCornerRadius()),
             Child = shell,
         };
 
@@ -619,7 +423,7 @@ internal sealed class FormRenderer
         var root = new Border
         {
             Background = null,
-            Padding = new Thickness(WindowTransparentMargin),
+            Padding = new Thickness(0),
             Child = inner,
         };
 
@@ -627,26 +431,9 @@ internal sealed class FormRenderer
         _outerFrame = root;
         _innerFrame = inner;
 
-        // 边缘缩放命中条 + 可选调试红框，都盖在内容之上。
-        // 只在顶层窗口铺：嵌入子窗口由父窗口管几何，不自己缩放。
-        if (!_embedded)
-        {
-            _resizeGrips = BuildResizeGrips();
-            var content = new Grid();
-            content.Children.Add(root);
-            content.Children.Add(_resizeGrips);
-            if (ResizeDebugEnabled)
-            {
-                // 红框画在最上面，纯显示、不吃鼠标
-                content.Children.Add(BuildResizeDebugOverlay());
-                HostLog.Write("[debug] 缩放判定带已用红色矩形标出");
-            }
-            _window.Content = content;
-        }
-        else
-        {
-            _window.Content = root;
-        }
+        // 边缘 resize 交给系统原生边框，不再铺自绘命中条；
+        // 内容直接铺满窗口。
+        _window.Content = root;
 
         // 窗口状态（最大化 / 嵌入）变了就要重算外观
         UpdateChrome();
@@ -658,19 +445,6 @@ internal sealed class FormRenderer
         if (appWindow is not null)
         {
             appWindow.Changed += (_, _) => UpdateChrome();
-        }
-
-        // Border.CornerRadius 只影响它自己背景/边框的绘制，**不会裁剪子元素**。
-        // 客户区铺满整个窗口之后，子元素（内容区的白底、滚动层）会越过圆角
-        // 一直画到窗口四角外面，让"透明圆角"看起来始终有一圈浅色。
-        // 这里用 Composition 的几何裁剪把整棵子树真正裁到圆角内。
-        if (inner.IsLoaded)
-        {
-            AttachRoundedClip(inner);
-        }
-        else
-        {
-            inner.Loaded += (_, _) => AttachRoundedClip(inner);
         }
 
         // 标题栏这会儿才建好，把之前收到的状态补上
@@ -722,34 +496,13 @@ internal sealed class FormRenderer
 
         var maximized = IsMaximizedNative();
 
-        var margin = (_embedded || maximized) ? 0 : WindowTransparentMargin;
-        _outerFrame.Padding = new Thickness(margin);
-
-        // 最大化时窗口铺满工作区、没有透明边，也不能缩放：
-        // 命中条整层关掉，免得透明带挡住全屏内容、指针乱变箭头。
-        if (_resizeGrips is not null)
-        {
-            _resizeGrips.IsHitTestVisible = !maximized;
-        }
-
-        var radius = CornerRadiusForWindow();
+        // 圆角随最大化切换：最大化时归 0（铺满屏幕，留圆角会露出屏幕边缘
+        // 一条缝），还原后回到系统对应的值（Win11 9px / Win10 0）。
+        var radius = ContentCornerRadius();
         _innerFrame.CornerRadius = new CornerRadius(radius);
-
-        if (_clipGeometry is not null)
-        {
-            _clipGeometry.CornerRadius = new Vector2(radius, radius);
-        }
-
-        // 标题栏的上两角圆角必须和内容容器用同一个半径：
-        // - 最大化：都为 0，直角铺满屏幕；
-        // - Win11 顶层：都为 0，圆角交给 DWM，自绘标题栏不能再画一层，
-        //   否则系统圆角和自绘圆角叠成双重轮廓；
-        // - Win10 / 子窗口：都用 8px 自绘圆角。
         if (_titleBarBorder is not null)
         {
-            _titleBarBorder.CornerRadius = maximized
-                ? new CornerRadius(0)
-                : new CornerRadius(radius, radius, 0, 0);
+            _titleBarBorder.CornerRadius = new CornerRadius(radius, radius, 0, 0);
         }
 
         // 最大化按钮的图标也在这里统一管。
@@ -761,30 +514,6 @@ internal sealed class FormRenderer
         {
             _maximizeGlyph.Glyph = maximized ? "\uE923" : "\uE922";
         }
-    }
-
-    /// <summary>
-    /// 这扇窗口该用多大的自绘圆角。
-    ///
-    /// - 最大化：0（铺满屏幕，保留圆角会露出屏幕边缘一条缝）。
-    /// - Win11 顶层窗口：0 —— 圆角交给 DWM 画（DWMWCP_ROUND），
-    ///   它带抗锯齿、阴影也对。自绘的同时会叠成双重轮廓，所以让位。
-    /// - 其余（Win10、嵌入子窗口）：自绘 12px。
-    ///   子窗口即使在 Win11 上也得自绘——DWM 的窗口圆角只对顶层有效。
-    /// </summary>
-    private int CornerRadiusForWindow()
-    {
-        if (IsMaximizedNative())
-        {
-            return 0;
-        }
-
-        if (CustomChrome.CanUseSystemCorner(_embedded))
-        {
-            return 0;
-        }
-
-        return WindowCornerRadius;
     }
 
     private const int GWL_STYLE = -16;
@@ -806,66 +535,81 @@ internal sealed class FormRenderer
         return (GetWindowLongPtr(hwnd, GWL_STYLE).ToInt64() & WS_MAXIMIZE) != 0;
     }
 
-    /// <summary>外框颜色：深色主题下 25% 灰几乎看不见，提到 75% 才有边界感。</summary>
-    private static Windows.UI.Color FrameColor()
+    /// <summary>
+    /// XAML 内容用的圆角半径（DIP）。
+    ///
+    /// Win11：DWM 给带边框的窗口画 8px 系统圆角，XAML 这里用 9px——
+    /// 比 DWM 大 1px，让 XAML 的直角边缘落在 DWM 圆角遮罩以内，不会露出
+    /// 方角。窗口本身无边线（描边交给 DWM）。
+    /// Win10：DWM 没有系统圆角，XAML 保持直角，另套 1px 边线勾勒边界。
+    /// 最大化：直角铺满工作区，圆角会露出屏幕边缘一条缝。
+    /// </summary>
+    private int ContentCornerRadius()
     {
-        var dark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        return dark
-            ? Windows.UI.Color.FromArgb(191, 0x80, 0x80, 0x80)
-            : Windows.UI.Color.FromArgb(64, 0x80, 0x80, 0x80);
+        if (IsMaximizedNative())
+        {
+            return 0;
+        }
+        return CustomChrome.IsWindows11 ? 9 : 0;
     }
 
-    /// <summary>内容区底色。窗口透明之后这层必须不透明，否则会露出桌面。</summary>
-    private static Windows.UI.Color ContentBackground()
-    {
-        var dark = Application.Current.RequestedTheme == ApplicationTheme.Dark;
-        return dark
-            ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20)
-            : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-    }
+    /// <summary>1px 外框线颜色（#707070）。</summary>
+    private static Windows.UI.Color FrameColor() =>
+        Windows.UI.Color.FromArgb(255, 0x70, 0x70, 0x70);
 
     /// <summary>
-    /// 用 Composition 的圆角几何裁剪根元素——这是 Win10 上唯一能抗锯齿的做法。
+    /// 当前是否深色主题。自绘标题栏/内容底色都读它。
     ///
-    /// SetWindowRgn 是二值掩码，边缘只能是硬边；Composition 几何裁剪按像素覆盖率
-    /// 计算 alpha，边缘平滑。前提是窗口背景透明，四角才能露出后面的东西
-    /// （透明在 App.xaml.cs / Session.CreateWindow 里设置）。
+    /// 取值优先级：
+    /// 1. 窗口显式 theme=dark/light（ApplyWindowSpec / ApplyTheme 设置）；
+    /// 2. 没指定 theme 时跟随系统主题——系统深色下 XAML 控件渲染成白字，
+    ///    自绘底色若仍是白色就变成白底白字，内容全看不见。
     /// </summary>
-    private void AttachRoundedClip(FrameworkElement target)
-    {
-        var visual = ElementCompositionPreview.GetElementVisual(target);
-        var compositor = visual.Compositor;
+    private bool _isDark;
 
-        var geometry = compositor.CreateRoundedRectangleGeometry();
+    /// <summary>
+    /// 内容区底色。半透明，让底下的 SystemBackdrop（Win11 Mica /
+    /// Win10 Acrylic）透出来——刷成不透明纯色会把 Acrylic 完全盖住，
+    /// 表现为「backdrop 没降级，只有纯色」。
+    /// alpha：深色 1/2（128）、浅色 1/5（51）。
+    /// </summary>
+    private Windows.UI.Color ContentBackground() =>
+        _isDark
+            ? Windows.UI.Color.FromArgb(128, 0x20, 0x20, 0x20)
+            : Windows.UI.Color.FromArgb(51, 0xFF, 0xFF, 0xFF);
 
-        // 和内容容器、标题栏共用同一个半径。Win11 顶层窗口这里是 0：
-        // 圆角由 DWM 按整个窗口画，XAML 里再裁一次会变成双重轮廓。
-        var radius = CornerRadiusForWindow();
-        geometry.CornerRadius = new Vector2(radius, radius);
-        geometry.Size = new Vector2(
-            (float)Math.Max(1, target.ActualWidth),
-            (float)Math.Max(1, target.ActualHeight));
+    /// <summary>不透明底色：给 WebView2 等自身不透明的容器用。</summary>
+    private Windows.UI.Color OpaqueContentBackground() =>
+        _isDark
+            ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20)
+            : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
 
-        visual.Clip = compositor.CreateGeometricClip(geometry);
-        _clipGeometry = geometry;
+    /// <summary>标题栏 / 内容里的文字与图标色。</summary>
+    private Windows.UI.Color TitleGlyphColor() =>
+        _isDark
+            ? Windows.UI.Color.FromArgb(255, 0xF2, 0xF2, 0xF2)
+            : Windows.UI.Color.FromArgb(255, 0x1A, 0x1A, 0x1A);
 
-        target.SizeChanged += (_, e) =>
-        {
-            geometry.Size = new Vector2(
-                (float)Math.Max(1, e.NewSize.Width),
-                (float)Math.Max(1, e.NewSize.Height));
-        };
-    }
+    /// <summary>标题栏按钮的悬停 / 按下灰（深色下用亮一档的灰）。</summary>
+    private Windows.UI.Color TitleHoverColor() =>
+        _isDark
+            ? Windows.UI.Color.FromArgb(255, 0x3A, 0x3A, 0x3A)
+            : Windows.UI.Color.FromArgb(255, 0xE5, 0xE5, 0xE5);
+
+    private Windows.UI.Color TitlePressedColor() =>
+        _isDark
+            ? Windows.UI.Color.FromArgb(255, 0x4A, 0x4A, 0x4A)
+            : Windows.UI.Color.FromArgb(255, 0xCC, 0xCC, 0xCC);
 
     /// <summary>标题栏：应用图标 + 标题文字 + 最小化 / 最大化 / 关闭。</summary>
     private FrameworkElement BuildTitleBar()
     {
-        var glyphColor = Windows.UI.Color.FromArgb(255, 0x1A, 0x1A, 0x1A);
+        var glyphColor = TitleGlyphColor();
         var whiteColor = Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-        var clearGray = Windows.UI.Color.FromArgb(0, 0xE5, 0xE5, 0xE5);
+        var clearGray = Windows.UI.Color.FromArgb(0, 0, 0, 0);
         var clearRed = Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
-        var hoverGray = Windows.UI.Color.FromArgb(255, 0xE5, 0xE5, 0xE5);
-        var pressedGray = Windows.UI.Color.FromArgb(255, 0xCC, 0xCC, 0xCC);
+        var hoverGray = TitleHoverColor();
+        var pressedGray = TitlePressedColor();
         var hoverRed = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
         var pressedRed = Windows.UI.Color.FromArgb(255, 0xF1, 0x70, 0x7A);
 
@@ -924,7 +668,7 @@ internal sealed class FormRenderer
             CornerRadius = new CornerRadius(4),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE0, 0xE0, 0xE0)),
-            Background = new SolidColorBrush(ContentBackground()),
+            Background = new SolidColorBrush(OpaqueContentBackground()),
         };
         // 文字实际占的是**行高**，不是字号：pt → px 约 ×1.334，
         // 12 号字就是 16px。内容区按这个留，剩余高度平分给上下。
@@ -1049,10 +793,17 @@ internal sealed class FormRenderer
             maximizeGlyph, clearGray, hoverGray, pressedGray,
             () =>
             {
-                // 没挂 Python 回调之前，最大化按钮是禁用的
                 if (_maximizeRequestable)
                 {
+                    // 挂了 Python 回调：交给 Python 决定（它会调 maximize()/restore()）
                     MaximizeButtonPressed?.Invoke();
+                }
+                else if (!_embedded)
+                {
+                    // 真实窗口没挂回调：走系统原生最大化/还原，
+                    // 按钮不能因为没回调就点不动。子窗口语义不同（折叠/填满），
+                    // 未挂回调时保持禁用。
+                    ToggleMaximizeNative();
                 }
             });
         _maximizeBox = maximizeBox;
@@ -1123,8 +874,13 @@ internal sealed class FormRenderer
         var bar = new Border
         {
             Height = TitleBarHeight,
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF)),
-            CornerRadius = new CornerRadius(WindowCornerRadius, WindowCornerRadius, 0, 0),
+            // 标题栏保持不透明：文字/按钮压在上面，透出 Acrylic 会糊。
+            Background = new SolidColorBrush(OpaqueContentBackground()),
+            // 上两角跟内容区同一个圆角：Win11 是 9px（配合 DWM 的 8px），
+            // Win10 是 0（直角 + 1px 边线）。标题栏白底不裁圆角的话，
+            // 会把内容区的圆角盖成方角。
+            CornerRadius = new CornerRadius(
+                ContentCornerRadius(), ContentCornerRadius(), 0, 0),
             Child = inner,
         };
 
@@ -1178,6 +934,11 @@ internal sealed class FormRenderer
             if (_maximizeRequestable)
             {
                 MaximizeButtonPressed?.Invoke();
+            }
+            else if (!_embedded)
+            {
+                // 同按钮：真实窗口未挂回调也走原生切换
+                ToggleMaximizeNative();
             }
         };
 
@@ -1312,9 +1073,10 @@ internal sealed class FormRenderer
     }
 
     /// <summary>
-    /// 启用 / 禁用标题栏上的最大化按钮。
+    /// 设置最大化按钮是否走 Python 回调。
     ///
-    /// 只有 Python 那边挂了最大化回调才启用——没挂就不给点。
+    /// 真实窗口（顶层）永远可点：挂了回调交给 Python，没挂就走系统原生
+    /// 最大化/还原。嵌入子窗口语义不同（折叠/填满），未挂回调时保持禁用。
     /// </summary>
     public void SetMaximizeRequestable(bool requestable)
     {
@@ -1325,8 +1087,28 @@ internal sealed class FormRenderer
             return;
         }
 
-        _maximizeBox.Opacity = requestable ? 1.0 : 0.3;
-        _maximizeBox.IsHitTestVisible = requestable;
+        var usable = requestable || !_embedded;
+        _maximizeBox.Opacity = usable ? 1.0 : 0.3;
+        _maximizeBox.IsHitTestVisible = usable;
+    }
+
+    /// <summary>系统原生最大化 / 还原切换（真实窗口未挂 Python 回调时走这条）。</summary>
+    private void ToggleMaximizeNative()
+    {
+        if (_embedded || _window.AppWindow?.Presenter is not OverlappedPresenter presenter)
+        {
+            return;
+        }
+
+        if (presenter.State == OverlappedPresenterState.Maximized)
+        {
+            presenter.Restore();
+        }
+        else
+        {
+            presenter.Maximize();
+        }
+        // 图标在 appWindow.Changed 回调里的 UpdateChrome 统一更新。
     }
 
     /// <summary>最大化 / 还原状态变化时切图标。</summary>
@@ -2006,7 +1788,6 @@ internal sealed class FormRenderer
     private Grid? _contentHost;
 
     /// <summary>圆角几何，尺寸变化时同步（Composition 裁剪带抗锯齿）。</summary>
-    private CompositionRoundedRectangleGeometry? _clipGeometry;
 
     /// <summary>外围透明边那一层。</summary>
     private Border? _outerFrame;
@@ -2129,6 +1910,14 @@ internal sealed class FormRenderer
                 _window.Title = spec.Title;
             }
 
+            // 主题要早于 EnsureShell 定下来：标题栏在那时建，颜色读 _isDark。
+            // 后面 ApplyTheme 设置元素级 RequestedTheme，但那步在标题栏之后，
+            // 光靠它来不及让自绘部分吃到正确主题。
+            if (spec.Theme is { Length: > 0 } specTheme)
+            {
+                _isDark = specTheme.Equals("dark", StringComparison.OrdinalIgnoreCase);
+            }
+
             // 最大化是否交给 Python 回调——没挂回调就把按钮禁用。
             if (spec.MaximizeRequestable is { } requestable)
             {
@@ -2176,21 +1965,17 @@ internal sealed class FormRenderer
 
             if (spec.Width is { } width || spec.Height is { } height)
             {
-                // 声明尺寸是**可见内容区**大小，不是 HWND 大小。
-                // 自绘外壳四周有 TransparentMargin 的透明边（最大化时变 0），
-                // 所以 HWND 要把这圈加回去，内容区才等于用户声明的尺寸。
-                // 补偿量和声明尺寸同为 DIP，一起乘 scale 换成物理像素。
+                // 系统原生窗口：声明尺寸直接就是 HWND 尺寸，没有透明边要补偿。
                 var current = appWindow.Size;
-                var chrome = 2 * WindowTransparentMargin;
                 var pixelWidth = spec.Width is { } w
-                    ? (int)Math.Round((w + chrome) * scale)
+                    ? (int)Math.Round(w * scale)
                     : current.Width;
                 var pixelHeight = spec.Height is { } h
-                    ? (int)Math.Round((h + chrome) * scale)
+                    ? (int)Math.Round(h * scale)
                     : current.Height;
 
                 appWindow.Resize(new SizeInt32(pixelWidth, pixelHeight));
-                HostLog.Write($"[window] resized to {pixelWidth}x{pixelHeight} (chrome {chrome} added)");
+                HostLog.Write($"[window] resized to {pixelWidth}x{pixelHeight}");
             }
 
             if (appWindow.Presenter is OverlappedPresenter presenter)
@@ -2274,12 +2059,13 @@ internal sealed class FormRenderer
                 HostLog.Write("[window] theme ok");
             }
 
-            if (spec.Backdrop is { Length: > 0 } backdrop)
-            {
-                HostLog.Write($"[window] applying backdrop \"{backdrop}\"");
-                ApplyBackdrop(backdrop);
-                HostLog.Write("[window] backdrop ok");
-            }
+            // 没显式传 backdrop 时也要设背景：ResolveBackdrop(null) 会按
+            // 系统能力给默认值（Win11 Mica / Win10 Acrylic）。以前只有显式
+            // 传了才设，导致 Win10 上默认窗口是纯色而非 Acrylic。
+            var backdrop = spec.Backdrop;
+            HostLog.Write($"[window] applying backdrop \"{backdrop ?? "(default)"}\"");
+            ApplyBackdrop(backdrop ?? "");
+            HostLog.Write("[window] backdrop ok");
 
             if (contentReady && spec.Scroll is { } scroll)
             {
@@ -2375,17 +2161,66 @@ internal sealed class FormRenderer
 
     private void ApplyTheme(string? theme)
     {
-        if (string.IsNullOrEmpty(theme) || _window.Content is not FrameworkElement root)
+        if (_window.Content is not FrameworkElement root)
         {
             return;
         }
 
-        root.RequestedTheme = theme.ToLowerInvariant() switch
+        if (!string.IsNullOrEmpty(theme))
+        {
+            _isDark = theme.Equals("dark", StringComparison.OrdinalIgnoreCase);
+        }
+
+        root.RequestedTheme = theme?.ToLowerInvariant() switch
         {
             "dark" => ElementTheme.Dark,
             "light" => ElementTheme.Light,
             _ => ElementTheme.Default,
         };
+
+        // 内容区底色跟着主题走（标题栏在 EnsureShell 时已按 _isDark 建好）。
+        if (_innerFrame is not null)
+        {
+            _innerFrame.Background = new SolidColorBrush(ContentBackground());
+        }
+
+        // WebView2 的内容默认是白底，深色主题下要显式设背景色，
+        // 否则页面加载前/透明页会是一块刺眼的白。
+        ApplyThemeToWebViews();
+    }
+
+    /// <summary>把当前主题的背景色应用到内容树里的所有 WebView2。</summary>
+    private void ApplyThemeToWebViews()
+    {
+        if (_contentHost is null)
+        {
+            return;
+        }
+        var color = OpaqueContentBackground();
+        var count = VisualTreeHelper.GetChildrenCount(_contentHost);
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var web in FindWebViews(VisualTreeHelper.GetChild(_contentHost, i)))
+            {
+                web.DefaultBackgroundColor = color;
+            }
+        }
+    }
+
+    private static IEnumerable<Microsoft.UI.Xaml.Controls.WebView2> FindWebViews(DependencyObject node)
+    {
+        if (node is Microsoft.UI.Xaml.Controls.WebView2 web)
+        {
+            yield return web;
+        }
+        var count = VisualTreeHelper.GetChildrenCount(node);
+        for (var i = 0; i < count; i++)
+        {
+            foreach (var w in FindWebViews(VisualTreeHelper.GetChild(node, i)))
+            {
+                yield return w;
+            }
+        }
     }
 
     private void ApplyBackdrop(string requested)

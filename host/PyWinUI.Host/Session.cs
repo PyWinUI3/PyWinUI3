@@ -421,11 +421,13 @@ internal sealed class Session
     }
 
     /// <summary>
-    /// 统一的关闭入口：先让 XAML 内容淡出 100ms，再真正销毁。
+    /// 统一的关闭入口。浮窗口（顶层）直接销毁；嵌入子窗口先让 XAML
+    /// 内容淡出 100ms 再销毁。
     ///
     /// 所有关窗请求都走这里——Python 的 close()、标题栏关闭按钮（经
-    /// closeRequested 回到 Python 再调 close()）。淡出期间窗口仍可交互，
-    /// 但 _closing 标志挡住重复请求。
+    /// closeRequested 回到 Python 再调 close()）。_closing 标志挡住重复请求。
+    /// 浮窗口不再淡出：顶层窗口带系统边框/圆角/阴影，XAML 的缩放淡出
+    /// 不会带着系统边框一起缩，动画中会看到边框和内容错位。
     /// </summary>
     private void BeginClose(WindowContext context)
     {
@@ -453,7 +455,16 @@ internal sealed class Session
             }
         }
 
-        context.Renderer.FadeOut(Finish);
+        if (context.ParentSession is not null)
+        {
+            // 嵌入子窗口没有系统边框，淡出动画正常，保留。
+            context.Renderer.FadeOut(Finish);
+        }
+        else
+        {
+            // 浮窗口：跳过动画，直接销毁。
+            Finish();
+        }
     }
 
     /// <summary>关闭一个非 main 会话窗口：回通知、清状态，宿主继续。</summary>

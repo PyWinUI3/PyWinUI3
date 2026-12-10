@@ -42,17 +42,21 @@ internal static class ExtendedControls
                 return new RichTextBlock { TextWrapping = TextWrapping.Wrap };
 
             // ---------------- 画布与图元 ----------------
-            // Canvas 是 Panel 子类，ChildHostOf 直接认，子节点挂载规则不用改。
+            // 同名双逻辑：节点类型只有 Canvas 一种，按有没有 shapes 分两条渲染路径。
+            // - 有 shapes：Win2D 立即模式，整块数组一次下发、GPU 重绘（快，图元不能单独绑事件）
+            // - 没有 shapes：XAML Panel，子图元用 left/top 定位、能逐个绑事件
+            // Python 侧 Canvas 与 Canvas2D 都发 "Canvas"；Canvas2D 构造时强制带 shapes。
             case "Canvas":
+            case "Canvas2D":
+                if (props?["shapes"] is JsonArray)
+                {
+                    return Canvas2DSupport.Create();
+                }
                 return new Canvas
                 {
                     // 不裁切：图元允许超出画布边界（和 SVG 的 overflow:visible 一致）
                     Clip = null,
                 };
-
-            // Win2D 立即模式画布：整块图元数组一次下发，GPU 重绘
-            case "Canvas2D":
-                return Canvas2DSupport.Create();
 
             // D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器
             case "Viewport3D":

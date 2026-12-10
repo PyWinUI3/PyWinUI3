@@ -36,7 +36,7 @@ def main() -> None:
         width=200,
         auto_collapse=True,
         collapsed_width=40,
-        background="#F3F3F3",
+        # 不写死背景色：用系统默认，深色主题下侧栏会自动变深。
     )
     nav.grid(row=0, column=0)
     nav.selected_index = 0

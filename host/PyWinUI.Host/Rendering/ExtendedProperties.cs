@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -12,6 +14,7 @@ using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
 using Microsoft.Graphics.Canvas.UI.Xaml;
 using Windows.Foundation;
+using Windows.Storage.Streams;
 using Windows.UI;
 using XamlPath = Microsoft.UI.Xaml.Shapes.Path;
 
@@ -552,14 +555,15 @@ internal static class ExtendedProperties
                 return false;
 
             case "view":
-                // 画布视图变换：一次给齐缩放和平移，避免三个属性互相覆盖
-                if (e is Canvas viewCanvas && v is JsonObject view)
+                // 画布视图变换：一次给齐缩放和平移，避免三个属性互相覆盖。
+                // 同名双逻辑下 Canvas 可能是 XAML Panel 或 Win2D CanvasControl，两者都支持。
+                if ((e is Canvas || e is CanvasControl) && v is JsonObject view)
                 {
                     var scale = ValueParsers.AsDouble(view["scale"]) ?? 1;
                     var offsetX = ValueParsers.AsDouble(view["offsetX"]) ?? 0;
                     var offsetY = ValueParsers.AsDouble(view["offsetY"]) ?? 0;
-                    viewCanvas.RenderTransformOrigin = new Point(0, 0);
-                    viewCanvas.RenderTransform = new CompositeTransform
+                    e.RenderTransformOrigin = new Point(0, 0);
+                    e.RenderTransform = new CompositeTransform
                     {
                         ScaleX = scale,
                         ScaleY = scale,
@@ -1248,11 +1252,21 @@ internal static class ExtendedProperties
     }
 
     /// <summary>
-    /// 富文本：<c>richText</c> 接受 span 数组，每个元素
-    /// <c>{ text, bold, italic, underline, size, color }</c>，逐段生成带格式的 Run。
+    /// 富文本：<c>richText</c> 接受 span 数组，逐段生成带格式的 Run。
     ///
-    /// 与 <c>text</c> 的关系：<c>text</c> 仍是纯文本快捷写法（整段一个 Run），
-    /// 需要混排格式时用 <c>richText</c>。两者互不干扰，后应用的覆盖先应用的。
+    /// 每个元素（JsonObject）支持的字段：
+    /// <list type="bullet">
+    ///   <item>text / bold / italic / underline / size / color：文字与字形（原有）</item>
+    ///   <item>url：超链接——包成 Hyperlink，点击由系统打开浏览器</item>
+    ///   <item>image：内联图片路径 / data URI / http URL，生成一个内联 Image</item>
+    ///   <item>break：true 时结束当前段落、另起一段（多段落）</item>
+    /// </list>
+    /// 裸字符串按无格式片段处理，允许 ["普通", {"text":"粗","bold":true}] 混排。
+    /// 文本里的 \n 也当段落分隔。
+    ///
+    /// RichTextBlock 用 XAML Inline 树渲染；RichEditBox 用 ITextRange 逐段追加，
+    /// 文字格式生效，图片用 IntegrateServices.InsertImage 插入，超链接以带下划线的
+    /// 蓝色文字表达（可编辑区不做真正的超链接导航）。
     /// </summary>
     private static bool ApplyRichText(FrameworkElement e, JsonNode? v, Action<string> warn)
     {
@@ -1264,66 +1278,391 @@ internal static class ExtendedProperties
 
         if (e is RichTextBlock rich)
         {
-            rich.Blocks.Clear();
-            var paragraph = new Paragraph();
-            foreach (var node in spans)
-            {
-                if (node is not JsonObject span)
-                {
-                    // 裸字符串按无格式片段处理，允许 ["普通", {"text":"粗","bold":true}] 混排
-                    if (ValueParsers.AsString(node) is { } bare)
-                    {
-                        paragraph.Inlines.Add(new Run { Text = bare });
-                    }
-
-                    continue;
-                }
-
-                var run = new Run { Text = ValueParsers.AsString(span["text"]) ?? "" };
-                if (ValueParsers.AsBool(span["bold"]) == true)
-                {
-                    run.FontWeight = FontWeights.Bold;
-                }
-
-                if (ValueParsers.AsBool(span["italic"]) == true)
-                {
-                    run.FontStyle = Windows.UI.Text.FontStyle.Italic;
-                }
-
-                if (ValueParsers.AsBool(span["underline"]) == true)
-                {
-                    run.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
-                }
-
-                if (ValueParsers.AsDouble(span["size"]) is { } size && size > 0)
-                {
-                    run.FontSize = size;
-                }
-
-                if (ValueParsers.AsColor(span["color"]) is { } color)
-                {
-                    run.Foreground = new SolidColorBrush(color);
-                }
-
-                paragraph.Inlines.Add(run);
-            }
-
-            rich.Blocks.Add(paragraph);
-            return true;
+            return ApplyRichTextBlock(rich, spans, warn);
         }
 
         if (e is RichEditBox edit)
         {
-            // RichEditBox 的富文本要 ITextRange 逐段设 CharacterFormat，
-            // 且与用户编辑的撤销栈交织，容易把撤销弄乱。先按纯文本降级。
-            warn("RichEditBox 暂不支持 richText，已按纯文本处理");
-            var plain = string.Concat(spans.Select(n =>
-                n is JsonObject o ? ValueParsers.AsString(o["text"]) ?? "" : ValueParsers.AsString(n) ?? ""));
-            edit.Document.SetText(Microsoft.UI.Text.TextSetOptions.None, plain);
-            return true;
+            return ApplyRichEditBox(edit, spans, warn);
         }
 
         return false;
+    }
+
+    /// <summary>把一个 span（或裸字符串）变成一组 XAML Inline，遇到 break/\n 另起段落。</summary>
+    private static void AppendInlines(
+        Microsoft.UI.Xaml.Documents.Paragraph paragraph,
+        JsonNode node,
+        Action<string> warn,
+        Action newParagraph)
+    {
+        if (node is not JsonObject span)
+        {
+            var bare = ValueParsers.AsString(node);
+            if (bare is not null)
+            {
+                AppendTextWithBreaks(paragraph, bare, null, newParagraph);
+            }
+
+            return;
+        }
+
+        // 段落分隔：显式 break 或文本里的 \n
+        if (ValueParsers.AsBool(span["break"]) == true)
+        {
+            newParagraph();
+        }
+
+        var text = ValueParsers.AsString(span["text"]);
+        if (text is not null)
+        {
+            var url = ValueParsers.AsString(span["url"]);
+            Inline run = string.IsNullOrWhiteSpace(url)
+                ? new Run { Text = text }
+                : new Hyperlink
+                {
+                    NavigateUri = new Uri(url!, UriKind.RelativeOrAbsolute),
+                    Inlines = { new Run { Text = text } },
+                };
+
+            if (run is Run textRun)
+            {
+                ApplyRunFormat(textRun, span);
+            }
+            else if (run is Hyperlink link && link.Inlines.Count > 0
+                     && link.Inlines[0] is Run linkRun)
+            {
+                ApplyRunFormat(linkRun, span);
+                linkRun.Foreground = new SolidColorBrush(
+                    Microsoft.UI.ColorHelper.FromArgb(255, 0x00, 0x63, 0xC0));
+                linkRun.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+            }
+
+            AppendInlineWithBreaks(paragraph, run, text, newParagraph);
+            return;
+        }
+
+        // 内联图片
+        var image = ValueParsers.AsString(span["image"]) ?? ValueParsers.AsString(span["src"]);
+        if (!string.IsNullOrWhiteSpace(image))
+        {
+            var inline = BuildInlineImage(image!, span, warn);
+            if (inline is not null)
+            {
+                paragraph.Inlines.Add(inline);
+            }
+        }
+    }
+
+    /// <summary>按 span 字段设置 Run 的字形（bold/italic/underline/size/color）。</summary>
+    private static void ApplyRunFormat(Run run, JsonObject span)
+    {
+        if (ValueParsers.AsBool(span["bold"]) == true)
+        {
+            run.FontWeight = FontWeights.Bold;
+        }
+        if (ValueParsers.AsBool(span["italic"]) == true)
+        {
+            run.FontStyle = Windows.UI.Text.FontStyle.Italic;
+        }
+        if (ValueParsers.AsBool(span["underline"]) == true)
+        {
+            run.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+        }
+        if (ValueParsers.AsDouble(span["size"]) is { } size && size > 0)
+        {
+            run.FontSize = size;
+        }
+        if (ValueParsers.AsColor(span["color"]) is { } color)
+        {
+            run.Foreground = new SolidColorBrush(color);
+        }
+    }
+
+    /// <summary>
+    /// 文本里含 \n 时按段落切开，其余整段作为一个 Inline 加入。
+    /// 超链接的 \n 拆段退化成普通文本——链接跨段没有意义。
+    /// </summary>
+    private static void AppendInlineWithBreaks(
+        Microsoft.UI.Xaml.Documents.Paragraph paragraph,
+        Inline inline,
+        string text,
+        Action newParagraph)
+    {
+        if (!text.Contains('\n'))
+        {
+            paragraph.Inlines.Add(inline);
+            return;
+        }
+
+        var pieces = text.Split('\n');
+        for (var i = 0; i < pieces.Length; i++)
+        {
+            if (i > 0)
+            {
+                newParagraph();
+            }
+            if (pieces[i].Length > 0)
+            {
+                paragraph.Inlines.Add(new Run { Text = pieces[i] });
+            }
+        }
+    }
+
+    private static void AppendTextWithBreaks(
+        Microsoft.UI.Xaml.Documents.Paragraph paragraph,
+        string text,
+        JsonObject? span,
+        Action newParagraph)
+    {
+        var pieces = text.Split('\n');
+        for (var i = 0; i < pieces.Length; i++)
+        {
+            if (i > 0)
+            {
+                newParagraph();
+            }
+            if (pieces[i].Length == 0)
+            {
+                continue;
+            }
+            var run = new Run { Text = pieces[i] };
+            if (span is not null)
+            {
+                ApplyRunFormat(run, span);
+            }
+            paragraph.Inlines.Add(run);
+        }
+    }
+
+    /// <summary>构造内联图片。path / data URI 用 BitmapImage，.svg 用 SvgImageSource。</summary>
+    private static InlineUIContainer? BuildInlineImage(string source, JsonObject span, Action<string> warn)
+    {
+        try
+        {
+            ImageSource imageSource;
+            if (source.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+                && !source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                var svg = new SvgImageSource(new Uri(source, UriKind.RelativeOrAbsolute));
+                if (ValueParsers.AsDouble(span["width"]) is { } sw && sw > 0)
+                {
+                    svg.RasterizePixelWidth = (int)sw;
+                }
+                if (ValueParsers.AsDouble(span["height"]) is { } sh && sh > 0)
+                {
+                    svg.RasterizePixelHeight = (int)sh;
+                }
+                imageSource = svg;
+            }
+            else
+            {
+                var bitmap = new BitmapImage();
+                if (source.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase))
+                {
+                    var bytes = Convert.FromBase64String(
+                        source["data:image/png;base64,".Length..]);
+                    using var stream = new InMemoryRandomAccessStream();
+                    stream.WriteAsync(bytes.AsBuffer()).GetAwaiter().GetResult();
+                    stream.Seek(0);
+                    bitmap.SetSource(stream);
+                }
+                else
+                {
+                    bitmap.UriSource = new Uri(source, UriKind.RelativeOrAbsolute);
+                }
+                imageSource = bitmap;
+            }
+
+            // WinUI 3 的 Inlines 没有 InlineImage，用 InlineUIContainer 包一个 Image
+            var image = new Image { Source = imageSource };
+            if (ValueParsers.AsDouble(span["width"]) is { } w && w > 0)
+            {
+                image.Width = w;
+            }
+            if (ValueParsers.AsDouble(span["height"]) is { } h && h > 0)
+            {
+                image.Height = h;
+            }
+            return new InlineUIContainer { Child = image };
+        }
+        catch (Exception ex)
+        {
+            warn($"富文本内联图片 \"{source}\" 加载失败: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>把 span 数组渲染进只读 RichTextBlock。</summary>
+    private static bool ApplyRichTextBlock(
+        RichTextBlock rich,
+        JsonArray spans,
+        Action<string> warn)
+    {
+        rich.Blocks.Clear();
+        var paragraph = new Paragraph();
+        rich.Blocks.Add(paragraph);
+
+        void NewParagraph()
+        {
+            paragraph = new Paragraph();
+            rich.Blocks.Add(paragraph);
+        }
+
+        foreach (var node in spans)
+        {
+            if (node is not null)
+            {
+                AppendInlines(paragraph, node, warn, NewParagraph);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 把 span 数组渲染进可编辑 RichEditBox：逐段 SetText + 设 CharacterFormat。
+    /// 超链接以蓝色下划线文字表达（可编辑区不导航）；图片用 InsertImage 插入。
+    /// </summary>
+    private static bool ApplyRichEditBox(
+        RichEditBox edit,
+        JsonArray spans,
+        Action<string> warn)
+    {
+        var document = edit.Document;
+        document.SetText(Microsoft.UI.Text.TextSetOptions.None, "");
+
+        foreach (var node in spans)
+        {
+            if (node is not JsonObject span)
+            {
+                var bare = ValueParsers.AsString(node);
+                if (bare is not null)
+                {
+                    AppendEditText(document, bare, null);
+                }
+                continue;
+            }
+
+            if (ValueParsers.AsBool(span["break"]) == true)
+            {
+                AppendEditText(document, "\r\n", null);
+            }
+
+            var text = ValueParsers.AsString(span["text"]);
+            if (text is not null)
+            {
+                AppendEditText(document, text, span);
+                continue;
+            }
+
+            var image = ValueParsers.AsString(span["image"]) ?? ValueParsers.AsString(span["src"]);
+            if (!string.IsNullOrWhiteSpace(image))
+            {
+                InsertEditImage(document, image!, span, warn);
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>在当前文档末尾追加一段文字，并按 span 设置字形。</summary>
+    private static void AppendEditText(
+        Microsoft.UI.Text.RichEditTextDocument document,
+        string text,
+        JsonObject? span)
+    {
+        var all = document.GetRange(0, 0);
+        all.SetRange(0, text.Length > 0 ? text.Length : 0);
+        var normalized = text.Replace("\r\n", "\n").Replace('\n', '\r');
+
+        // 把范围移到文档末尾（Selection.EndPosition 是当前插入点）
+        var end = document.Selection.EndPosition;
+        var range = document.GetRange(end, end);
+        range.SetText(Microsoft.UI.Text.TextSetOptions.None, normalized);
+
+        // SetText 后 range 覆盖刚插入的文本，直接设它的字形
+        var start = end;
+        var inserted = document.GetRange(start, start + normalized.Length);
+        var format = inserted.CharacterFormat;
+        if (span is not null)
+        {
+            var hasUrl = !string.IsNullOrWhiteSpace(ValueParsers.AsString(span["url"]));
+            if (ValueParsers.AsBool(span["bold"]) == true) format.Bold = FormatEffect.On;
+            if (ValueParsers.AsBool(span["italic"]) == true) format.Italic = FormatEffect.On;
+            if (ValueParsers.AsBool(span["underline"]) == true || hasUrl)
+            {
+                format.Underline = UnderlineType.Single;
+            }
+            if (ValueParsers.AsDouble(span["size"]) is { } fs && fs > 0) format.Size = (float)fs;
+            if (ValueParsers.AsColor(span["color"]) is { } fc)
+            {
+                format.ForegroundColor = fc;
+            }
+            else if (hasUrl)
+            {
+                format.ForegroundColor = Microsoft.UI.ColorHelper.FromArgb(255, 0x00, 0x63, 0xC0);
+            }
+        }
+        document.Selection.SetRange(start + normalized.Length, start + normalized.Length);
+    }
+
+    /// <summary>RichEditBox 内联图片：路径 / data URI → 字节流 → ITextRange.InsertImage。</summary>
+    private static void InsertEditImage(
+        Microsoft.UI.Text.RichEditTextDocument document,
+        string source,
+        JsonObject span,
+        Action<string> warn)
+    {
+        try
+        {
+            byte[] bytes;
+            var imageType = ".png";
+            if (source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+            {
+                var comma = source.IndexOf(',');
+                if (comma < 0)
+                {
+                    throw new FormatException("data URI 缺少逗号分隔的正文");
+                }
+                var meta = source[5..comma];
+                var payload = source[(comma + 1)..];
+                bytes = meta.Contains("base64", StringComparison.OrdinalIgnoreCase)
+                    ? Convert.FromBase64String(payload)
+                    : Encoding.UTF8.GetBytes(Uri.UnescapeDataString(payload));
+                if (meta.Contains("jpeg", StringComparison.OrdinalIgnoreCase))
+                {
+                    imageType = ".jpg";
+                }
+            }
+            else
+            {
+                bytes = System.IO.File.ReadAllBytes(source);
+                var ext = System.IO.Path.GetExtension(source);
+                if (!string.IsNullOrEmpty(ext))
+                {
+                    imageType = ext;
+                }
+            }
+
+            using var stream = new InMemoryRandomAccessStream();
+            stream.WriteAsync(bytes.AsBuffer()).GetAwaiter().GetResult();
+            stream.Seek(0);
+
+            var width = (int)(ValueParsers.AsDouble(span["width"]) ?? 120);
+            var height = (int)(ValueParsers.AsDouble(span["height"]) ?? 80);
+            var pos = document.Selection.EndPosition;
+            var range = document.GetRange(pos, pos);
+            range.InsertImage(
+                pos, width, height,
+                Microsoft.UI.Text.VerticalCharacterAlignment.Baseline,
+                imageType, stream);
+            document.Selection.SetRange(pos + 1, pos + 1);
+        }
+        catch (Exception ex)
+        {
+            warn($"富文本内联图片 \"{source}\" 插入失败: {ex.Message}");
+        }
     }
 
     private static bool ApplyExtendedText(FrameworkElement e, JsonNode? v, Action<string> warn)

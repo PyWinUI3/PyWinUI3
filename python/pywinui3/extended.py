@@ -148,9 +148,14 @@ class RichTextBlock(_TextWidget):
     两种写法：
 
     - ``text="纯文本"``：整段无格式
-    - ``rich_text=[{"text": "粗", "bold": True}, ...]``：逐段设置格式，
-      片段字段支持 ``text`` / ``bold`` / ``italic`` / ``underline`` /
-      ``size`` / ``color``
+    - ``rich_text=[...]``：逐段混排，每段是 dict，字段：
+
+      - ``text``：文字；``bold`` / ``italic`` / ``underline`` / ``size`` / ``color``：字形
+      - ``url``：把这段文字变成超链接（点击由系统打开浏览器）
+      - ``image``：内联图片路径 / data URI / http URL，可配 ``width`` / ``height``
+      - ``break``：True 时另起一段；文字里的 ``\\n`` 也当段落分隔
+
+    裸字符串可直接混进列表：``rich_text=["普通 ", {"text": "粗", "bold": True}]``。
     """
 
     _type = "RichTextBlock"
@@ -162,7 +167,12 @@ class RichTextBlock(_TextWidget):
 
 
 class RichEditBox(_TextWidget):
-    """多行可编辑文本框。"""
+    """多行可编辑富文本框。
+
+    除 ``text=`` 纯文本外，也接受 ``rich_text=[...]``（字段同
+    :class:`RichTextBlock`）：文字格式、多段落、超链接样式与内联图片都支持。
+    可编辑区里的超链接显示为蓝色下划线文字，不触发浏览器导航。
+    """
 
     _type = "RichEditBox"
 
@@ -605,21 +615,50 @@ class RefreshContainer(Widget):
 
 
 class Canvas(Widget):
-    """绝对定位画布：子控件用 ``left`` / ``top`` 定位，超出边界不裁切。
+    """画布，同名双逻辑——按有没有 ``shapes`` 自动选渲染路径：
 
-    ``view`` 控制整体缩放与平移，一条属性搞定，开销与图元数量无关::
+    - **传 shapes**（快）：整块图元数组一次下发、GPU 重绘，适合几千图元；
+      图元不是 UIElement，命中测试要自己在 Python 侧算::
 
-        canvas = ui.Canvas(win, width=800, height=600)
-        ui.Rect(canvas, left=20, top=30, width=100, height=60, fill="#0F6CBD")
-        canvas.view = {"scale": 1.5, "offsetX": 40, "offsetY": -20}
+          canvas = ui.Canvas(win, width=800, height=600, shapes=[
+              {"type": "line", "x1": 0, "y1": 0, "x2": 200, "y2": 120},
+          ])
+          canvas.update_shapes([{"id": "p1", "cx": 40}])
+
+    - **不传 shapes**（可交互）：每个图元是独立 XAML 元素，用 ``left`` / ``top``
+      定位、能单独绑事件::
+
+          canvas = ui.Canvas(win, width=800, height=600)
+          ui.Rect(canvas, left=20, top=30, width=100, height=60, fill="#0F6CBD")
+
+    ``view`` 控制整体缩放平移，两条路径都支持，开销与图元数量无关。
+    :class:`Canvas2D` 是强制走第一条路径的同名别名。
     """
 
     _type = "Canvas"
 
-    def __init__(self, master: Any, *, view: dict[str, Any] | None = None, **kwargs: Any):
+    def __init__(
+        self,
+        master: Any,
+        *,
+        view: dict[str, Any] | None = None,
+        shapes: list[dict[str, Any]] | None = None,
+        **kwargs: Any,
+    ):
         if view is not None:
             kwargs["view"] = view
+        if shapes is not None:
+            kwargs["shapes"] = shapes
         super().__init__(master, **kwargs)
+
+    def update_shapes(self, updates: list[dict[str, Any]]) -> None:
+        """按 ``id`` 增量更新 shapes 模式的图元，只发变化的字段。
+
+        仅在构造时给了 ``shapes`` 的画布上有效。走 invoke 通道即时生效。
+        """
+        if not updates:
+            return
+        self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
 
 
 class _Shape(Widget):
@@ -699,16 +738,14 @@ class Polyline(Polygon):
     _type = "Polyline"
 
 
-class Canvas2D(Widget):
-    """Win2D 立即模式画布：图元数组一次下发，宿主在 GPU 上重绘。
+class Canvas2D(Canvas):
+    """Win2D 批量画布，:class:`Canvas` 的强制 shapes 别名。
 
-    与 :class:`Canvas` 的分工：
-
-    - :class:`Canvas`：每个图元是独立 XAML 元素，能单独绑事件、单独改属性，
-      适合"图元不多、要逐个交互"的编辑器。
-    - :class:`Canvas2D`：整块数组一条 patch，图元再多也只花一次序列化，
-      适合"几千图元、要满帧"的渲染。代价是图元不是 UIElement，
-      命中测试需要自己在 Python 侧算。
+    两者是同一个节点类型、同名双逻辑：这个别名在构造时强制带上 ``shapes``，
+    因此总是走 Win2D 路径（整块数组一条 patch、GPU 重绘），适合几千图元、
+    要满帧的渲染。图元不是 UIElement，命中测试要自己在 Python 侧算。
+    旧代码 ``ui.Canvas2D(...)`` 不用改就能跑；新代码也可以直接写
+    ``ui.Canvas(shapes=...)``。
 
     图元格式（``type`` 决定其余字段）::
 
@@ -723,28 +760,9 @@ class Canvas2D(Widget):
     改 ``shapes`` 会触发整块重绘；``shapes`` 也可以直接赋值。
     """
 
-    _type = "Canvas2D"
-
+    # 同名双逻辑：与 Canvas 发同一个节点类型，构造时强制带 shapes 走 Win2D 路径。
     def __init__(self, master: Any, shapes: list[dict[str, Any]] | None = None, **kwargs: Any):
-        if shapes is not None:
-            kwargs["shapes"] = shapes
-        super().__init__(master, **kwargs)
-
-    def update_shapes(self, updates: list[dict[str, Any]]) -> None:
-        """按 ``id`` 增量更新图元，只发变化的字段。
-
-        图元在 ``shapes`` 里必须带 ``id``::
-
-            canvas.shapes = [{"id": "p1", "type": "ellipse", "cx": 10, "cy": 10, "rx": 3, "ry": 3}]
-            canvas.update_shapes([{"id": "p1", "cx": 20, "cy": 30}])  # 只改位置
-
-        走 invoke 通道即时生效，不参与 16ms 属性合并——同一帧多次调用不会丢更新。
-        全量重发 N 个图元与只发变化的几个，差距在图元多时是几十倍。
-        """
-        if not updates:
-            return
-
-        self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
+        super().__init__(master, shapes=shapes if shapes is not None else [], **kwargs)
 
 
 def checker_texture(

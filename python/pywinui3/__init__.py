@@ -105,7 +105,7 @@ from .widgets import (
 )
 from .window import Window
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 
 def dialog(title: str, message: str, kind: str = "info") -> None:

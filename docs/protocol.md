@@ -94,7 +94,7 @@ Python                          Host
 #### `hello` — 握手
 
 ```json
-{ "op": "hello", "protocol": 1, "client": "pywinui3/1.0.0", "pid": 12345 }
+{ "op": "hello", "protocol": 1, "client": "pywinui3/1.0.1", "pid": 12345 }
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -306,7 +306,10 @@ picker（标题被忽略）。用户取消时回 `ok=false`，`paths` 为空。
 { "op": "close", "code": 0 }
 ```
 
-宿主关闭窗口、回 `bye`、退出进程。
+宿主关闭窗口、回 `bye`、退出进程。关闭动画按窗口种类区分：**浮窗口**（顶层，含 main）
+跳过淡出直接销毁——系统边框/圆角/阴影不随 XAML 缩放，动画中会看到边框与内容错位；
+**嵌入子窗口**保留 100 ms 淡出（没有系统边框，动画正常）。所有关窗入口（Python `close()`、
+标题栏关闭按钮）都走这条统一路径。
 
 #### `micro` — 微代码注入
 
@@ -378,7 +381,7 @@ picker（标题被忽略）。用户取消时回 `ok=false`，`paths` 为空。
 {
   "t": "ready",
   "protocol": 1,
-  "host": "PyWinUI.Host/1.0.0",
+  "host": "PyWinUI.Host/1.0.1",
   "os": { "version": "10.0.19044", "build": 19044 },
   "capabilities": {
     "mica": false,
@@ -525,11 +528,11 @@ Python 侧据此抑制双向绑定回环。
 | `maximizable` | bool | `true` | 是否显示最大化按钮 |
 | `maximized` | bool | `false` | 启动即最大化 |
 | `scroll` | bool | `true` | 窗口内容可滚动；关掉后超出部分被裁切 |
-| `theme` | string | `"system"` | `system` / `light` / `dark` |
-| `backdrop` | string | `"auto"` | `auto` / `mica` / `acrylic` / `none` |
+| `theme` | string | `"system"` | `system` / `light` / `dark`。`system` 跟随系统注册表主题 |
+| `backdrop` | string | `"auto"` | `auto` / `mica` / `acrylic` / `none`。不传也按 `auto` 设，见下方说明 |
 | `parent` | string | — | 父窗口的会话 id。给了就嵌成 WS_CHILD 子窗口，不再是独立顶层窗口 |
 | `layer` | string | `highest` | 嵌入子窗口的 z 序：`highest` / `lowest`。TOPMOST 对 WS_CHILD 无效，不开放 |
-| `maximizeRequestable` | bool | `false` | 是否启用标题栏最大化按钮并把它交给 Python 回调。**默认禁用**，见下方说明 |
+| `maximizeRequestable` | bool | `false` | 标题栏最大化按钮是否交给 Python 回调。顶层窗口未挂回调时按钮仍可用（走系统原生切换），子窗口未挂回调时禁用，见下方说明 |
 | `returnButton` | bool | `false` | 在应用图标左边显示返回按钮，点击发 `returnRequested`。兼容拼错的 `RetrunButtom` |
 | `textInputBox` | bool | `false` | 在标题右侧显示带图标的输入框，发 `textInputChanged` / `textInputSubmitted`。兼容 `TextInputBox` |
 | `textInputIcon` | string | `"\uE721"` | 输入框左侧图标：字形（Segoe Fluent Icons 码点）或图片路径（`.png` / `.jpg` / `.jpeg` / `.ico` / `.bmp` / `.svg`）。空串恢复默认放大镜。与标签页等控件的 `icon` 写法一致 |
@@ -538,16 +541,29 @@ Python 侧据此抑制双向绑定回环。
 Win32 子类化拦 `WM_GETMINMAXINFO`，代价与收益不成比例。
 
 `backdrop: "auto"` 由宿主按能力挑：有 Mica 用 Mica，否则 Acrylic，再否则纯色。
+字段**不传也会应用**——宿主在 render 时对空值走 `ResolveBackdrop(null)`，等价于 `auto`。
+内容区底色是半透明的（深色 alpha 128、浅色 alpha 51），让底下的 Mica / Acrylic 透出来；
+标题栏保持不透明。
+
+`theme` 为 `system`（或缺省）时，自绘标题栏与内容底色跟随系统注册表里的应用主题；显式
+`light` / `dark` 则强制覆盖。两者都作用在窗口根部，XAML 标准控件随之取色。
 
 `parent` / `layer` 只对**顶层父窗口**有效——父必须是顶层窗口，不能是另一个子窗口。
 子窗口的层级只有两档，对应子 HWND 唯一有效的两个 z 序位置：`highest` = `HWND_TOP`，
 `lowest` = `HWND_BOTTOM`。
 
-`maximizeRequestable` 默认为 `false`：宿主不自己决定要不要最大化，标题栏上的最大化按钮
-**禁用**（灰着、不响应点击和双击）。Python 侧调用 `win.on_maximize_request(cb)` 时，会通过
-`patch` 的 `window` 操作把这一位置成 `true`；之后点按钮，宿主发 `maximizeRequested` 事件
-（带 `data.maximized` 表示当前状态），由回调自己决定调 `maximize()` 还是 `restore()`。
-`on_maximize_request(None)` 会把它改回 `false`。
+`maximizeRequestable` 的语义按窗口种类区分：
+
+- **顶层窗口**：默认 `false` 时按钮依然**可用**——点击或双击标题栏走系统原生的
+  `Maximize()` / `Restore()` 切换，不发事件。Python 侧调用 `win.on_maximize_request(cb)`
+  会通过 `patch` 把这一位置成 `true`；此后交互改发 `maximizeRequested` 事件
+  （`data.maximized` 表示当前状态），由回调自己决定调 `maximize()` 还是 `restore()`，
+  宿主不再自行切换。`on_maximize_request(None)` 改回 `false`，回到原生切换。
+- **嵌入子窗口**：子窗口没有最大化语义，未挂回调时按钮**禁用**（灰着、不响应点击）。
+
+窗口外观由系统按版本绘制：顶层窗口保留系统边框（阴影、圆角交给 DWM——Win11 系统圆角、
+Win10 直角），XAML 四周画 1px `#707070` 描边，Win11 内容区再内缩 9px 圆角配合 DWM 的
+8px 圆角。最大化时描边与圆角归零。
 
 `returnButton` / `textInputBox` 则是**纯显示开关**：宿主照常画出部件，点击/输入一律
 通过事件交给 Python，自己不改窗口状态。两者都可以在首帧的 `spec` 里给，也可以用
@@ -623,9 +639,9 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `NumberBox` | `NumberBox` | 否 |
 | `PasswordBox` | `PasswordBox` | 否 |
 | `RichTextBlock` | `RichTextBlock`（`text` 纯文本 / `richText` 分段格式） | 否 |
-| `RichEditBox` | `RichEditBox` | 否 |
+| `RichEditBox` | `RichEditBox`（`text` 纯文本 / `richText` 分段格式） | 否 |
 | `Icon` | `FontIcon`（`glyph` + 通用 `fontSize` / `foreground`） | 否 |
-| `Canvas` | `Canvas`（子元素用 `left` / `top` 绝对定位，不裁切） | 是 |
+| `Canvas` | 同名双逻辑：无 `shapes` → `Canvas`（`left`/`top` 绝对定位、不裁切）；有 `shapes` → Win2D 批量画布 | 是 |
 | `Rect` | `Rectangle` | 否 |
 | `Ellipse` | `Ellipse` | 否 |
 | `Line` | `Line` | 否 |
@@ -670,35 +686,54 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 
 #### 富文本：`richText`
 
-`RichTextBlock` 除了 `text` 纯文本，还接受 `richText` 数组做分段格式：
+`RichTextBlock` 与 `RichEditBox` 都接受 `richText` 数组做分段混排：
 
 ```json
 "richText": [
   { "text": "警告：", "bold": true, "color": "#C42B1C" },
   { "text": "剩余空间不足", "italic": true },
-  { "text": "2.1 GB", "bold": true, "underline": true, "size": 18 }
+  { "text": "查看详情", "url": "https://example.com", "underline": true },
+  { "image": "C:/img/chart.png", "width": 240, "height": 120 },
+  { "break": true },
+  { "text": "第二段\n第二行", "bold": true }
 ]
 ```
 
 | 字段 | 必填 | 说明 |
 |---|---|---|
-| `text` | 是 | 片段文字 |
+| `text` | 否 | 片段文字；与 `image` 二选一 |
 | `bold` / `italic` / `underline` | 否 | 字形开关 |
 | `size` | 否 | 字号（DIP），不填沿用控件字号 |
 | `color` | 否 | 颜色，格式同 `foreground` |
+| `url` | 否 | 超链接地址；给了就把这段文字渲染成链接 |
+| `image` / `src` | 否 | 内联图片路径 / data URI / http URL |
+| `width` / `height` | 否 | 内联图片尺寸（DIP） |
+| `break` | 否 | `true` 时结束当前段落、另起一段 |
 
-数组里也可以混入裸字符串，按无格式片段处理。所有片段渲染进同一个 `Paragraph`。
+**多段落**：`break: true` 或文字里的 `\n` 都会新起一个 `Paragraph`。
+**超链接**：`RichTextBlock` 里是可点跳转的真 `Hyperlink`；`RichEditBox` 里是蓝色下划线
+文字（可编辑区不导航）。**内联图片**：`RichTextBlock` 用 `InlineUIContainer` 包 `Image`；
+`RichEditBox` 用 `ITextRange.InsertImage` 插入，两者都支持路径、http URL 和
+`data:image/...;base64,...`。图片加载失败只告警，不影响其它片段。
 
-`text` 与 `richText` 同时出现时，后应用的覆盖先应用的——协议里保持 `text` 在前、
-`richText` 在后的书写顺序即可。
-
-> `RichEditBox` 暂不支持 `richText`：它的富文本要经 `ITextRange` 逐段设置
-> `CharacterFormat`，与用户的撤销栈交织容易出问题，当前按纯文本降级并打一条告警。
+数组里也可以混入裸字符串，按无格式片段处理。`text` 与 `richText` 同时出现时，
+后应用的覆盖先应用的——协议里保持 `text` 在前、`richText` 在后的书写顺序即可。
 
 #### 画布与图元
 
-`Canvas` 是绝对定位容器，子元素用 `left` / `top` 定位，超出边界不裁切
-（等同 SVG 的 `overflow: visible`）。
+**同名双逻辑**：协议里只有 `Canvas` 一种画布节点类型，按有没有 `shapes` 字段分两条
+渲染路径：
+
+- **有 `shapes`**：Win2D 立即模式，整块图元数组一次下发、GPU 重绘，适合几千图元；
+  图元是数据、不能单独绑事件，命中测试要自己在 Python 侧算。
+- **没有 `shapes`**：XAML 容器，子元素用 `left` / `top` 定位，超出边界不裁切
+  （等同 SVG 的 `overflow: visible`）；每个图元是独立元素、能单独绑事件。
+
+Python 侧 `ui.Canvas` 和 `ui.Canvas2D` 都发 `"type": "Canvas"`——后者是构造时强制带
+`shapes` 的别名，因此总走 Win2D 路径。下面的"图元属性 / d / transform / view / 指针
+事件"适用于**无 shapes 的 XAML 路径**；Win2D 路径的图元格式见后文。
+
+**无 shapes 时的容器写法**
 
 ```json
 {
@@ -793,17 +828,16 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 `pointerMoved` 在宿主侧按 16 ms 节流（对齐 60fps），避免事件洪泛打满 UI 线程；
 拖动结束位置由 `pointerReleased` 补上，不受节流影响。
 
-#### Win2D 画布：`Canvas2D`
+#### Win2D 批量画布：`Canvas` + `shapes`
 
-`Canvas2D` 把整块图元数组交给 GPU 绘制，与 `Canvas` 是两条不同的路线：
-
-- `Canvas` 的每个图元是独立 XAML 元素，能单独绑事件、单独改属性
-- `Canvas2D` 的图元只是数据，命中测试要自己在 Python 侧算
+这是"同名双逻辑"里带 `shapes` 的那条路径：节点类型仍是 `Canvas`，只是 props 里有
+`shapes` 数组。Python 侧的 `ui.Canvas2D` 就是这个写法的别名。图元是数据、不是
+UIElement，命中测试要自己在 Python 侧算；`view` 对这条路径同样有效。
 
 ```json
 {
   "id": "n20",
-  "type": "Canvas2D",
+  "type": "Canvas",
   "props": {
     "width": 860,
     "height": 520,
@@ -1413,9 +1447,10 @@ null。这些读取全部在 UI 线程同步完成，因此 `query` 里不能放
 `Window.on_text_input()` / `Window.on_text_changed()` 专门接管：
 
 - `closeRequested`：没注册回调时默认直接关窗；注册后可以拦下来询问用户。
-- `maximizeRequested`：没注册回调时按钮是**禁用**的，根本收不到事件；
-  注册后由回调自己决定最大化还是还原（见 3.1 节的 `maximizeRequestable`）。
-- 后三条：按钮/输入框照常显示，没注册回调只是没有动作；宿主不会替 Python 做决定。
+- `maximizeRequested`：只在 `maximizeRequestable=true` 时发出。顶层窗口没挂回调时按钮
+  走系统原生最大化/还原切换（不产生此事件）；子窗口没挂回调时按钮禁用。见 3.1 节。
+- `returnRequested` / `textInputChanged` / `textInputSubmitted`：按钮/输入框照常显示，
+  没注册回调只是没有动作；宿主不会替 Python 做决定。
 
 ### 4.3 回声抑制
 
@@ -1479,8 +1514,8 @@ win.mainloop()
 对应线上流量：
 
 ```
-→ {"op":"hello","protocol":1,"client":"pywinui3/1.0.0","pid":8123}
-← {"t":"ready","protocol":1,"host":"PyWinUI.Host/1.0.0","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
+→ {"op":"hello","protocol":1,"client":"pywinui3/1.0.1","pid":8123}
+← {"t":"ready","protocol":1,"host":"PyWinUI.Host/1.0.1","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
 → {"op":"render","rev":1,"window":{"title":"Demo","width":640,"height":480,"backdrop":"auto"},"root":"n0","nodes":[{"id":"n0","type":"Column","props":{"padding":24,"spacing":12},"children":["n1","n2"]},{"id":"n1","type":"Label","props":{"text":"你好","fontSize":28}},{"id":"n2","type":"Button","props":{"text":"点我"},"events":{"click":"h1"}}]}
 ← {"t":"ack","rev":1}
 ← {"t":"event","id":"n2","event":"click","rev":1,"data":{}}
