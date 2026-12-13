@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using PyWinUI.Host.Protocol;
 using Xunit;
 
@@ -14,8 +15,32 @@ public sealed class WireTests
     public void Ready_UsesStableProtocolIdentity()
     {
         Assert.Equal(1, Wire.Version);
-        Assert.Equal("PyWinUI.Host/1.0.3", Wire.HostId);
+        // HostId 必须和包版本同步：从单一来源（python/pyproject.toml）读版本，
+        // 而不是在测试里再写死一个字符串。否则每次发版改了 Wire.HostId，
+        // 这里就会漏改导致 CI 挂掉。CI 在仓库根跑 dotnet test，本地可能在
+        // bin 下，所以向上回溯找 pyproject.toml。
+        Assert.Equal(Wire.HostId, $"PyWinUI.Host/{ReadPackageVersion()}");
         Assert.True(Wire.MaxLineBytes > 0);
+    }
+
+    private static string ReadPackageVersion()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "python", "pyproject.toml");
+            if (File.Exists(candidate))
+            {
+                var text = File.ReadAllText(candidate);
+                var m = Regex.Match(text, "(?m)^version\\s*=\\s*\"([^\"]+)\"");
+                if (m.Success)
+                {
+                    return m.Groups[1].Value;
+                }
+            }
+            dir = dir.Parent;
+        }
+        throw new FileNotFoundException("找不到 python/pyproject.toml 的 version 字段");
     }
 
     [Fact]
