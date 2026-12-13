@@ -47,10 +47,27 @@ public sealed class WindowSpec
     public bool? TextInputBox { get; set; }
 
     /// <summary>
+    /// 在输入框右边、最小化/最大化/关闭左边显示「...」按钮。
+    /// 点击发 <c>moreRequested</c>，宿主不自行决定菜单内容。
+    /// </summary>
+    public bool? MoreButton { get; set; }
+
+    /// <summary>
+    /// 「...」按钮弹出的悬浮菜单。条目可嵌套 children，点击发 moreMenuClick。
+    /// </summary>
+    public System.Text.Json.Nodes.JsonArray? MoreMenu { get; set; }
+
+    /// <summary>
     /// 标题栏输入框左侧的图标字形（Segoe Fluent Icons 的码点字符串）。
     /// 缺省或空串用默认的放大镜（\uE721）。
     /// </summary>
     public string? TextInputIcon { get; set; }
+
+    /// <summary>
+    /// 隐藏整个自绘标题栏（含返回按钮、输入框和最小化/最大化/关闭按钮），
+    /// 窗口只剩内容区。运行期可用 configure 切换。
+    /// </summary>
+    public bool? HideTitleBar { get; set; }
 
     public bool? Minimizable { get; set; }
     public bool? Maximizable { get; set; }

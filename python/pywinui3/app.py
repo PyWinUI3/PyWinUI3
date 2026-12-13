@@ -70,7 +70,20 @@ MERGE_WINDOW_MS = 16
 
 
 class App:
-    """宿主进程与应用生命周期。"""
+    """宿主进程与应用生命周期。
+
+    ``popup=True`` 开启静默弹窗模式：宿主加到 ``--silent``，启动时窗口停在
+    屏幕外、不显示加载圈和加载动画，等首帧界面准备好后一次性居中亮出——
+    适合做短命的对话框/确认框，不会有「先闪一个加载窗口」的突兀感。
+    默认 ``False``：先显示加载圈，窗口立刻可见。
+
+    静默模式有 8 秒看门狗：超时还没收到首帧（或 Python 提前断开），
+    宿主会显示失败原因而不是一直空白。两种模式都走同一套协议，
+    ``popup`` 只影响启动阶段的可见性，不影响窗口建好后的行为。::
+
+        app = ui.App(popup=True)   # 弹窗：无加载圈，首帧就绪才出现
+        win = ui.Window(app, title="确认", width=360, height=200)
+    """
 
     _default: ClassVar[App | None] = None
 
@@ -97,8 +110,11 @@ class App:
         self._handler_seq = 0
         self._query_seq = 0
         self._file_seq = 0
+        self._msgbox_seq = 0
 
         self._nodes: dict[str, Any] = {}
+        #: 原始 QSS 样式表文本。解析、选择器匹配、层叠全在宿主 C# 端完成。
+        self._stylesheet_text = ""
         self._handlers: dict[str, Callable[..., Any]] = {}
         self._window: Any = None
 
@@ -213,6 +229,11 @@ class App:
             )
 
         self.capabilities = message.get("capabilities") or {}
+
+        # 样式表可能在 mainloop / 宿主启动之前就设好了。握手后第一件事送原文，
+        # Python 端不做解析；宿主在 render 之前就能拿到完整样式。
+        if self._stylesheet_text:
+            self._host.send(protocol.set_stylesheet(self._stylesheet_text))
 
     # ------------------------------------------------------------------
     # 渲染
@@ -790,6 +811,51 @@ class App:
 
             self._inbox.append(message)
 
+    def messagebox(
+        self,
+        title: str,
+        text: str,
+        buttons: str = "ok",
+        icon: str = "info",
+        *,
+        timeout: float | None = 300.0,
+        session: str = "main",
+    ) -> str:
+        """弹出 WinUI 3 自绘消息框，同步返回按下的按钮。
+
+        ``buttons``: ok / okcancel / yesno / yesnocancel；
+        ``icon``: info / warning / error / question。
+        返回值: ok / cancel / yes / no。点关闭按钮等同于 cancel/no。
+        """
+        self._flush_patches()
+        if self._host is None:
+            raise RuntimeError("宿主尚未启动，无法弹出消息框")
+
+        self._msgbox_seq += 1
+        request_id = f"m{self._msgbox_seq}"
+        host = self._host
+        host.send(protocol.message_box(
+            request_id, title, text, buttons, icon, session=session))
+
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining <= 0:
+                raise HostTimeout(f"消息框超时（{timeout}s）")
+            try:
+                message = host.recv(timeout=min(remaining, 0.1) if remaining is not None else 0.1)
+            except HostTimeout:
+                continue
+
+            if (message.get("t") == "messageBoxResult"
+                    and message.get("id") == request_id):
+                return str(message.get("value", "cancel"))
+            if message.get("t") == "bye":
+                self._graceful = True
+                self._running = False
+                raise HostExited("宿主在消息框期间退出", host.exit_code, host.stderr_text)
+            self._inbox.append(message)
+
     def _shutdown(self) -> None:
         self._flush_patches()
         host = self._host
@@ -841,6 +907,19 @@ class App:
 
     def _unregister_handler(self, handler_id: str) -> None:
         self._handlers.pop(handler_id, None)
+
+    # ------------------------------------------------------------------
+    # 全局样式表
+    # ------------------------------------------------------------------
+    def set_stylesheet(self, text: str | None) -> None:
+        """设置全局 QSS 样式表，立即重刷宿主里所有已创建控件。
+
+        Python 只保存并转发原始文本；选择器、层叠、伪状态、值转换都在
+        宿主 C# 样式引擎里完成。传 ``None`` 或空串清空。
+        """
+        self._stylesheet_text = text or ""
+        if self._host is not None:
+            self._host.send(protocol.set_stylesheet(self._stylesheet_text))
 
     def _on_node_added(self, parent: Any, child: Any) -> None:
         """控件树变化时同步给宿主。首次渲染前只改本地状态，不发消息。"""

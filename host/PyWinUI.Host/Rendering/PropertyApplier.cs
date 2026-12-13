@@ -105,6 +105,112 @@ internal sealed class PropertyApplier
         }
     }
 
+    /// <summary>
+    /// 样式表热更新时把「旧规则有、新规则没有、显式属性也没有」的属性清回默认值。
+    /// 不猜默认值：直接 ClearValue，让 WinUI 自己的依赖属性元数据决定回退值。
+    /// </summary>
+    public void ResetStyleProps(
+        FrameworkElement element,
+        JsonObject previous,
+        JsonObject current,
+        JsonObject? explicitProps)
+    {
+        foreach (var pair in previous)
+        {
+            if (current.ContainsKey(pair.Key))
+            {
+                continue;
+            }
+            if (explicitProps is not null && explicitProps.ContainsKey(pair.Key))
+            {
+                continue;
+            }
+            ResetOne(element, pair.Key);
+        }
+    }
+
+    private static void ResetOne(FrameworkElement element, string key)
+    {
+        void Clear(DependencyProperty property)
+        {
+            try { element.ClearValue(property); }
+            catch { }
+        }
+
+        switch (key)
+        {
+            case "width": Clear(FrameworkElement.WidthProperty); break;
+            case "height": Clear(FrameworkElement.HeightProperty); break;
+            case "minWidth": Clear(FrameworkElement.MinWidthProperty); break;
+            case "minHeight": Clear(FrameworkElement.MinHeightProperty); break;
+            case "maxWidth": Clear(FrameworkElement.MaxWidthProperty); break;
+            case "maxHeight": Clear(FrameworkElement.MaxHeightProperty); break;
+            case "margin": Clear(FrameworkElement.MarginProperty); break;
+            case "hAlign": Clear(FrameworkElement.HorizontalAlignmentProperty); break;
+            case "vAlign": Clear(FrameworkElement.VerticalAlignmentProperty); break;
+            case "visible": Clear(FrameworkElement.VisibilityProperty); break;
+            case "opacity": Clear(UIElement.OpacityProperty); break;
+
+            case "background":
+                if (element is Control controlBackground) Clear(Control.BackgroundProperty);
+                if (element is Border borderBackground) Clear(Border.BackgroundProperty);
+                if (element is Panel panelBackground) Clear(Panel.BackgroundProperty);
+                if (element is Button button)
+                {
+                    button.Resources.Remove("ButtonBackground");
+                    button.Resources.Remove("ButtonBackgroundPointerOver");
+                    button.Resources.Remove("ButtonBackgroundPressed");
+                    button.Resources.Remove("ButtonForeground");
+                    button.Resources.Remove("ButtonForegroundPointerOver");
+                    button.Resources.Remove("ButtonForegroundPressed");
+                }
+                break;
+            case "foreground":
+                if (element is Control controlForeground) Clear(Control.ForegroundProperty);
+                if (element is TextBlock textForeground) Clear(TextBlock.ForegroundProperty);
+                if (element is FontIcon iconForeground) Clear(FontIcon.ForegroundProperty);
+                break;
+            case "borderColor":
+                if (element is Control controlBorder) Clear(Control.BorderBrushProperty);
+                if (element is Border borderBrush) Clear(Border.BorderBrushProperty);
+                break;
+            case "borderWidth":
+                if (element is Control controlThickness) Clear(Control.BorderThicknessProperty);
+                if (element is Border borderThickness) Clear(Border.BorderThicknessProperty);
+                break;
+            case "cornerRadius":
+                if (element is Control controlRadius) Clear(Control.CornerRadiusProperty);
+                if (element is Border borderRadius) Clear(Border.CornerRadiusProperty);
+                break;
+            case "padding":
+                if (element is Control controlPadding) Clear(Control.PaddingProperty);
+                if (element is Border borderPadding) Clear(Border.PaddingProperty);
+                break;
+            case "fontSize":
+                if (element is Control controlSize) Clear(Control.FontSizeProperty);
+                if (element is TextBlock textSize) Clear(TextBlock.FontSizeProperty);
+                break;
+            case "fontFamily":
+                if (element is Control controlFamily) Clear(Control.FontFamilyProperty);
+                if (element is TextBlock textFamily) Clear(TextBlock.FontFamilyProperty);
+                break;
+            case "weight":
+                if (element is Control controlWeight) Clear(Control.FontWeightProperty);
+                if (element is TextBlock textWeight) Clear(TextBlock.FontWeightProperty);
+                break;
+            case "italic":
+                if (element is Control controlStyle) Clear(Control.FontStyleProperty);
+                if (element is TextBlock textStyle) Clear(TextBlock.FontStyleProperty);
+                break;
+            case "textAlign":
+                if (element is TextBlock textAlign) Clear(TextBlock.TextAlignmentProperty);
+                break;
+            case "enabled":
+                if (element is Control controlEnabled) Clear(Control.IsEnabledProperty);
+                break;
+        }
+    }
+
     private void ApplyOne(FrameworkElement element, string key, JsonNode? value)
     {
         switch (key)
@@ -153,13 +259,25 @@ internal sealed class PropertyApplier
 
             // ---------------- 外观 ----------------
             case "background":
-                if (element is Button colorButton)
+                if (element is Button colorButton
+                    && ValueParsers.AsColor(value) is { } buttonColor)
                 {
-                    ApplyButtonBackground(colorButton, ValueParsers.AsColor(value));
+                    ApplyButtonBackground(colorButton, buttonColor);
                 }
                 else if (ValueParsers.AsBrush(value) is { } background)
                 {
-                    SetBackground(element, background);
+                    if (element is Button gradientButton)
+                    {
+                        gradientButton.Background = background;
+                        // 按钮模板的视觉状态资源也要盖掉，否则 hover 又变回系统色。
+                        gradientButton.Resources["ButtonBackground"] = background;
+                        gradientButton.Resources["ButtonBackgroundPointerOver"] = background;
+                        gradientButton.Resources["ButtonBackgroundPressed"] = background;
+                    }
+                    else
+                    {
+                        SetBackground(element, background);
+                    }
                 }
 
                 break;
@@ -353,6 +471,18 @@ internal sealed class PropertyApplier
                 if (element is Slider slider && ValueParsers.AsDouble(value) is { } step)
                     slider.StepFrequency = step;
                 break;
+            case "smallChange":
+                if (element is ScrollBar smallBar && ValueParsers.AsDouble(value) is { } small)
+                    smallBar.SmallChange = small;
+                break;
+            case "largeChange":
+                if (element is ScrollBar largeBar && ValueParsers.AsDouble(value) is { } large)
+                    largeBar.LargeChange = large;
+                break;
+            case "viewportSize":
+                if (element is ScrollBar viewportBar && ValueParsers.AsDouble(value) is { } viewport)
+                    viewportBar.ViewportSize = viewport;
+                break;
             case "repeatDelay":
                 if (element is RepeatButton repeatDelay && ValueParsers.AsInt(value) is { } delay)
                     repeatDelay.Delay = delay;
@@ -368,6 +498,12 @@ internal sealed class PropertyApplier
 
             // ---------------- WebView2 ----------------
             case "source":
+                if (SvgSupport.IsSvg(element))
+                {
+                    SvgSupport.SetSource(element, ValueParsers.AsString(value), _warn);
+                    break;
+                }
+
                 // 降级占位是 Border，不是 WebView2，这里自然跳过：
                 // 缺运行时还去设 Source 只会把占位弄成空白。
                 if (element is WebView2 web && ValueParsers.AsString(value) is { } url)
@@ -391,12 +527,22 @@ internal sealed class PropertyApplier
 
             // ---------------- 图片 / 媒体 ----------------
             case "src":
-                if (element is Image image)
+                if (SvgSupport.IsSvg(element))
+                    SvgSupport.SetSource(element, ValueParsers.AsString(value), _warn);
+                else if (element is Image image)
                     ApplyImageSource(image, value);
                 else if (element is MediaPlayerElement media)
                     ApplyMediaSource(media, value);
                 else
                     _warn($"src 不适用于 {element.GetType().Name}");
+                break;
+            case "svgText":
+                if (SvgSupport.IsSvg(element))
+                    SvgSupport.SetText(element, ValueParsers.AsString(value), _warn);
+                break;
+            case "preserveAspectRatio":
+                if (SvgSupport.IsSvg(element) && ValueParsers.AsBool(value) is { } preserve)
+                    SvgSupport.SetPreserveAspectRatio(element, preserve);
                 break;
             case "stretch":
                 ApplyStretch(element, value);
@@ -810,6 +956,9 @@ internal sealed class PropertyApplier
                 break;
             case Slider slider:
                 slider.Orientation = orientation;
+                break;
+            case ScrollBar scrollBar:
+                scrollBar.Orientation = orientation;
                 break;
             default:
                 break;
@@ -1228,6 +1377,9 @@ internal sealed class PropertyApplier
             case ListView list:
                 list.ItemsSource = source;
                 break;
+            case ToolBarStrip toolBar:
+                ToolBarSupport.ApplyItems(toolBar, array, _warn);
+                break;
             default:
                 _warn($"items 不适用于 {element.GetType().Name}");
                 break;
@@ -1428,6 +1580,9 @@ internal sealed class PropertyApplier
             case Slider slider:
                 slider.Value = number;
                 break;
+            case ScrollBar scrollBar:
+                scrollBar.Value = number;
+                break;
             case ProgressBar bar:
                 bar.Value = number;
                 break;
@@ -1449,6 +1604,9 @@ internal sealed class PropertyApplier
             case Slider slider:
                 slider.Minimum = minimum;
                 break;
+            case ScrollBar scrollBar:
+                scrollBar.Minimum = minimum;
+                break;
             case ProgressBar bar:
                 bar.Minimum = minimum;
                 break;
@@ -1468,6 +1626,9 @@ internal sealed class PropertyApplier
         {
             case Slider slider:
                 slider.Maximum = maximum;
+                break;
+            case ScrollBar scrollBar:
+                scrollBar.Maximum = maximum;
                 break;
             case ProgressBar bar:
                 bar.Maximum = maximum;

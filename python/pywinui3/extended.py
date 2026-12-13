@@ -236,13 +236,22 @@ class CalendarDatePicker(DatePicker):
 
 
 class CalendarView(DatePicker):
-    """整月日历。``selection_mode`` 可取 ``single`` / ``multiple`` / ``none``。"""
+    """整月日历。``selection_mode`` 可取 ``single`` / ``multiple`` / ``none``。
+
+    单选用 ``value`` / ``date``（``YYYY-MM-DD``）；多选读 ``dates``（字符串列表，
+    按选中顺序）。``on_change`` 事件的 ``e.data["dates"]`` 同样是完整列表。
+    """
 
     _type = "CalendarView"
 
     def __init__(self, master: Any, date: str = "", **kwargs: Any):
         kwargs.setdefault("height", 320)
         super().__init__(master, date=date, **kwargs)
+
+    @property
+    def dates(self) -> list[str]:
+        """当前选中的全部日期（多选），``YYYY-MM-DD`` 字符串列表。"""
+        return list(self._props.get("dates") or ([self.value] if self.value else []))
 
 
 class RatingControl(_ValueWidget):
@@ -307,6 +316,71 @@ class PersonPicture(Widget):
 # --------------------------------------------------------------------------
 # 数据 / 导航
 # --------------------------------------------------------------------------
+
+
+class DataGrid(Widget):
+    """表格（基于社区控件 WinUI.TableView）。
+
+    ``columns`` 是表头列表：字符串（表头与键同名）或
+    ``{"header": "姓名", "key": "name", "width": 120}``；
+    ``rows`` 是行列表，每行 ``{"name": "张三", "age": "20"}`` 这样的字典。
+    值会转成字符串显示，键名要和列的 ``key`` 对应。::
+
+        ui.DataGrid(win,
+            columns=["姓名", {"header": "年龄", "key": "age", "width": 80}],
+            rows=[{"姓名": "张三", "age": "20"}],
+            height=240)
+    """
+
+    _type = "DataGrid"
+
+    def __init__(
+        self,
+        master: Any,
+        columns: Iterable[Any] | None = None,
+        rows: Iterable[Any] | None = None,
+        **kwargs: Any,
+    ):
+        self._columns: list[Any] = list(columns) if columns is not None else []
+        if columns is not None:
+            kwargs["columns"] = self._columns
+        if rows is not None:
+            kwargs["rows"] = list(rows)
+        self._rows: list[Any] = list(rows) if rows is not None else []
+        kwargs.setdefault("height", 240)
+        super().__init__(master, **kwargs)
+
+    def set_rows(self, rows: Iterable[Any]) -> None:
+        """运行期替换全部行。"""
+        self._rows = list(rows)
+        self.configure(rows=self._rows)
+
+    @property
+    def selected_cells(self) -> list[tuple[int, int]]:
+        """当前选中的单元格，``[(行号, 列号), ...]``（向宿主读实时状态）。"""
+        raw = self.query("selectedCells") or []
+        return [(int(pair[0]), int(pair[1])) for pair in raw if len(pair) >= 2]
+
+    @property
+    def selected_items(self) -> list[Any]:
+        """选中单元格所在行的数据（去重，按行号排序）。"""
+        rows = sorted({r for r, _ in self.selected_cells})
+        return [self._rows[r] for r in rows if 0 <= r < len(self._rows)]
+
+    def set_selected_cells(self, cells: Iterable[tuple[int, int]]) -> None:
+        """设置选中单元格，``cells`` 为 ``[(行号, 列号), ...]``。"""
+        self.configure(selectedCells=[list(pair) for pair in cells])
+
+    def select_all(self) -> None:
+        """选中全部单元格。"""
+        if not self._rows:
+            return
+        self.set_selected_cells(
+            [(r, c) for r in range(len(self._rows)) for c in range(len(self._columns))])
+
+    def clear_selection(self) -> None:
+        """清空选中。"""
+        self.set_selected_cells([])
 
 
 class GridView(_ItemsWidget):
@@ -488,6 +562,47 @@ class CommandBar(_ItemsWidget):
         super().__init__(master, items, **kwargs)
 
 
+class ToolBar(Widget):
+    """内置工具栏。
+
+    每一项可以是字符串，也可以是字典::
+
+        {"label": "保存", "icon": "\\uE105", "key": "save"}
+        {"label": "粗体", "icon": "\\uE8DD", "toggle": True, "checked": False}
+        {"separator": True}
+
+    点击发 ``click``，切换项发 ``change``；事件数据含 ``index`` / ``key`` /
+    ``label`` / ``checked``。::
+    """
+
+    _type = "ToolBar"
+
+    def __init__(
+        self,
+        master: Any,
+        items: Iterable[Any] | None = None,
+        **kwargs: Any,
+    ):
+        if items is not None:
+            kwargs.setdefault("items", list(items))
+        super().__init__(master, **kwargs)
+
+    @property
+    def items(self) -> list[Any]:
+        return list(self._props.get("items", []))
+
+    def set_items(self, items: Iterable[Any]) -> None:
+        self.configure(items=list(items))
+
+    def add_item(self, item: Any) -> None:
+        values = self.items
+        values.append(item)
+        self.configure(items=values)
+
+    def clear(self) -> None:
+        self.configure(items=[])
+
+
 class BreadcrumbBar(_ItemsWidget):
     """面包屑导航，点击回 ``itemClick`` 事件。"""
 
@@ -659,6 +774,47 @@ class Canvas(Widget):
         if not updates:
             return
         self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
+
+
+class Svg(Widget):
+    """完整 SVG 控件。
+
+    走宿主 Win2D 的 Direct2D SVG 文档模型，不是 ``Image(.svg)`` 那种静态图片。
+    支持 ``viewBox``、路径/形状/分组、线性/径向渐变、clipPath、mask、filter、
+    文本与 textPath。源可以是 SVG 文件路径、``data:image/svg+xml,...`` 或原始 XML。
+
+    ::
+
+        ui.Svg(win, text='<svg viewBox="0 0 100 100">'
+                         '<circle cx="50" cy="50" r="40" fill="red"/></svg>',
+               width=200, height=200)
+    """
+
+    _type = "Svg"
+
+    def __init__(
+        self,
+        master: Any,
+        *,
+        source: str | None = None,
+        text: str | None = None,
+        preserve_aspect_ratio: bool = True,
+        **kwargs: Any,
+    ):
+        if source is not None:
+            kwargs["source"] = source
+        if text is not None:
+            kwargs["svgText"] = text
+        kwargs.setdefault("preserveAspectRatio", preserve_aspect_ratio)
+        super().__init__(master, **kwargs)
+
+    def set_text(self, xml: str) -> None:
+        """运行期替换 SVG XML 文本。"""
+        self.configure(svgText=xml)
+
+    def set_source(self, source: str) -> None:
+        """运行期替换文件路径 / data URI / XML 文本。"""
+        self.configure(source=source)
 
 
 class _Shape(Widget):

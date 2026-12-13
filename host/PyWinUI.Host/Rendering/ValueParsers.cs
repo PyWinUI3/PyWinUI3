@@ -223,8 +223,96 @@ internal static class ValueParsers
 
     public static Brush? AsBrush(JsonNode? node)
     {
+        if (node is JsonObject obj
+            && obj.TryGetPropertyValue("gradient", out var gradientKind)
+            && AsString(gradientKind) is { } kind)
+        {
+            return AsGradientBrush(obj, kind);
+        }
+
         var color = AsColor(node);
         return color is null ? null : new SolidColorBrush(color.Value);
+    }
+
+    /// <summary>
+    /// QSS 的 linear-gradient / qlineargradient / radial-gradient 在样式解析阶段
+    /// 被转成这个 JSON 结构，再在这里落地成 WinUI Brush。
+    /// </summary>
+    private static Brush? AsGradientBrush(JsonObject obj, string kind)
+    {
+        if (!obj.TryGetPropertyValue("stops", out var stopsNode)
+            || stopsNode is not JsonArray stopsArray
+            || stopsArray.Count == 0)
+        {
+            return null;
+        }
+
+        var stopList = new List<GradientStop>();
+        foreach (var item in stopsArray)
+        {
+            if (item is not JsonObject stop
+                || !stop.TryGetPropertyValue("color", out var colorNode)
+                || AsColor(colorNode) is not { } color)
+            {
+                continue;
+            }
+            var offset = stop.TryGetPropertyValue("offset", out var offsetNode)
+                ? AsDouble(offsetNode) ?? 0
+                : 0;
+            stopList.Add(new GradientStop
+            {
+                Color = color,
+                Offset = Math.Clamp(offset, 0, 1),
+            });
+        }
+        if (stopList.Count < 2)
+        {
+            return null;
+        }
+
+        if (string.Equals(kind, "radial", StringComparison.OrdinalIgnoreCase))
+        {
+            var radial = new RadialGradientBrush
+            {
+                Center = new Windows.Foundation.Point(0.5, 0.5),
+                RadiusX = 0.5,
+                RadiusY = 0.5,
+            };
+            foreach (var stop in stopList)
+            {
+                radial.GradientStops.Add(stop);
+            }
+            return radial;
+        }
+
+        var brush = new LinearGradientBrush();
+        foreach (var stop in stopList)
+        {
+            brush.GradientStops.Add(stop);
+        }
+        if (obj.TryGetPropertyValue("start", out var startNode)
+            && obj.TryGetPropertyValue("end", out var endNode)
+            && startNode is JsonArray startArray
+            && endNode is JsonArray endArray
+            && AsDouble(startArray[0]) is { } sx
+            && AsDouble(startArray[1]) is { } sy
+            && AsDouble(endArray[0]) is { } ex
+            && AsDouble(endArray[1]) is { } ey)
+        {
+            brush.StartPoint = new Windows.Foundation.Point(sx, sy);
+            brush.EndPoint = new Windows.Foundation.Point(ex, ey);
+            return brush;
+        }
+
+        var angle = obj.TryGetPropertyValue("angle", out var angleNode)
+            ? AsDouble(angleNode) ?? 180
+            : 180;
+        var radians = angle * Math.PI / 180.0;
+        var dx = Math.Sin(radians);
+        var dy = -Math.Cos(radians);
+        brush.StartPoint = new Windows.Foundation.Point(0.5 - dx / 2, 0.5 - dy / 2);
+        brush.EndPoint = new Windows.Foundation.Point(0.5 + dx / 2, 0.5 + dy / 2);
+        return brush;
     }
 
     public static Color? AsColor(JsonNode? node)

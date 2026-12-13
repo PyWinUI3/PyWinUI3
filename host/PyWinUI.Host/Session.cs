@@ -79,6 +79,9 @@ internal sealed class Session
     private bool _handshaken;
     private bool _closed;
 
+    /// <summary>全局样式表：所有窗口共享同一份 C# 解析结果与层叠规则。</summary>
+    private readonly StyleEngine _styles = new();
+
     /// <summary>
     /// 首帧 render 已应用到窗口后触发一次。
     /// 静默启动（--silent）靠它决定「什么时候把窗口亮出来」——
@@ -122,6 +125,7 @@ internal sealed class Session
         context.Queries = new QueryExecutor(window);
         context.Renderer = new FormRenderer(
             window,
+            _styles,
             (nodeId, eventName, data, echo) => Emit(sessionId, nodeId, eventName, data, echo),
             message => Warn(sessionId, message),
             (code, message, nodeId) => Send(Outbound.Error(code, message, nodeId, sessionId)));
@@ -136,6 +140,7 @@ internal sealed class Session
         context.Renderer.MinimizeButtonPressed = () => MinimizeOrCollapse(context);
         context.Renderer.MaximizeButtonPressed = () => ToggleMaximize(context);
         context.Renderer.ReturnButtonPressed = () => RequestReturn(context);
+        context.Renderer.MoreButtonPressed = () => RequestMore(context);
 
         return context;
     }
@@ -414,6 +419,26 @@ internal sealed class Session
         Send(Outbound.Event(
             context.RootId!,
             "returnRequested",
+            context.Rev,
+            null,
+            echo: false,
+            session: context.SessionId));
+    }
+
+    /// <summary>
+    /// 标题栏输入框右侧的「...」按钮：宿主不弹菜单，只发 moreRequested，
+    /// 菜单/动作完全交给 Python。
+    /// </summary>
+    private void RequestMore(WindowContext context)
+    {
+        if (context.Closed || string.IsNullOrEmpty(context.RootId))
+        {
+            return;
+        }
+
+        Send(Outbound.Event(
+            context.RootId!,
+            "moreRequested",
             context.Rev,
             null,
             echo: false,
@@ -720,6 +745,24 @@ internal sealed class Session
                 ShowDialog(dialog);
                 break;
 
+            case MessageBoxMessage messageBox:
+                ShowMessageBox(messageBox);
+                break;
+
+            case SetStyleSheetMessage stylesheet:
+            {
+                _styles.SetStyleSheet(stylesheet.Text);
+                foreach (var issue in _styles.Issues)
+                {
+                    Warn($"样式表第 {issue.Line} 行：{issue.Message}");
+                }
+                foreach (var context in _contexts.Values)
+                {
+                    context.Renderer.RefreshStyles();
+                }
+                break;
+            }
+
             case FileDialogMessage fileDialog:
                 // 与 dialog 不同，文件选择必须把路径带回来，所以有 fileDialogResult 应答。
                 ShowFileDialog(fileDialog);
@@ -771,7 +814,7 @@ internal sealed class Session
         }
 
         // 窗口级命令不依赖任何节点，先处理，避免根节点还没建好时被挡住
-        if (TryWindowInvoke(invoke.Method, ctx))
+        if (TryWindowInvoke(invoke.Method, invoke.Args, ctx))
         {
             return;
         }
@@ -968,18 +1011,34 @@ internal sealed class Session
     }
 
     /// <summary>
-    /// 最小化 / 最大化 / 还原 / 激活。这些是 OverlappedPresenter 的能力，
-    /// 全屏或紧凑型 presenter 下静默跳过，不让整个窗口报错。
+    /// 最小化 / 最大化 / 还原 / 激活 / 移动。前四个是 OverlappedPresenter 的能力，
+    /// 全屏或紧凑型 presenter 下静默跳过；move 对顶层走 AppWindow.Move，
+    /// 嵌入子窗口走 SetWindowPos（AppWindow 在子窗口上是 null）。
     /// </summary>
-    private bool TryWindowInvoke(string method, WindowContext ctx)
+    private bool TryWindowInvoke(string method, JsonObject? args, WindowContext ctx)
     {
-        if (method is not ("minimize" or "maximize" or "restore" or "activate" or "start_move"))
+        if (method is not ("minimize" or "maximize" or "restore" or "activate" or "start_move" or "move"))
         {
             return false;
         }
 
         try
         {
+            if (method == "move")
+            {
+                var x = (int)(ValueParsers.AsDouble(args?["x"]) ?? 0);
+                var y = (int)(ValueParsers.AsDouble(args?["y"]) ?? 0);
+                if (ctx.Renderer.Embedded)
+                {
+                    EmbeddedWindow.MoveTo(ctx.Window, x, y);
+                }
+                else
+                {
+                    ctx.Window.AppWindow?.Move(new Windows.Graphics.PointInt32(x, y));
+                }
+                return true;
+            }
+
             if (method == "activate")
             {
                 ctx.Window.Activate();
@@ -1178,6 +1237,16 @@ internal sealed class Session
     /// 系统 picker 是独立窗口，不占用 ContentDialog 的 _dialogOpen 名额，
     /// 但仍串行化——同时弹两个选择器在体验上也是事故。
     /// </summary>
+    private void ShowMessageBox(MessageBoxMessage message)
+    {
+        var cancel = message.Buttons is "yesno" ? "no" : "cancel";
+        var box = new Rendering.MessageBoxWindow(
+            message.Title, message.Text, message.Buttons, message.Icon, cancel);
+        box.Answered += value =>
+            Send(Outbound.MessageBoxResult(message.Id, value, message.Session));
+        box.Activate();
+    }
+
     private async void ShowFileDialog(FileDialogMessage message)
     {
         var ctx = Context(message.Session);

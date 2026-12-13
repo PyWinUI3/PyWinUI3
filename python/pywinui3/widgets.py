@@ -89,6 +89,8 @@ class Widget:
         if variable is None:
             variable = kwargs.pop("variable", None)
 
+        # 控件只保留显式属性。QSS 样式表由宿主 C# 端解析并作为默认值叠加，
+        # 这样 Python 端不持有任何样式语法知识，显式 kwargs 依然天然优先。
         if kwargs:
             self._props.update(build_props(kwargs))
 
@@ -893,6 +895,67 @@ class Slider(Widget):
         self.configure(value=v)
 
 
+class ScrollBar(Widget):
+    """独立滚动条。
+
+    不是 ``Scroll`` 容器里的装饰滚动条，而是可单独放在任意布局中的控件。
+    通过 ``value`` / ``minimum`` / ``maximum`` 读写位置，滚动时发 ``change`` 事件，
+    因此也能直接绑定 ``IntVar`` / ``DoubleVar``。
+    """
+
+    _type = "ScrollBar"
+    _var_prop = "value"
+    _var_field = "value"
+
+    def __init__(
+        self,
+        master: Any,
+        minimum: float = 0,
+        maximum: float = 100,
+        value: float = 0,
+        orientation: str = "vertical",
+        small_change: float = 1,
+        large_change: float = 10,
+        viewport_size: float = 10,
+        **kwargs: Any,
+    ):
+        super().__init__(
+            master,
+            min=minimum,
+            max=maximum,
+            value=value,
+            orientation=orientation,
+            smallChange=small_change,
+            largeChange=large_change,
+            viewportSize=viewport_size,
+            **kwargs,
+        )
+
+    @property
+    def value(self) -> float:
+        return float(self._props.get("value", 0))
+
+    @value.setter
+    def value(self, v: float) -> None:
+        self.configure(value=v)
+
+    @property
+    def minimum(self) -> float:
+        return float(self._props.get("min", 0))
+
+    @minimum.setter
+    def minimum(self, v: float) -> None:
+        self.configure(min=v)
+
+    @property
+    def maximum(self) -> float:
+        return float(self._props.get("max", 100))
+
+    @maximum.setter
+    def maximum(self, v: float) -> None:
+        self.configure(max=v)
+
+
 class ProgressBar(Widget):
     _type = "ProgressBar"
 
@@ -997,7 +1060,7 @@ class ListBox(Widget):
         nav = ui.ListBox(win, [
             {"text": "概览", "glyph": "\\uE80F"},
             {"text": "设置", "glyph": "\\uE713"},
-        ], width=200, auto_collapse=True, collapsed_width=40)
+        ], width=200, auto_collapse=True, collapsed_width=44)
 
         body.bind("pointerPressed", lambda e: nav.release())
 
@@ -1013,7 +1076,7 @@ class ListBox(Widget):
         items: list[str | dict[str, Any]] | None = None,
         *,
         auto_collapse: bool = False,
-        collapsed_width: int = 40,
+        collapsed_width: int = 44,
         hover_expand: bool = True,
         pin_on_select: bool = True,
         expanded: bool | None = None,

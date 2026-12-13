@@ -126,9 +126,9 @@ class TestListBoxAutoCollapse(WidgetTestCase):
         self.assertTrue(props["pinOnSelect"])
         self.assertFalse(props["open"])
 
-    def test_default_collapsed_width_is_40(self):
+    def test_default_collapsed_width_is_44(self):
         nav = ui.ListBox(self.win, ["a"], width=200, auto_collapse=True)
-        self.assertEqual(nav._props["collapsedWidth"], 40)
+        self.assertEqual(nav._props["collapsedWidth"], 44)
 
     def test_initial_collapsed_uses_narrow_width(self):
         nav = self.make_nav()

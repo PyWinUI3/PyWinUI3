@@ -273,6 +273,23 @@ Python 侧 `App.query()` 是阻塞式的：等到配对结果才返回，等待�
 宿主优先用系统 `IFileDialog` COM（支持自定义标题和初始目录），不可用时回退 WinRT
 picker（标题被忽略）。用户取消时回 `ok=false`，`paths` 为空。
 
+#### `setStylesheet` — 全局 QSS 样式表
+
+Python 端只传原始样式文本，不做任何解析。宿主 C# 样式引擎负责分词、选择器匹配、
+层叠、伪状态计算、颜色/长度/渐变转换和热点更新。
+
+```json
+{ "op": "setStylesheet", "text": "Button:hover { background: #E81123; }" }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `text` | string | 否 | 原始 QSS；空串表示清空样式表 |
+
+该消息不回 `ack`。宿主解析失败时按行/规则回非致命 `warning`，不会终止会话。
+样式应用顺序是「C# 样式默认值 → Python 显式属性」，所以显式 `kwargs` 永远优先。
+在 `hello` 完成、`render` 之前发出的样式表会对首帧生效；运行期发出会重刷所有窗口。
+
 #### `windowAction` — 单扇窗口的控制
 
 只影响一个会话窗口；和 `close` 不同，它不结束整个宿主。
@@ -367,7 +384,8 @@ picker（标题被忽略）。用户取消时回 `ok=false`，`paths` 为空。
 #### 未知 `op` 与字段校验
 
 `op` 不在已知集合（`hello` / `render` / `patch` / `invoke` / `query` / `dialog` /
-`fileDialog` / `windowAction` / `tray` / `close` / `micro`）里时，宿主解析成 `UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
+`messageBox` / `fileDialog` / `setStylesheet` / `windowAction` / `tray` / `close` /
+`micro`）里时，宿主解析成 `UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
 新版本 Python 往旧宿主发新 `op` 不会把连接打断。字段缺失 / 类型错误回 `bad-protocol`，但
 **同样不终止会话**：消息是逐行分帧的，坏一行不影响下一行，跳过并继续即可。旧实现把它当
 致命错误，结果是一个字段写错整窗消失。现在只有 `version-mismatch` 还会终止——两端对协议
@@ -535,6 +553,8 @@ Python 侧据此抑制双向绑定回环。
 | `maximizeRequestable` | bool | `false` | 标题栏最大化按钮是否交给 Python 回调。顶层窗口未挂回调时按钮仍可用（走系统原生切换），子窗口未挂回调时禁用，见下方说明 |
 | `returnButton` | bool | `false` | 在应用图标左边显示返回按钮，点击发 `returnRequested`。兼容拼错的 `RetrunButtom` |
 | `textInputBox` | bool | `false` | 在标题右侧显示带图标的输入框，发 `textInputChanged` / `textInputSubmitted`。兼容 `TextInputBox` |
+| `moreButton` | bool | `false` | 在输入框右边、最小化/最大化/关闭左边显示「...」按钮，点击发 `moreRequested` |
+| `moreMenu` | array | — | 「...」按钮的悬浮菜单；条目支持 `label`/`icon`/`key`/`value`/`disabled`/`separator`/`children`，点击发 `moreMenuClick` |
 | `textInputIcon` | string | `"\uE721"` | 输入框左侧图标：字形（Segoe Fluent Icons 码点）或图片路径（`.png` / `.jpg` / `.jpeg` / `.ico` / `.bmp` / `.svg`）。空串恢复默认放大镜。与标签页等控件的 `icon` 写法一致 |
 
 窗口尺寸上限（`maxWidth` / `maxHeight`）没有对应字段：`AppWindow` 不提供这个能力，只能靠
@@ -623,6 +643,7 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `Radio` | `RadioButton` | 否 |
 | `Switch` | `ToggleSwitch` | 否 |
 | `Slider` | `Slider` | 否 |
+| `ScrollBar` | `ScrollBar` | 否 |
 | `ProgressBar` | `ProgressBar` | 否 |
 | `ProgressRing` | `ProgressRing` | 否 |
 | `ComboBox` | `ComboBox` | 否 |
@@ -642,6 +663,7 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `RichEditBox` | `RichEditBox`（`text` 纯文本 / `richText` 分段格式） | 否 |
 | `Icon` | `FontIcon`（`glyph` + 通用 `fontSize` / `foreground`） | 否 |
 | `Canvas` | 同名双逻辑：无 `shapes` → `Canvas`（`left`/`top` 绝对定位、不裁切）；有 `shapes` → Win2D 批量画布 | 是 |
+| `Svg` | Win2D `CanvasSvgDocument`，Direct2D SVG 1.1 文档模型（渐变/mask/filter/textPath） | 否 |
 | `Rect` | `Rectangle` | 否 |
 | `Ellipse` | `Ellipse` | 否 |
 | `Line` | `Line` | 否 |
@@ -666,6 +688,7 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `NavigationView` | `NavigationView`（条目转成 `NavigationViewItem`） | 是（右侧内容区） |
 | `MenuBar` | `MenuBar`（条目转成 `MenuBarItem`） | 否 |
 | `CommandBar` | `CommandBar`（条目转成 `AppBarButton`） | 否 |
+| `ToolBar` | `CommandBar` + 工具项模型（按钮/切换/分隔线，带 key/label 回执） | 否 |
 | `BreadcrumbBar` | `BreadcrumbBar` | 否 |
 | `ItemsView` | `ItemsView` | 否 |
 | `RadioButtons` | `RadioButtons` | 否 |
@@ -970,6 +993,7 @@ UIElement，命中测试要自己在 Python 侧算；`view` 对这条路径同�
 | `Radio` | `text`, `checked`(bool), `groupName` |
 | `Switch` | `header`, `on`(bool) |
 | `Slider` | `min`, `max`, `value`, `stepFrequency`, `orientation` |
+| `ScrollBar` | `min`, `max`, `value`, `smallChange`, `largeChange`, `viewportSize`, `orientation` |
 | `ProgressBar` | `value`, `min`, `max`, `indeterminate`(bool) |
 | `ProgressRing` | `active`(bool), `size`(number), `foreground` |
 | `Media` | `src`, `autoPlay`(bool), `showControls`(bool), `volume`(0–1), `position`(秒), `loop`(bool), `muted`(bool), `playbackRate`(0.25–4), `stretch` |
@@ -987,6 +1011,9 @@ UIElement，命中测试要自己在 Python 侧算；`view` 对这条路径同�
 
 | 属性 | 类型 | 适用 |
 |---|---|---|
+| `svgText` | string（原始 SVG XML） | `Svg` |
+| `preserveAspectRatio` | bool | `Svg` |
+| `items` | 字符串或 `{label, key, glyph/icon, toggle, checked, disabled, separator}` 数组 | `ToolBar` |
 | `date` | `"YYYY-MM-DD"` | `DatePicker` / `CalendarDatePicker` / `CalendarView` |
 | `time` | `"HH:MM"` | `TimePicker` |
 | `severity` | `info`/`success`/`warning`/`error` | `InfoBar` |
@@ -1358,8 +1385,8 @@ null。这些读取全部在 UI 线程同步完成，因此 `query` 里不能放
 
 | 事件 | 触发控件 | `data` |
 |---|---|---|
-| `click` | Button, HyperlinkButton, ToggleButton, RepeatButton, SplitButton（左半边）, Checkbox | `{}` |
-| `change` | Entry, Checkbox, Switch, ToggleButton, Slider, ComboBox, ListBox | 见下 |
+| `click` | Button, HyperlinkButton, ToggleButton, RepeatButton, SplitButton（左半边）, Checkbox, ToolBar | `{}`；ToolBar 带 `index`/`key`/`label` |
+| `change` | Entry, Checkbox, Switch, ToggleButton, Slider, ScrollBar, ComboBox, ListBox, ToolBar | 见下 |
 | `submit` | Entry（回车） | `{ "text": "..." }` |
 | `focus` / `blur` | 所有交互控件 | `{}` |
 | `selectionChanged` | ComboBox, ListBox | `{ "index": 0, "value": "..." }` |
@@ -1429,8 +1456,9 @@ null。这些读取全部在 UI 线程同步完成，因此 `query` 里不能放
 
 - Entry → `{ "text": "..." }`
 - Checkbox / Switch / ToggleButton → `{ "checked": true }`
-- Slider / ProgressBar → `{ "value": 42.0 }`
+- Slider / ScrollBar / ProgressBar → `{ "value": 42.0 }`
 - ComboBox / ListBox → `{ "index": 1, "value": "..." }`
+- ToolBar → `{ "index": 0, "key": "save", "label": "保存", "checked": true }`；`checked` 只在切换项出现
 
 ### 4.2 窗口标题栏事件
 
@@ -1439,18 +1467,20 @@ null。这些读取全部在 UI 线程同步完成，因此 `query` 里不能放
 | `closeRequested` | 用户点标题栏关闭按钮 | `null` |
 | `maximizeRequested` | 用户点标题栏最大化/还原按钮，或双击标题栏 | `{"maximized": bool}` 表示当前是否最大化 |
 | `returnRequested` | 用户点应用图标左边的返回按钮 | `null` |
+| `moreRequested` | 用户点输入框右边、操作按钮左边的「...」按钮 | `null` |
+| `moreMenuClick` | 用户点「...」悬浮菜单的某一项 | `{"path": [0,1], "index": 1, "key": "...", "label": "...", "value": "..."}` |
 | `textInputChanged` | 标题栏输入框内容变化（每次输入） | `{"text": string}` |
 | `textInputSubmitted` | 在标题栏输入框里按回车 | `{"text": string}` |
 
 这几条事件**只发给对应会话的根节点**，且不受节点的 `events` 映射影响——Python 侧由
 `Window.on_close_request()` / `Window.on_maximize_request()` / `Window.on_return_request()` /
-`Window.on_text_input()` / `Window.on_text_changed()` 专门接管：
+`Window.on_more_request()` / `Window.on_text_input()` / `Window.on_text_changed()` 专门接管：
 
 - `closeRequested`：没注册回调时默认直接关窗；注册后可以拦下来询问用户。
 - `maximizeRequested`：只在 `maximizeRequestable=true` 时发出。顶层窗口没挂回调时按钮
   走系统原生最大化/还原切换（不产生此事件）；子窗口没挂回调时按钮禁用。见 3.1 节。
-- `returnRequested` / `textInputChanged` / `textInputSubmitted`：按钮/输入框照常显示，
-  没注册回调只是没有动作；宿主不会替 Python 做决定。
+- `returnRequested` / `moreRequested` / `textInputChanged` / `textInputSubmitted`：按钮/输入框
+  照常显示，没注册回调只是没有动作；宿主不会替 Python 做决定（也不替你弹菜单）。
 
 ### 4.3 回声抑制
 

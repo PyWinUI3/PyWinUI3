@@ -7,6 +7,7 @@
 ## 目录
 
 - [应用与窗口](#应用与窗口)
+- [QSS 样式表](#qss-样式表)
 - [布局容器](#布局容器)
 - [基础控件](#基础控件)
 - [表单与输入扩展](#表单与输入扩展)
@@ -89,6 +90,9 @@ def on_close(self, callback: Callable[..., None]) -> None:
 def on_close_request(self, callback: Callable[..., None] | None) -> None:
 def on_maximize_request(self, callback: Callable[..., None] | None) -> None:
 def on_return_request(self, callback: Callable[..., None] | None) -> None:
+def on_more_request(self, callback: Callable[..., None] | None) -> None:
+def set_more_menu(self, items: list[Any] | None) -> None:
+def on_more_menu_click(self, callback: Callable[..., None]) -> None:
 def on_text_input(self, callback: Callable[..., None] | None) -> None:
 def on_text_changed(self, callback: Callable[..., None] | None) -> None:
 def on_resize(self, callback: Callable[..., None]) -> None:
@@ -114,6 +118,9 @@ def protocol(self, _name: str, callback: Callable[..., None]) -> None:
 - `on_close_request`：接管标题栏上的关闭按钮。
 - `on_maximize_request`：接管标题栏上的最大化 / 还原按钮。
 - `on_return_request`：接管标题栏应用图标左边的返回按钮。
+- `on_more_request`：接管标题栏输入框右边、操作按钮左边的「...」按钮。
+- `set_more_menu`：设置「...」悬浮菜单，条目支持嵌套 `children`。
+- `on_more_menu_click`：菜单项点击回调，``e.data`` 含 `path` / `key` / `label` / `value`。
 - `on_text_input`：标题栏输入框里按下回车时回调，``e.data["text"]`` 是当前文本。
 - `on_text_changed`：标题栏输入框的内容每次变化都回调，``e.data["text"]`` 是新文本。
 - `on_resize`：窗口尺寸变化时回调，``e.data`` 里是 ``width`` / ``height``（逻辑像素）。
@@ -153,6 +160,50 @@ def on_double_click(self, handler: Any) -> None:
 def on_right_click(self, handler: Any) -> None:
 def on_middle_click(self, handler: Any) -> None:
 ```
+
+## QSS 样式表
+
+`ui.set_stylesheet(text)` 只把**原始 QSS 文本**通过 `setStylesheet` 报文交给宿主。
+Python 端不再解析样式，也不再把样式属性混进控件 kwargs；选择器、层叠、伪状态、
+颜色/尺寸/渐变解析全部在 C# 端 `Rendering/StyleSheet.cs` 完成。
+
+```python
+import pywinui3 as ui
+
+ui.set_stylesheet('''
+    Button {
+        background: #2D7D9A;
+        color: white;
+        border: 1px solid #1F5F78;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font: 14px "Segoe UI";
+    }
+    Button:hover { background: linear-gradient(180deg, #3AA0C4, #1F5F78); }
+    #cancelBtn { background: #8B1E1E; }
+    Grid > Label.hint:first-child { color: rgba(128, 128, 128, 160); }
+''')
+```
+
+支持的选择器：类型、`#id`、`.class`、`[attr=...]`、后代 `A B`、直接子级 `A > B`、
+`:not(...)`、`:enabled` / `:disabled` / `:hover` / `:pressed` / `:focus` /
+`:checked` / `:unchecked` / `:indeterminate` / `:selected` / `:read-only` /
+`:first-child` / `:last-child` / `:only-child` / `:nth-child(...)` /
+`:nth-last-child(...)`，以及 `Qt` 风格类型别名（如 `QPushButton` → `Button`）。
+
+支持的层叠语义：ID / class / 属性 / 伪类 / 类型分别计权，`!important` 优先，
+同优先级后写覆盖前写；随后按 QSS 习惯继承 `color`、`font-*` 与 `text-align`；
+最后 Python 显式传入的控件属性覆盖所有样式值。
+
+支持的值：十六进制/命名/`rgb()`/`rgba()`/`hsl()`/`hsla()` 颜色，`px` 长度，
+1/2/3/4 值 `padding` / `margin`，`border` 简写，`font` 简写，线性/径向渐变与
+`qlineargradient`。`qproperty-*` / `py-*` 会映射到同名 camelCase 协议属性。
+
+样式表热更新会清掉旧规则留下的属性：`StyleEngine` 保存上次生效的样式键，
+宿主通过依赖属性 `ClearValue` 回退到控件默认值，不猜默认色。
+Qt 专有且 PyWinUI3 没有渲染语义的内部属性会给出告警，不会假装已实现。
+
+---
 
 ## 布局容器
 
@@ -538,6 +589,37 @@ def value(self, v: float) -> None:
 
 - `value`：见源码
 
+### `ScrollBar`
+
+独立滚动条，可单独放进任意布局；`change` 事件负载包含 `value`，支持变量绑定。
+
+定义位置：`python/pywinui3/widgets.py`
+
+**构造**
+
+```python
+def ScrollBar(
+    self,
+    master: Any,
+    minimum: float = 0,
+    maximum: float = 100,
+    value: float = 0,
+    orientation: str = "vertical",
+    small_change: float = 1,
+    large_change: float = 10,
+    viewport_size: float = 10,
+    **kwargs: Any,
+):
+```
+
+**属性**
+
+- `value`：当前值，可读写
+- `minimum` / `maximum`：范围，可读写
+- `orientation`：`"vertical"` 或 `"horizontal"`
+- `small_change` / `large_change`：箭头和翻页步长
+- `viewport_size`：视口大小，决定滑块长度
+
 ### `ProgressBar`
 
 定义位置：`python/pywinui3/widgets.py`
@@ -612,7 +694,7 @@ def selected_index(self, index: int) -> None:
 **构造**
 
 ```python
-def ListBox(self, master: Any, items: list[str | dict[str, Any]] | None = None, *, auto_collapse: bool = False, collapsed_width: int = 40, hover_expand: bool = True, pin_on_select: bool = True, expanded: bool | None = None, **kwargs: Any):
+def ListBox(self, master: Any, items: list[str | dict[str, Any]] | None = None, *, auto_collapse: bool = False, collapsed_width: int = 44, hover_expand: bool = True, pin_on_select: bool = True, expanded: bool | None = None, **kwargs: Any):
 ```
 
 **方法**
@@ -1000,6 +1082,66 @@ def PersonPicture(self, master: Any, display_name: str = '', **kwargs: Any):
 
 ## 数据与导航扩展
 
+### `DataGrid`
+
+自绘表格控件（不依赖第三方 NuGet）。每个单元格是一个网格单元，带横竖网格线、
+圆角外框；列头可点击排序、拖拽调宽、漏斗过滤。
+
+定义位置：`python/pywinui3/extended.py`
+示例：`examples/20_datagrid.py`
+
+**构造**
+
+```python
+def DataGrid(self, master: Any, columns: Iterable[Any] | None = None,
+             rows: Iterable[Any] | None = None, **kwargs: Any):
+```
+
+- `columns`：列定义列表。字符串表示「表头与键同名」；字典可指定
+  `{"header": "姓名", "key": "name", "width": 120}`。
+- `rows`：行数据，每行为 `{键: 值}` 字典，键名对应列的 `key`，值显示为文本。
+- 运行期可用 `set_rows` 替换全部行。
+
+```python
+grid = ui.DataGrid(
+    win,
+    columns=["姓名", {"header": "城市", "key": "city", "width": 140}],
+    rows=[{"姓名": "张三", "city": "北京"}],
+    height=240,
+)
+```
+
+**选中单元格**
+
+- 单击：只选中当前格，替换之前的选中。
+- Shift+单击：追加或移除当前格（toggle）。
+- 按住鼠标从 A 拖到 B：选中 A 到 B 的矩形区域（行 min~max、列 min~max）。
+- 选中区共边隐藏、外角圆角；L 形等内凹处用圆弧补角，使连通选区看起来是一整块。
+
+**属性**
+
+- `selected_cells`：`list[tuple[int, int]]`，当前选中单元格的 `(行号, 列号)`，
+  向宿主读实时状态。
+- `selected_items`：`list[Any]`，选中单元格所在行的数据（去重、按行号排序）。
+- 其余通用控件属性见 `Widget`。
+
+**方法**
+
+```python
+def set_rows(self, rows: Iterable[Any]) -> None:          # 替换全部行
+def set_selected_cells(self, cells: Iterable[tuple[int, int]]) -> None:  # 设置选中格
+def select_all(self) -> None:                              # 全选
+def clear_selection(self) -> None:                         # 清空选中
+```
+
+```python
+cells = grid.selected_cells       # [(0, 0), (0, 1)]
+items = grid.selected_items       # 对应行的数据字典
+grid.set_selected_cells([(0, 0), (1, 2)])
+grid.select_all()
+grid.clear_selection()
+```
+
 ### `GridView`
 
 网格列表。``selection_mode`` 支持 ``single`` / ``multiple`` / ``extended``。
@@ -1153,6 +1295,24 @@ def MenuBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any
 ```python
 def CommandBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
 ```
+
+### `ToolBar`
+
+内置工具栏。条目可为字符串或 `{label, key, glyph/icon, toggle, checked, disabled, separator}`；
+点击发 `click`，切换项发 `change`，事件数据含 `index` / `key` / `label` / `checked`。
+
+定义位置：`python/pywinui3/extended.py`
+
+**构造**
+
+```python
+def ToolBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
+```
+
+**方法**
+
+- `set_items(items)` / `add_item(item)` / `clear()`
+- `items` 属性：当前工具项列表
 
 ### `BreadcrumbBar`
 
@@ -1328,6 +1488,33 @@ def update_shapes(self, updates: list[dict[str, Any]]) -> None:
 方法说明：
 
 - `update_shapes`：按 ``id`` 增量更新图元，只发变化的字段。
+
+### `Svg`
+
+完整 SVG 控件，走宿主 Win2D `CanvasSvgDocument`（Direct2D SVG 1.1 文档模型），不是静态 `Image(.svg)`。
+支持 viewBox、路径/形状、线性/径向渐变、clipPath、mask、filter、文本与 textPath。
+`source` 可以是文件路径、data URI 或原始 XML；`text` 直接传 XML 文本。
+
+定义位置：`python/pywinui3/extended.py`
+
+**构造**
+
+```python
+def Svg(
+    self,
+    master: Any,
+    *,
+    source: str | None = None,
+    text: str | None = None,
+    preserve_aspect_ratio: bool = True,
+    **kwargs: Any,
+):
+```
+
+**方法**
+
+- `set_text(xml)`：运行期替换 SVG XML
+- `set_source(source)`：运行期替换文件路径 / data URI / XML
 
 ### `Ellipse`
 

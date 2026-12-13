@@ -20,7 +20,10 @@ _TITLE_BAR_KEYS = {
     "returnbutton": "returnButton",
     "retrunbuttom": "returnButton",
     "textinputbox": "textInputBox",
+    "morebutton": "moreButton",
+    "moremenu": "moreMenu",
     "textinputicon": "textInputIcon",
+    "hidetitlebar": "hideTitleBar",
 }
 
 
@@ -70,6 +73,12 @@ class Window(Widget):
     但没有最小化/最大化——子窗口缩不到任务栏去）、跟随父窗口移动、
     父窗口缩放时按比例跟随、父窗口关闭时一并关闭。
     子窗口占父客户区的比例由 ``width`` / ``height`` / ``x`` / ``y`` 换算得出。
+
+    标题栏：默认自绘，支持 ``return_button`` / ``text_input_box`` /
+    ``text_input_icon`` / ``more_button`` + ``more_menu`` 扩展位。设 ``hide_titlebar=True`` 收起整条标题栏
+    （含最小化/最大化/关闭按钮），窗口只剩内容区；此时标题栏拖动区也没了，
+    需要自己实现拖动（用 ``start_move()`` 或原生边框）。可用
+    ``win.configure(hide_titlebar=False)`` 在运行期恢复。
     """
 
     #: 窗口内容根就是垂直容器，所以直接子控件默认从上往下排列。
@@ -99,9 +108,18 @@ class Window(Widget):
             "text_input_box",
             "textInputBox",
             "TextInputBox",
+            "more_button",
+            "moreButton",
+            "MoreButton",
+            "more_menu",
+            "moreMenu",
+            "MoreMenu",
             "text_input_icon",
             "textInputIcon",
             "TextInputIcon",
+            "hide_titlebar",
+            "hideTitleBar",
+            "HideTitleBar",
             "maximized",
             "scroll",
             "theme",
@@ -161,6 +179,7 @@ class Window(Widget):
         self._close_request_handler: Callable[..., Any] | None = None
         self._maximize_request_handler: Callable[..., Any] | None = None
         self._return_request_handler: Callable[..., Any] | None = None
+        self._more_request_handler: Callable[..., Any] | None = None
         self._text_input_handler: Callable[..., Any] | None = None
         self._text_changed_handler: Callable[..., Any] | None = None
 
@@ -214,6 +233,15 @@ class Window(Widget):
                 "text_input_box=True 必须先调用 win.on_text_input(callback) "
                 "或 win.on_text_changed(callback) 挂接回调；"
                 "宿主不会自己接收输入"
+            )
+        if (
+            props.get("moreButton")
+            and not props.get("moreMenu")
+            and self._more_request_handler is None
+        ):
+            raise ValueError(
+                "more_button=True 需要提供 more_menu=... 或先调用 "
+                "win.on_more_request(callback) 挂接回调"
             )
 
     def _window_spec(self) -> dict[str, Any]:
@@ -363,6 +391,37 @@ class Window(Widget):
         self._return_request_handler = callback
         self._sync_title_bar("returnButton", callback is not None)
 
+    def on_more_request(self, callback: Callable[..., None] | None) -> None:
+        """接管标题栏输入框右边、操作按钮左边的「...」按钮。
+
+        没配 ``more_menu`` 时，宿主只发 ``moreRequested``，菜单由你决定；配了
+        ``more_menu`` 时，宿主会弹出悬浮菜单，同时仍发这个事件::
+
+            w.on_more_request(lambda e: print("more"))
+
+        按钮要先用 ``more_button=True`` 打开。传 None 会立刻隐藏按钮。
+        """
+        self._more_request_handler = callback
+        self._sync_title_bar("moreButton", callback is not None)
+
+    def set_more_menu(self, items: list[Any] | None) -> None:
+        """设置「...」按钮的悬浮菜单，条目可嵌套 ``children``。
+
+        ::
+
+            w.set_more_menu([
+                {"label": "新建", "key": "new"},
+                {"label": "更多", "children": [
+                    {"label": "导入", "key": "import"},
+                ]},
+            ])
+        """
+        self.configure(more_menu=list(items or []))
+
+    def on_more_menu_click(self, callback: Callable[..., None]) -> None:
+        """「...」悬浮菜单项被点击时回调，``e.data`` 含 path / key / label / value。"""
+        self.bind("moreMenuClick", callback)
+
     def on_text_input(self, callback: Callable[..., None] | None) -> None:
         """标题栏输入框里按下回车时回调，``e.data["text"]`` 是当前文本。
 
@@ -425,6 +484,12 @@ class Window(Widget):
 
         if getattr(event, "name", None) == "returnRequested":
             handler = self._return_request_handler
+            if handler is not None:
+                handler(event)
+            return
+
+        if getattr(event, "name", None) == "moreRequested":
+            handler = self._more_request_handler
             if handler is not None:
                 handler(event)
             return
@@ -493,6 +558,17 @@ class Window(Widget):
     def activate(self) -> None:
         """把窗口提到前台并激活。"""
         self._app._send_invoke(self._id, "activate")
+
+    def move(self, x: int, y: int) -> None:
+        """把窗口移到指定坐标。
+
+        顶层窗口用屏幕坐标；嵌入子窗口（传了 ``parent``）用父窗口客户区坐标。
+        只挪位置，不改大小、不抢焦点。::
+
+            win.move(100, 80)          # 顶层：屏幕 (100, 80)
+            sub.move(20, 20)           # 子窗口：父客户区 (20, 20)
+        """
+        self._app._send_invoke(self._id, "move", {"x": int(x), "y": int(y)})
 
     def start_move(self) -> None:
         """让窗口跟随鼠标移动，直到松开左键。

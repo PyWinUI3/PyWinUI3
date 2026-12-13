@@ -58,6 +58,12 @@ internal static class ExtendedControls
                     Clip = null,
                 };
 
+            // 完整 SVG：走 Win2D CanvasSvgDocument（Direct2D SVG 1.1 子集），
+            // 不是 SvgImageSource 那种只认文件的静态图片。支持 XML 文本、文件、
+            // data URI，渐变/mask/filter/textPath 由 Direct2D SVG 引擎处理。
+            case "Svg":
+                return SvgSupport.Create();
+
             // D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器
             case "Viewport3D":
                 return Viewport3DSupport.Create();
@@ -122,6 +128,10 @@ internal static class ExtendedControls
                 return new PersonPicture { Width = 64, Height = 64 };
 
             // ---------------- 数据 / 导航 ----------------
+            case "DataGrid":
+                // 自绘表格：列头排序 / 拖拽调宽 / 自绘过滤菜单（高度随窗口）
+                return new CustomTableView();
+
             case "GridView":
                 return new GridView { IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.Single };
 
@@ -219,6 +229,9 @@ internal static class ExtendedControls
 
             case "CommandBar":
                 return new CommandBar();
+
+            case "ToolBar":
+                return ToolBarSupport.Create();
 
             case "BreadcrumbBar":
                 return new BreadcrumbBar();

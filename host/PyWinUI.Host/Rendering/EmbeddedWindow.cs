@@ -410,6 +410,14 @@ internal static class EmbeddedWindow
     }
 
     /// <summary>
+    /// 移动嵌入子窗口到父客户区坐标 (x, y)。由窗口级 ``move`` invoke 调用。
+    /// </summary>
+    public static void MoveTo(Window window, int x, int y)
+    {
+        MoveTo(WindowNative.GetWindowHandle(window), x, y);
+    }
+
+    /// <summary>
     /// 父窗口最外圈被裁掉了多少。
     ///
     /// 父窗口用 SetWindowRgn 裁掉最外 <see cref="WindowChrome.OuterTrim"/> 像素

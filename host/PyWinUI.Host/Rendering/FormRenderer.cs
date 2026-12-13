@@ -1,12 +1,15 @@
+using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Input;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -27,6 +30,7 @@ namespace PyWinUI.Host.Rendering;
 internal sealed class FormRenderer
 {
     private readonly Window _window;
+    private readonly StyleEngine _styles;
     private readonly PropertyApplier _applier;
     private readonly EventBridge _bridge;
     private readonly Action<string> _warn;
@@ -37,6 +41,12 @@ internal sealed class FormRenderer
     private readonly Dictionary<string, NodeSpec> _specs = new();
     private readonly Dictionary<string, string> _parentOf = new();
 
+    // QSS 状态与上一次落地的样式属性。用于伪状态切换和样式表热更新时清掉旧规则。
+    private readonly HashSet<string> _hoveredNodes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pressedNodes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _styleWatchedNodes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, JsonObject> _lastStyleProps = new(StringComparer.Ordinal);
+
     private string? _pendingTheme;
 
     /// <summary>当前根节点 id。窗口级事件按它识别「这条事件属于窗口」。</summary>
@@ -44,11 +54,13 @@ internal sealed class FormRenderer
 
     public FormRenderer(
         Window window,
+        StyleEngine styles,
         Action<string, string, JsonObject?, bool> emit,
         Action<string> warn,
         Action<string, string, string?> error)
     {
         _window = window;
+        _styles = styles;
         _warn = warn;
         _error = error;
         _emit = emit;
@@ -56,6 +68,19 @@ internal sealed class FormRenderer
         // 系统深色下 XAML 控件是白字，自绘底色也必须变深，
         // 否则白底白字内容全看不见。
         _isDark = AppTheme.IsDark;
+        // 系统主题在运行时可切换：订阅变化，跟随系统模式（_pendingTheme 为空）时
+        // 重刷自绘外壳，避免控件变深而外壳仍是浅色（白底白字/黑底黑字）。
+        try
+        {
+            _uiSettings = new Windows.UI.ViewManagement.UISettings();
+            _uiSettings.ColorValuesChanged += OnSystemThemeChanged;
+        }
+        catch (Exception ex)
+        {
+            _warn($"订阅系统主题变化失败: {ex.Message}");
+        }
+        // 兜底：unpackaged 下 ColorValuesChanged 不一定触发，窗口重新激活时也校验一次主题
+        window.Activated += (_, _) => RefreshForSystemTheme();
         _applier = new PropertyApplier(warn, emit, CreateItemChild, ResetItemChildren);
         _bridge = new EventBridge(emit, warn, TryGetNodeId, OwnerOrNull);
     }
@@ -221,6 +246,7 @@ internal sealed class FormRenderer
             var created = NodeFactory.Create(spec.Type, spec.Id, spec.Props, _warn);
             _nodes[spec.Id] = created;
             _specs[spec.Id] = spec;
+            AttachStyleWatchers(spec.Id, created);
             if (created is WebView2 webNode)
             {
                 WebView2Support.Attach(webNode, spec.Id, _emit, _warn);
@@ -238,7 +264,7 @@ internal sealed class FormRenderer
                 continue;
             }
 
-            ApplyPropsSuppressed(spec.Id, element, spec.Props);
+            ApplyEffectivePropsSuppressed(spec.Id, element, spec.Props);
         }
 
         HostLog.Write("[render] props ok");
@@ -365,7 +391,9 @@ internal sealed class FormRenderer
     private const int ExtendedTitleBarHeight = 46;
 
     private int TitleBarHeight =>
-        (_returnButton || _textInputBox) ? ExtendedTitleBarHeight : CompactTitleBarHeight;
+        (_returnButton || _textInputBox || _moreButton)
+            ? ExtendedTitleBarHeight
+            : CompactTitleBarHeight;
 
     /// <summary>标题栏输入框的字号与高度。上下 padding 由这两个值算出。</summary>
     private const double TitleInputFontSize = 12;
@@ -544,18 +572,10 @@ internal sealed class FormRenderer
     /// Win10：DWM 没有系统圆角，XAML 保持直角，另套 1px 边线勾勒边界。
     /// 最大化：直角铺满工作区，圆角会露出屏幕边缘一条缝。
     /// </summary>
-    private int ContentCornerRadius()
-    {
-        if (IsMaximizedNative())
-        {
-            return 0;
-        }
-        return CustomChrome.IsWindows11 ? 9 : 0;
-    }
+    private int ContentCornerRadius() => WindowChromeLook.CornerRadius(IsMaximizedNative());
 
     /// <summary>1px 外框线颜色（#707070）。</summary>
-    private static Windows.UI.Color FrameColor() =>
-        Windows.UI.Color.FromArgb(255, 0x70, 0x70, 0x70);
+    private static Windows.UI.Color FrameColor() => WindowChromeLook.Frame;
 
     /// <summary>
     /// 当前是否深色主题。自绘标题栏/内容底色都读它。
@@ -573,42 +593,29 @@ internal sealed class FormRenderer
     /// 表现为「backdrop 没降级，只有纯色」。
     /// alpha：深色 1/2（128）、浅色 1/5（51）。
     /// </summary>
-    private Windows.UI.Color ContentBackground() =>
-        _isDark
-            ? Windows.UI.Color.FromArgb(128, 0x20, 0x20, 0x20)
-            : Windows.UI.Color.FromArgb(51, 0xFF, 0xFF, 0xFF);
+    private Windows.UI.Color ContentBackground() => WindowChromeLook.Content(_isDark);
 
     /// <summary>不透明底色：给 WebView2 等自身不透明的容器用。</summary>
-    private Windows.UI.Color OpaqueContentBackground() =>
-        _isDark
-            ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20)
-            : Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
+    private Windows.UI.Color OpaqueContentBackground() => WindowChromeLook.Opaque(_isDark);
 
     /// <summary>标题栏 / 内容里的文字与图标色。</summary>
-    private Windows.UI.Color TitleGlyphColor() =>
-        _isDark
-            ? Windows.UI.Color.FromArgb(255, 0xF2, 0xF2, 0xF2)
-            : Windows.UI.Color.FromArgb(255, 0x1A, 0x1A, 0x1A);
+    private Windows.UI.Color TitleGlyphColor() => WindowChromeLook.Glyph(_isDark);
 
     /// <summary>标题栏按钮的悬停 / 按下灰（深色下用亮一档的灰）。</summary>
-    private Windows.UI.Color TitleHoverColor() =>
-        _isDark
-            ? Windows.UI.Color.FromArgb(255, 0x3A, 0x3A, 0x3A)
-            : Windows.UI.Color.FromArgb(255, 0xE5, 0xE5, 0xE5);
+    private Windows.UI.Color TitleHoverColor() => WindowChromeLook.Hover(_isDark);
 
-    private Windows.UI.Color TitlePressedColor() =>
-        _isDark
-            ? Windows.UI.Color.FromArgb(255, 0x4A, 0x4A, 0x4A)
-            : Windows.UI.Color.FromArgb(255, 0xCC, 0xCC, 0xCC);
+    private Windows.UI.Color TitlePressedColor() => WindowChromeLook.Pressed(_isDark);
 
     /// <summary>标题栏：应用图标 + 标题文字 + 最小化 / 最大化 / 关闭。</summary>
     private FrameworkElement BuildTitleBar()
     {
         var glyphColor = TitleGlyphColor();
         var whiteColor = Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-        var clearGray = Windows.UI.Color.FromArgb(0, 0, 0, 0);
-        var clearRed = Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
         var hoverGray = TitleHoverColor();
+        // 透明态必须保留目标灰的 RGB，只把 A 归零。
+        // 若用 FromArgb(0,0,0,0)，淡入时会从纯黑插值到灰，中途出现黑色杂色。
+        var clearGray = Windows.UI.Color.FromArgb(0, hoverGray.R, hoverGray.G, hoverGray.B);
+        var clearRed = Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
         var pressedGray = TitlePressedColor();
         var hoverRed = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
         var pressedRed = Windows.UI.Color.FromArgb(255, 0xF1, 0x70, 0x7A);
@@ -764,6 +771,30 @@ internal sealed class FormRenderer
         left.Children.Add(_titleText);
         left.Children.Add(inputHost);
 
+        // 「...」按钮：紧贴输入框右侧，位于最小化/最大化/关闭之前。
+        // 和返回按钮一样只发事件，菜单内容完全交给 Python。
+        var moreGlyph = new FontIcon
+        {
+            Glyph = "\uE712",
+            FontSize = 12,
+            Foreground = new SolidColorBrush(glyphColor),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Border? moreBox = null;
+        moreBox = CreateBarButton(
+            moreGlyph, clearGray, hoverGray, pressedGray,
+            () =>
+            {
+                MoreButtonPressed?.Invoke();
+                if (moreBox is not null)
+                {
+                    ShowMoreMenu(moreBox);
+                }
+            });
+        moreBox.DoubleTapped += (_, e) => e.Handled = true;
+        _moreBox = moreBox;
+
         // ---- 右侧按钮 ----
         // 最小化图标随折叠状态切换：子窗口折叠后显示「还原」
         var minimizeGlyph = new FontIcon
@@ -855,6 +886,7 @@ internal sealed class FormRenderer
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
+        buttons.Children.Add(moreBox);
         buttons.Children.Add(minimizeBox);
         buttons.Children.Add(maximizeBox);
         buttons.Children.Add(closeBox);
@@ -952,6 +984,104 @@ internal sealed class FormRenderer
 
     /// <summary>
     /// <summary>
+    /// 弹出标题栏「...」菜单。菜单定义来自 window.moreMenu，每次点击重建，
+    /// 这样运行期 configure(moreMenu=...) 立刻生效，不需要维护缓存失效。
+    /// </summary>
+    private void ShowMoreMenu(FrameworkElement anchor)
+    {
+        if (_moreMenu is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var flyout = new MenuFlyout
+        {
+            // 从按钮下方展开，并让菜单右缘对齐按钮右缘，避免越过窗口右边。
+            Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
+        };
+        FillMoreMenu(flyout.Items, _moreMenu, new List<int>());
+        flyout.ShowAt(anchor);
+    }
+
+    private void FillMoreMenu(
+        IList<MenuFlyoutItemBase> target,
+        JsonArray items,
+        List<int> parentPath)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not JsonObject item)
+            {
+                var plain = new MenuFlyoutItem
+                {
+                    Text = ValueParsers.AsString(items[i]) ?? "",
+                };
+                var plainPath = new List<int>(parentPath) { i };
+                plain.Click += (_, _) => EmitMoreMenuClick(plainPath, null);
+                target.Add(plain);
+                continue;
+            }
+
+            if (ValueParsers.AsBool(item["separator"]) == true)
+            {
+                target.Add(new MenuFlyoutSeparator());
+                continue;
+            }
+
+            var path = new List<int>(parentPath) { i };
+            var label = ValueParsers.AsString(item["label"])
+                ?? ValueParsers.AsString(item["text"])
+                ?? ValueParsers.AsString(item["key"])
+                ?? "";
+            var enabled = ValueParsers.AsBool(item["disabled"]) != true
+                && ValueParsers.AsBool(item["enabled"]) != false;
+
+            if (item["children"] is JsonArray children && children.Count > 0)
+            {
+                var subItem = new MenuFlyoutSubItem { Text = label, IsEnabled = enabled };
+                if (ValueParsers.AsString(item["icon"]) is { Length: > 0 } subIcon)
+                {
+                    subItem.Icon = IconResolver.ResolveElement(subIcon, _warn);
+                }
+                FillMoreMenu(subItem.Items, children, path);
+                target.Add(subItem);
+                continue;
+            }
+
+            var menuItem = new MenuFlyoutItem { Text = label, IsEnabled = enabled };
+            if (ValueParsers.AsString(item["icon"]) is { Length: > 0 } icon)
+            {
+                menuItem.Icon = IconResolver.ResolveElement(icon, _warn);
+            }
+            menuItem.Click += (_, _) => EmitMoreMenuClick(path, item);
+            target.Add(menuItem);
+        }
+    }
+
+    private void EmitMoreMenuClick(List<int> path, JsonObject? item)
+    {
+        var pathArray = new JsonArray();
+        foreach (var index in path)
+        {
+            pathArray.Add(index);
+        }
+
+        var data = new JsonObject
+        {
+            ["path"] = pathArray,
+            ["index"] = path.Count == 0 ? -1 : path[^1],
+            ["label"] = item is null
+                ? ""
+                : ValueParsers.AsString(item["label"])
+                    ?? ValueParsers.AsString(item["text"])
+                    ?? "",
+            ["key"] = item is null ? "" : ValueParsers.AsString(item["key"]) ?? "",
+            ["value"] = item is null ? "" : ValueParsers.AsString(item["value"]) ?? "",
+        };
+        _emit(_rootId!, "moreMenuClick", data, false);
+    }
+
+    /// <summary>
     /// 标题栏输入框的图标源：字形走 FontIconSource 并着色，图片走 IconResolver
     /// （和 TabView 等控件同一套）；空串回到默认放大镜。
     /// </summary>
@@ -993,11 +1123,25 @@ internal sealed class FormRenderer
             _titleInputHost.Visibility = inputVisibility;
         }
 
+        var moreVisibility = _moreButton ? Visibility.Visible : Visibility.Collapsed;
+        if (_moreBox is not null && _moreBox.Visibility != moreVisibility)
+        {
+            _moreBox.Visibility = moreVisibility;
+        }
+
         // 输入框图标可自定义（字形 / 图片）；空串回到默认放大镜。
         if (_titleInputIcon is not null && _appliedInputIcon != _textInputIcon)
         {
             _appliedInputIcon = _textInputIcon;
             _titleInputIcon.IconSource = CreateTitleInputIconSource();
+        }
+
+        // hideTitleBar：整条自绘标题栏收起（含三个窗口按钮和扩展部件），
+        // 只留内容区。shell 第一行是 Auto，Collapsed 后自然塌成 0 高。
+        var barVisibility = _hideTitleBar ? Visibility.Collapsed : Visibility.Visible;
+        if (_titleBarBorder is not null && _titleBarBorder.Visibility != barVisibility)
+        {
+            _titleBarBorder.Visibility = barVisibility;
         }
 
         // 任一扩展部件打开，标题栏从 32 加高到 46：
@@ -1009,7 +1153,8 @@ internal sealed class FormRenderer
             _titleBarBorder.Height = height;
         }
 
-        foreach (var box in new[] { _returnBox, _minimizeBox, _maximizeBox, _closeBox })
+        foreach (var box in new[]
+                 { _returnBox, _moreBox, _minimizeBox, _maximizeBox, _closeBox })
         {
             if (box is not null)
             {
@@ -1173,6 +1318,12 @@ internal sealed class FormRenderer
         storyboard.Begin();
     }
 
+    /// <summary>
+    /// 关闭淡出用的 Storyboard 必须存实例字段：局部变量在方法返回后可能被 GC 回收，
+    /// 动画停在半路甚至根本不播——表现就是「淡出动画消失」。
+    /// </summary>
+    private Storyboard? _closeFadeStoryboard;
+
     /// <summary>窗口关闭前的淡出时长。</summary>
     private const int CloseFadeMilliseconds = 100;
 
@@ -1237,7 +1388,9 @@ internal sealed class FormRenderer
         Storyboard.SetTarget(scaleY, scale);
         Storyboard.SetTargetProperty(scaleY, nameof(scale.ScaleY));
 
+        _closeFadeStoryboard?.Stop();
         var storyboard = new Storyboard { Children = { opacity, scaleX, scaleY } };
+        _closeFadeStoryboard = storyboard; // 持有引用，防止动画期间被 GC 回收
         storyboard.Completed += (_, _) => onDone();
         storyboard.Begin();
     }
@@ -1247,6 +1400,10 @@ internal sealed class FormRenderer
         _nodes.Clear();
         _specs.Clear();
         _parentOf.Clear();
+        _hoveredNodes.Clear();
+        _pressedNodes.Clear();
+        _styleWatchedNodes.Clear();
+        _lastStyleProps.Clear();
 
         // 刻意不清空 Content：旧内容（加载圈，或上一版界面）留到新树建好再整体替换。
         // 提前清空的话，建树那几百毫秒里窗口会是一片空白，比割裂感更难受。
@@ -1358,13 +1515,20 @@ internal sealed class FormRenderer
             return;
         }
 
-        ApplyPropsSuppressed(op.Id, element, op.Props);
-
-        if (op.Events is not null && _specs.TryGetValue(op.Id, out var spec))
+        if (_specs.TryGetValue(op.Id, out var spec))
         {
-            spec.Events = op.Events;
-            BindEvents(op.Id, element, op.Events.Keys);
+            MergeInto(spec.Props, op.Props);
+            ApplyEffectivePropsSuppressed(op.Id, element, spec.Props);
+
+            if (op.Events is not null)
+            {
+                spec.Events = op.Events;
+                BindEvents(op.Id, element, op.Events.Keys);
+            }
+            return;
         }
+
+        ApplyEffectivePropsSuppressed(op.Id, element, op.Props);
     }
 
     private void ApplyInsert(PatchOp op)
@@ -1397,12 +1561,13 @@ internal sealed class FormRenderer
         var element = NodeFactory.Create(spec.Type, spec.Id, spec.Props, _warn);
         _nodes[spec.Id] = element;
         _specs[spec.Id] = spec;
+        AttachStyleWatchers(spec.Id, element);
         if (element is WebView2 insertedWeb)
         {
             WebView2Support.Attach(insertedWeb, spec.Id, _emit, _warn);
         }
 
-        ApplyPropsSuppressed(spec.Id, element, spec.Props);
+        ApplyEffectivePropsSuppressed(spec.Id, element, spec.Props);
 
         if (!AttachChild(parentElement, element, op.Index))
         {
@@ -1647,6 +1812,7 @@ internal sealed class FormRenderer
     /// <summary>
     /// 供 MicroRuntime 的 set 指令使用：走和普通 patch 完全相同的属性应用链
     /// （含回声抑制），但不需要组装一条 patch 消息。
+    /// micro 是显式写入，不和样式表再合并。
     /// </summary>
     public void ApplyMicroProps(string nodeId, JsonObject props)
     {
@@ -1656,6 +1822,312 @@ internal sealed class FormRenderer
         }
 
         ApplyPropsSuppressed(nodeId, element, props);
+    }
+
+    /// <summary>样式表热更新：重算所有节点的样式，并清掉旧规则留下的属性。</summary>
+    public void RefreshStyles()
+    {
+        foreach (var id in _nodes.Keys.ToList())
+        {
+            RefreshNodeStyle(id);
+        }
+    }
+
+    /// <summary>某个节点状态变化后只重刷它自己，避免整棵树抖动。</summary>
+    private void RefreshNodeStyle(string nodeId)
+    {
+        if (!_nodes.TryGetValue(nodeId, out var element)
+            || !_specs.TryGetValue(nodeId, out var spec))
+        {
+            return;
+        }
+
+        // hover / focus 变化只该重算样式。
+        // 不能走 ApplyEffectivePropsSuppressed：那里会把 spec.Props 整批重放，
+        // 于是 items 被重建、selectedIndex 被打回初始值、autoCollapse 被重新
+        // Attach 拉回，指针/focus 再触发一轮，侧栏就抽搐。
+        var styleProps = ComputeStyleProps(nodeId);
+        var previous = _lastStyleProps.TryGetValue(nodeId, out var old) ? old : null;
+
+        _bridge.BeginSuppress(element);
+        try
+        {
+            if (previous is not null)
+            {
+                _applier.ResetStyleProps(element, previous, styleProps, spec.Props);
+            }
+            _applier.Apply(nodeId, element, styleProps);
+        }
+        finally
+        {
+            _bridge.EndSuppress(element);
+        }
+
+        _lastStyleProps[nodeId] = styleProps;
+    }
+
+    /// <summary>
+    /// 应用显式属性 + C# 样式引擎算出来的默认值。显式属性后写，天然覆盖样式。
+    /// </summary>
+    private void ApplyEffectivePropsSuppressed(
+        string nodeId,
+        FrameworkElement element,
+        JsonObject? explicitProps)
+    {
+        var styleProps = ComputeStyleProps(nodeId);
+        var previous = _lastStyleProps.TryGetValue(nodeId, out var old) ? old : null;
+
+        _bridge.BeginSuppress(element);
+        try
+        {
+            if (previous is not null)
+            {
+                _applier.ResetStyleProps(
+                    element,
+                    previous,
+                    styleProps,
+                    explicitProps);
+            }
+
+            var effective = new JsonObject();
+            foreach (var pair in styleProps)
+            {
+                effective[pair.Key] = pair.Value?.DeepClone();
+            }
+            if (explicitProps is not null)
+            {
+                foreach (var pair in explicitProps)
+                {
+                    effective[pair.Key] = pair.Value?.DeepClone();
+                }
+            }
+
+            _applier.Apply(nodeId, element, effective);
+        }
+        finally
+        {
+            _bridge.EndSuppress(element);
+        }
+
+        _lastStyleProps[nodeId] = styleProps;
+    }
+
+    private JsonObject ComputeStyleProps(string nodeId)
+    {
+        if (!_nodes.TryGetValue(nodeId, out var element)
+            || !_specs.TryGetValue(nodeId, out var spec))
+        {
+            return new JsonObject();
+        }
+
+        var ancestors = BuildAncestorNodes(nodeId);
+        return _styles.Compute(BuildStyleNode(nodeId, spec, element), ancestors);
+    }
+
+    private StyleNodeInfo BuildStyleNode(string nodeId, NodeSpec spec, FrameworkElement element)
+    {
+        var states = BuildStyleStates(nodeId, element);
+        return new StyleNodeInfo(
+            nodeId,
+            spec.Type,
+            element.GetType().Name,
+            spec.Props,
+            states);
+    }
+
+    private List<StyleNodeInfo> BuildAncestorNodes(string nodeId)
+    {
+        var chain = new List<StyleNodeInfo>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var current = FindProtocolParent(nodeId);
+        while (current is not null && seen.Add(current)
+               && _nodes.TryGetValue(current, out var element)
+               && _specs.TryGetValue(current, out var spec))
+        {
+            chain.Add(BuildStyleNode(current, spec, element));
+            current = FindProtocolParent(current);
+        }
+        chain.Reverse();
+        return chain;
+    }
+
+    /// <summary>
+    /// 首帧属性应用发生在父子挂载之前，_parentOf 还没填；这时从 NodeSpec.Children 反查。
+    /// 挂载之后优先用 _parentOf，避免跨树重复 id 时误判。
+    /// </summary>
+    private string? FindProtocolParent(string nodeId)
+    {
+        if (_parentOf.TryGetValue(nodeId, out var parent))
+        {
+            return parent;
+        }
+        foreach (var spec in _specs.Values)
+        {
+            if (spec.Children is not null && spec.Children.Contains(nodeId))
+            {
+                return spec.Id;
+            }
+        }
+        return null;
+    }
+
+    private HashSet<string> BuildStyleStates(string nodeId, FrameworkElement element)
+    {
+        var states = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        states.Add(GetBoolProperty(element, "IsEnabled") != false ? "enabled" : "disabled");
+
+        if (HasFocus(element))
+        {
+            states.Add("focus");
+            states.Add("focused");
+        }
+        if (_hoveredNodes.Contains(nodeId))
+        {
+            states.Add("hover");
+        }
+        if (_pressedNodes.Contains(nodeId))
+        {
+            states.Add("pressed");
+        }
+
+        if (element is ToggleButton toggle)
+        {
+            states.Add(toggle.IsChecked switch
+            {
+                true => "checked",
+                false => "unchecked",
+                _ => "indeterminate",
+            });
+        }
+
+        if (GetBoolProperty(element, "IsSelected") is true)
+        {
+            states.Add("selected");
+        }
+        if (GetBoolProperty(element, "IsReadOnly") is true)
+        {
+            states.Add("read-only");
+        }
+
+        var parent = FindProtocolParent(nodeId);
+        if (parent is not null
+            && _specs.TryGetValue(parent, out var parentSpec)
+            && parentSpec.Children is { Count: > 0 } siblings)
+        {
+            var index = siblings.IndexOf(nodeId);
+            if (index >= 0)
+            {
+                var nth = index + 1;
+                var count = siblings.Count;
+                if (nth == 1) states.Add("first-child");
+                if (nth == count) states.Add("last-child");
+                if (count == 1) states.Add("only-child");
+                states.Add(nth % 2 == 0 ? "nth-child-even" : "nth-child-odd");
+                states.Add("nth-child-index:" + nth.ToString(CultureInfo.InvariantCulture));
+                states.Add("nth-last-child-index:" + (count - nth + 1).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        return states;
+    }
+
+    private static bool HasFocus(FrameworkElement element)
+    {
+        try
+        {
+            var property = element.GetType().GetProperty("FocusState");
+            var value = property?.GetValue(element)?.ToString();
+            return !string.IsNullOrEmpty(value) && value != "Unfocused";
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool? GetBoolProperty(object target, string name)
+    {
+        try
+        {
+            var property = target.GetType().GetProperty(name);
+            if (property?.GetValue(target) is bool value)
+            {
+                return value;
+            }
+        }
+        catch
+        {
+        }
+        return null;
+    }
+
+    private static void MergeInto(JsonObject target, JsonObject? patch)
+    {
+        if (patch is null)
+        {
+            return;
+        }
+        foreach (var pair in patch)
+        {
+            target[pair.Key] = pair.Value?.DeepClone();
+        }
+    }
+
+    private void AttachStyleWatchers(string nodeId, FrameworkElement element)
+    {
+        if (!_styleWatchedNodes.Add(nodeId))
+        {
+            return;
+        }
+
+        element.PointerEntered += (_, _) => SetHover(nodeId, true);
+        element.PointerExited += (_, _) => SetHover(nodeId, false);
+        element.PointerCanceled += (_, _) =>
+        {
+            SetHover(nodeId, false);
+            SetPressed(nodeId, false);
+        };
+        element.PointerPressed += (_, _) => SetPressed(nodeId, true);
+        element.PointerReleased += (_, _) => SetPressed(nodeId, false);
+        element.GotFocus += (_, _) => RefreshNodeStyle(nodeId);
+        element.LostFocus += (_, _) => RefreshNodeStyle(nodeId);
+        if (element is Control watchedControl)
+        {
+            watchedControl.IsEnabledChanged += (_, _) => RefreshNodeStyle(nodeId);
+        }
+
+        if (element is ToggleButton toggle)
+        {
+            toggle.Checked += (_, _) => RefreshNodeStyle(nodeId);
+            toggle.Unchecked += (_, _) => RefreshNodeStyle(nodeId);
+            toggle.Indeterminate += (_, _) => RefreshNodeStyle(nodeId);
+        }
+    }
+
+    private void SetHover(string nodeId, bool value)
+    {
+        if (value)
+        {
+            _hoveredNodes.Add(nodeId);
+        }
+        else
+        {
+            _hoveredNodes.Remove(nodeId);
+        }
+        RefreshNodeStyle(nodeId);
+    }
+
+    private void SetPressed(string nodeId, bool value)
+    {
+        if (value)
+        {
+            _pressedNodes.Add(nodeId);
+        }
+        else
+        {
+            _pressedNodes.Remove(nodeId);
+        }
+        RefreshNodeStyle(nodeId);
     }
 
     /// <summary>应用属性，期间把元素标记为「程序在改」，压住回声事件。</summary>
@@ -1766,6 +2238,9 @@ internal sealed class FormRenderer
     /// <summary>标题栏应用图标左边的返回按钮，点了发 returnRequested 给 Python。</summary>
     public Action? ReturnButtonPressed { get; set; }
 
+    /// <summary>标题栏输入框右边、操作按钮左边的「...」按钮。</summary>
+    public Action? MoreButtonPressed { get; set; }
+
     /// <summary>
     /// 嵌入子窗口当前是否折叠。标题栏的最小化按钮图标据此切换：
     /// 折叠后变成「还原」，展开时是「最小化」。
@@ -1780,6 +2255,9 @@ internal sealed class FormRenderer
 
     /// <summary>标题栏上的标题文字，跟随 Window.Title 更新。</summary>
     private TextBlock? _titleText;
+
+    /// <summary>系统主题监听，跟随系统模式时重刷自绘外壳。</summary>
+    private Windows.UI.ViewManagement.UISettings? _uiSettings;
 
     /// <summary>窗口外壳：第一行标题栏，第二行内容。只建一次，之后只换内容区。</summary>
     private Grid? _shell;
@@ -1798,6 +2276,9 @@ internal sealed class FormRenderer
     /// <summary>自绘标题栏。最大化时要取消它的上两角圆角。</summary>
     private Border? _titleBarBorder;
 
+    /// <summary>隐藏整个自绘标题栏（只留内容区）。</summary>
+    private bool _hideTitleBar;
+
     /// <summary>标题栏上的窗口图标。</summary>
     private Microsoft.UI.Xaml.Controls.Image? _titleIcon;
 
@@ -1812,6 +2293,9 @@ internal sealed class FormRenderer
 
     /// <summary>应用图标左边的返回按钮。</summary>
     private Border? _returnBox;
+
+    /// <summary>输入框右边、操作按钮左边的「...」按钮。</summary>
+    private Border? _moreBox;
 
     /// <summary>标题栏里装左侧部件与右侧按钮的网格：左边距随返回按钮显隐变化。</summary>
     private Grid? _titleBarInner;
@@ -1830,6 +2314,12 @@ internal sealed class FormRenderer
 
     /// <summary>标题栏是否显示输入框。</summary>
     private bool _textInputBox;
+
+    /// <summary>标题栏是否显示「...」按钮。</summary>
+    private bool _moreButton;
+
+    /// <summary>「...」按钮的悬浮菜单定义，可嵌套 children。</summary>
+    private JsonArray? _moreMenu;
 
     /// <summary>标题栏输入框左侧图标；缺省用放大镜。字形或图片文件路径。</summary>
     private string _textInputIcon = "\uE721";
@@ -1884,7 +2374,11 @@ internal sealed class FormRenderer
                 ?? ValueParsers.AsBool(props["RetrunButtom"]),
             TextInputBox = ValueParsers.AsBool(props["textInputBox"])
                 ?? ValueParsers.AsBool(props["TextInputBox"]),
+            MoreButton = ValueParsers.AsBool(props["moreButton"])
+                ?? ValueParsers.AsBool(props["MoreButton"]),
+            MoreMenu = props["moreMenu"] as JsonArray,
             TextInputIcon = ValueParsers.AsString(props["textInputIcon"]),
+            HideTitleBar = ValueParsers.AsBool(props["hideTitleBar"]),
             Minimizable = ValueParsers.AsBool(props["minimizable"]),
             Maximizable = ValueParsers.AsBool(props["maximizable"]),
             Maximized = ValueParsers.AsBool(props["maximized"]),
@@ -1936,10 +2430,25 @@ internal sealed class FormRenderer
                 _textInputBox = textInputBox;
             }
 
+            if (spec.MoreButton is { } moreButton)
+            {
+                _moreButton = moreButton;
+            }
+
+            if (spec.MoreMenu is not null)
+            {
+                _moreMenu = spec.MoreMenu;
+            }
+
             if (spec.TextInputIcon is { } textInputIcon)
             {
                 // 空串恢复默认放大镜（CreateTitleInputIconSource 里兜底）
                 _textInputIcon = textInputIcon;
+            }
+
+            if (spec.HideTitleBar is { } hideTitleBar)
+            {
+                _hideTitleBar = hideTitleBar;
             }
 
             ApplyTitleBarOptions();
@@ -2189,6 +2698,76 @@ internal sealed class FormRenderer
         ApplyThemeToWebViews();
     }
 
+    /// <summary>
+    /// 系统深浅色切换：XAML 控件树（ElementTheme.Default）会自动跟随，但自绘标题栏
+    /// 和外框底色是在建窗口时按 _isDark 写死的，不跟着变——结果就是白底白字或黑底黑字。
+    /// 只在「跟随系统」模式（未显式 configure(theme=)）下重刷外壳。
+    /// </summary>
+    private void OnSystemThemeChanged(Windows.UI.ViewManagement.UISettings sender, object args)
+    {
+        // UISettings.ColorValuesChanged 可能从非 UI 线程触发，切回 UI 线程
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        if (dispatcher is null)
+        {
+            return;
+        }
+        dispatcher.TryEnqueue(RefreshForSystemTheme);
+    }
+
+    /// <summary>
+    /// 检查系统主题是否与外壳当前主题一致，不一致就重刷外壳。
+    /// 由 ColorValuesChanged 和窗口 Activated 两条路径调用——后者是兜底：
+    /// unpackaged 下 ColorValuesChanged 不一定可靠，切回窗口时至少能校正。
+    /// </summary>
+    private void RefreshForSystemTheme()
+    {
+        if (!string.IsNullOrEmpty(_pendingTheme))
+        {
+            return; // 显式指定了主题，不跟随系统
+        }
+        if (_shell is null)
+        {
+            return;
+        }
+
+        var dark = AppTheme.IsDark;
+        if (dark == _isDark)
+        {
+            return;
+        }
+        _isDark = dark;
+
+        // 重建标题栏：里面 glyph/hover/pressed/背景色都按 _isDark 写的，
+        // 重建一次全部按新主题重算（标题栏按钮回调每次新建时会重新绑定）。
+        var newBar = BuildTitleBar();
+        Grid.SetRow(newBar, 0);
+        for (var i = _shell.Children.Count - 1; i >= 0; i--)
+        {
+            if (_shell.Children[i] is FrameworkElement fe && Grid.GetRow(fe) == 0)
+            {
+                _shell.Children.RemoveAt(i);
+            }
+        }
+        _shell.Children.Insert(0, newBar);
+        ApplyTitleBarOptions();
+        // 新标题栏的 _titleIcon 是空的 Image，异步重新加载窗口图标，否则图标消失
+        _ = RefreshTitleIconAsync();
+
+        // 内容区底色 + 外框线
+        if (_innerFrame is not null)
+        {
+            _innerFrame.Background = new SolidColorBrush(ContentBackground());
+            _innerFrame.BorderBrush = new SolidColorBrush(FrameColor());
+        }
+
+        // Acrylic/Mica 的色调跟随系统主题，清缓存强制重建
+        _appliedBackdrop = null;
+        ApplyBackdrop(_backdropRequested ?? "");
+
+        ApplyThemeToWebViews();
+        HostLog.Write($"[theme] 跟随系统切换 -> {(_isDark ? "dark" : "light")}");
+    }
+
     /// <summary>把当前主题的背景色应用到内容树里的所有 WebView2。</summary>
     private void ApplyThemeToWebViews()
     {
@@ -2223,10 +2802,23 @@ internal sealed class FormRenderer
         }
     }
 
+    /// <summary>已应用的 backdrop 类型。patch 改标题栏等属性时会重新走
+    /// ApplyWindowSpec → ApplyBackdrop，若效果没变就跳过重设——
+    /// 重新给 SystemBackdrop 赋值会让 Acrylic/Mica 重建，表现为「模糊闪一下」。</summary>
+    private string? _appliedBackdrop;
+
+    /// <summary>最近一次请求的 backdrop 原文（系统主题切换时要按它重建）。</summary>
+    private string? _backdropRequested;
+
     private void ApplyBackdrop(string requested)
     {
+        _backdropRequested = requested;
+
         // 先把请求解析成这台机器真能做的效果，Win10 上 Mica 会被降级成 Acrylic
         var kind = Capabilities.ResolveBackdrop(requested);
+
+        // 效果没变就不重建，避免重绘标题栏/改其他窗口属性时模糊丢失闪一下
+        if (_appliedBackdrop == kind) return;
 
         try
         {
@@ -2236,6 +2828,7 @@ internal sealed class FormRenderer
                 "acrylic" => new DesktopAcrylicBackdrop(),
                 _ => null,
             };
+            _appliedBackdrop = kind;
         }
         catch (Exception ex)
         {

@@ -78,6 +78,16 @@ public static class Outbound
         error,
     });
 
+    /// <summary>消息框的应答：value 是用户按下的按钮（ok/cancel/yes/no）。</summary>
+    public static string MessageBoxResult(string id, string value, string? session = null) =>
+        Serialize(new
+        {
+            t = "messageBoxResult",
+            session = Normalize(session),
+            id,
+            value,
+        });
+
     /// <summary>
     /// 文件对话框的应答。ok=false 表示用户取消；paths 是选中的路径列表
     /// （single/save/folder 恒为 1 项，openMultiple 可以是多项或空）。

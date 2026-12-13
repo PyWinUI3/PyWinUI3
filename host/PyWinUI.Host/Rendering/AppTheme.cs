@@ -11,9 +11,9 @@ namespace PyWinUI.Host.Rendering;
 /// </summary>
 internal static class AppTheme
 {
-    private static readonly Lazy<bool> LazyDark = new(ReadSystemDark);
-
-    public static bool IsDark => LazyDark.Value;
+    // 不能缓存：系统主题可以在运行时切换，缓存会让外壳配色停在旧主题，
+    // 而 XAML 控件树（ElementTheme.Default）跟着系统变，变成白底白字。
+    public static bool IsDark => ReadSystemDark();
 
     /// <summary>标题栏背景：深色 #202020 / 浅色 #FFFFFF。</summary>
     public static Windows.UI.Color TitleBarBackground => IsDark

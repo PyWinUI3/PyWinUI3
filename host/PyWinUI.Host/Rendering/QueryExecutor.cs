@@ -195,10 +195,15 @@ internal sealed class QueryExecutor
             case "selectedItem": return ReadSelectedItem(element);
             case "selectedItems": return ReadSelectedItems(element);
             case "selectedCount": return ReadSelectedItems(element).Count;
+            case "selectedCells": return element is CustomTableView tv ? tv.GetSelectedCells() : new JsonArray();
             case "itemCount": return ReadItemCount(element);
 
             // ---- 日期 / 颜色 ----
             case "date": return ReadDate(element);
+            case "dates": return element is CalendarView cal
+                ? new JsonArray(cal.SelectedDates
+                    .Select(d => (JsonNode?)d.ToString("yyyy-MM-dd")).ToArray())
+                : null;
             case "time": return ReadTime(element);
             case "color": return ReadColor(element);
 

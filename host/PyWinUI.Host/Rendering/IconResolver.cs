@@ -61,6 +61,39 @@ internal static class IconResolver
         }
     }
 
+    /// <summary>
+    /// 解析成 IconElement（给 AppBarButton 等用 IconElement 的控件）。
+    /// 和 ResolveSource 走同一套「字形/路径」判定，只是输出类型不同。
+    /// </summary>
+    internal static IconElement? ResolveElement(string? icon, Action<string> warn)
+    {
+        if (string.IsNullOrWhiteSpace(icon))
+        {
+            return null;
+        }
+
+        if (!LooksLikePath(icon))
+        {
+            return new FontIcon { Glyph = icon, FontSize = 16 };
+        }
+
+        try
+        {
+            var path = Path.IsPathRooted(icon) ? icon : Path.GetFullPath(icon);
+            if (!File.Exists(path))
+            {
+                warn($"icon 文件不存在: {path}");
+                return null;
+            }
+            return new ImageIcon { Source = LoadImage(path) };
+        }
+        catch (Exception ex)
+        {
+            warn($"icon 加载失败: {ex.Message}");
+            return null;
+        }
+    }
+
     /// <summary>SVG 必须用 SvgImageSource，BitmapImage 解不了矢量图。</summary>
     internal static ImageSource LoadImage(string path)
     {

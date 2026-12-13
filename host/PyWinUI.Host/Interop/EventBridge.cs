@@ -216,6 +216,12 @@ internal sealed class EventBridge
                     case SplitButton split:
                         split.Click += (_, _) => Raise("click", new JsonObject());
                         break;
+                    case ToolBarStrip toolBar:
+                        toolBar.ItemInvoked += (name, data) =>
+                        {
+                            if (name == "click") Raise(name, data);
+                        };
+                        break;
                     default:
                         if (!ExtendedEvents.TryBindClick(element, Raise))
                         {
@@ -407,6 +413,18 @@ internal sealed class EventBridge
             case Slider slider:
                 slider.ValueChanged += (_, e) =>
                     raise("change", new JsonObject { ["value"] = e.NewValue });
+                break;
+
+            case ScrollBar scrollBar:
+                scrollBar.ValueChanged += (_, e) =>
+                    raise("change", new JsonObject { ["value"] = e.NewValue });
+                break;
+
+            case ToolBarStrip toolBar:
+                toolBar.ItemInvoked += (name, data) =>
+                {
+                    if (name == "change") raise(name, data);
+                };
                 break;
 
             case ComboBox combo:

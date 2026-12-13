@@ -184,6 +184,8 @@ internal static class ExtendedEvents
                         ["date"] = calendarView.SelectedDates.Count > 0
                             ? calendarView.SelectedDates[0].ToString("yyyy-MM-dd")
                             : "",
+                        ["dates"] = new JsonArray(calendarView.SelectedDates
+                            .Select(d => (JsonNode?)d.ToString("yyyy-MM-dd")).ToArray()),
                     });
                     return true;
                 }
@@ -414,6 +416,8 @@ internal static class ExtendedEvents
                     ["date"] = calendarView.SelectedDates.Count > 0
                         ? calendarView.SelectedDates[0].ToString("yyyy-MM-dd")
                         : "",
+                    ["dates"] = new JsonArray(calendarView.SelectedDates
+                        .Select(d => (JsonNode?)d.ToString("yyyy-MM-dd")).ToArray()),
                 });
                 return true;
             case Expander expander:

@@ -107,6 +107,45 @@ def main() -> None:
     commands = ui.CommandBar(right, items=["新建", "保存", "删除"])
     commands.bind("click", lambda e: note(f"命令点击 → {e.data.get('value')}"))
 
+    # 内置 ToolBar：工具项带 key/label 回执，切换项额外带 checked。
+    toolbar = ui.ToolBar(
+        right,
+        items=[
+            {"label": "保存", "icon": "\uE105", "key": "save"},
+            {"separator": True},
+            {"label": "粗体", "icon": "\uE8DD", "key": "bold",
+             "toggle": True, "checked": False},
+        ],
+    )
+    toolbar.bind("click", lambda e: note(f"工具点击 → {e.data.get('key')}"))
+    toolbar.bind(
+        "change",
+        lambda e: note(f"工具切换 → {e.data.get('key')}={e.data.get('checked')}"),
+    )
+
+    # 完整 SVG：渐变 / filter / clipPath / textPath 都走宿主 Win2D SVG 文档模型。
+    ui.Label(right, "完整 SVG", font_size=14, weight="semibold")
+    svg = ui.Svg(
+        right,
+        text=(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 90">'
+            '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+            '<stop offset="0" stop-color="#0F6CBD"/>'
+            '<stop offset="1" stop-color="#C42B1C"/>'
+            "</linearGradient></defs>"
+            '<rect x="4" y="4" width="312" height="82" rx="12" fill="url(#g)"/>'
+            '<text x="20" y="55" font-family="Segoe UI" font-size="20" fill="white">'
+            "SVG gradient + text</text></svg>"
+        ),
+        width=440,
+        height=100,
+    )
+    ui.Button(right, "换成简单 SVG", command=lambda: svg.set_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<circle cx="50" cy="50" r="44" fill="#0F6CBD"/>'
+        "</svg>"
+    ))
+
     ui.PersonPicture(right, display_name="Ada Lovelace")
 
     hint = ui.InfoBar(right, title="提示", message="这条可以用下面的按钮隐藏", severity="success")

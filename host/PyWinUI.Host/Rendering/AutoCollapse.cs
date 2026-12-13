@@ -25,15 +25,19 @@ namespace PyWinUI.Host.Rendering;
 /// </summary>
 internal static class AutoCollapse
 {
-    /// <summary>
-    /// 100 步 × 3.2ms = 320ms，与原来 20 步 × 16ms 的总时长一致。
-    /// 每步位移是 <c>(end - w) / 15</c>，也就是原来 <c>/ 3</c> 的五分之一：
-    /// 采样点密 5 倍，曲线形状不变。
-    /// </summary>
+    /// <summary>320ms：和原来的 100 步 × 3.2ms 总时长一致。</summary>
+    private const double AnimDurationMs = 320.0;
     private const int AnimSteps = 100;
-    private const double AnimIntervalMs = 3.2;
 
-    /// <summary>每步走剩余距离的 1/15（原先是 1/3）。</summary>
+    /// <summary>
+    /// 每步走剩余距离的 1/15，走 n 步后精确宽度是
+    /// <c>target - (target-start) * (14/15)^n</c>。
+    ///
+    /// 不用内置 ExponentialEase：它的公式是 <c>(e^(E*t)-1)/(e^E-1)</c>，
+    /// 和上面这条不是同一族，任何 Exponent 都只能逼近、不能严格相等。
+    /// 这里在 CompositionTarget.Rendering 里直接算闭式解：逐帧都是原公式
+    /// 的精确值，0 误差，而且由屏幕刷新驱动，不靠 Task.Delay 挤帧。
+    /// </summary>
     private const double AnimDivisor = 15.0;
 
     private sealed class State
@@ -48,6 +52,7 @@ internal static class AutoCollapse
         public bool PinOnSelect = true;
 
         public int Generation;
+        public EventHandler<object>? RenderingHandler;
 
         /// <summary>事件回传需要节点 id 与 emit；Attach 时注入一次。</summary>
         public string NodeId = "";
@@ -96,8 +101,15 @@ internal static class AutoCollapse
 
             element.AddHandler(
                 UIElement.PointerEnteredEvent,
-                new PointerEventHandler((_, _) =>
+                new PointerEventHandler((_, e) =>
                 {
+                    // ListViewItem 模板会把指针事件标成已处理，AddHandler 才能收到；
+                    // 但同一份事件也可能从子项冒上来，必须按真实坐标再确认一次，
+                    // 否则动画改宽度时子项重排会反复触发 enter/exit，看起来像抽搐。
+                    if (!IsPointerInside(element, e))
+                    {
+                        return;
+                    }
                     state.PointerOver = true;
                     if (state.HoverExpand)
                     {
@@ -108,21 +120,26 @@ internal static class AutoCollapse
 
             element.AddHandler(
                 UIElement.PointerExitedEvent,
-                new PointerEventHandler((_, _) =>
+                new PointerEventHandler((_, e) =>
                 {
+                    // 从子项 A 移到子项 B 时会收到父级的 exited，但指针还在侧栏里，
+                    // 这种情况不能启动收起。
+                    if (IsPointerInside(element, e))
+                    {
+                        return;
+                    }
                     state.PointerOver = false;
                     ScheduleCollapse(element, state);
                 }),
                 handledEventsToo: true);
 
-            // 只订阅 LostFocus，不订阅 GotFocus。
+            // 不再订阅 LostFocus。
             //
-            // 窗口首次显示时焦点会自动落在列表上，GotFocus 会把侧栏展开；
-            // 而 SetCompactItems 改 Visibility 又引起焦点抖动，形成
-            // 「展开→收起→展开」的循环，动画代次被反复推进，动画永远走不完。
-            // 用户要的「点击保持展开」由 PointerEntered + SelectionChanged pin 覆盖，
-            // 焦点在内部时由 ScheduleCollapse 的 HasFocusWithin 兜住。
-            element.LostFocus += (_, _) => ScheduleCollapse(element, state);
+            // 窗口激活/失焦时，焦点会在 ListView 与内部项之间来回跳；SetCompactItems
+            // 改 Visibility 又会让焦点跟着抖。于是 LostFocus -> 收起 -> 布局变化 ->
+            // 焦点再动 -> 展开/收起互相打断，表现就是点击或激活窗口时侧栏抽搐。
+            // 现在只认指针位置和显式 release()：点侧栏由 PointerEntered 展开，
+            // 选中项由 SelectionChanged 钉住，点内容区由应用的 release() 收起。
 
             if (element is ListView list)
             {
@@ -133,6 +150,28 @@ internal static class AutoCollapse
                         state.Pinned = true;
                     }
                 };
+
+                // WinUI 默认 ListViewItem.MinWidth = 88。侧栏收起时 ListView 只有
+                // 40 宽，item 仍按 88 画选中背景，右侧圆角落在可视区外，
+                // 看起来就成了「左边圆角、右边直边」。
+                //
+                // 不能替换 ItemContainerStyle：那会丢掉 ListViewItemRevealStyle
+                // 的模板，选中指示条和圆角都会消失。只在容器生成后改 MinWidth，
+                // 其它选中/悬停视觉全部保持系统默认。
+                list.ContainerContentChanging += (_, e) =>
+                {
+                    if (e.ItemContainer is ListViewItem item)
+                    {
+                        item.MinWidth = 0;
+                    }
+                };
+                for (var i = 0; i < list.Items.Count; i++)
+                {
+                    if (list.ContainerFromIndex(i) is ListViewItem item)
+                    {
+                        item.MinWidth = 0;
+                    }
+                }
             }
         }
 
@@ -237,6 +276,26 @@ internal static class AutoCollapse
     }
 
     /// <summary>
+    /// 用指针相对 ListView 的坐标判断它是否真的还在控件里。
+    /// 子项之间移动会发出父级 PointerExited/Entered，但坐标仍在边界内，必须忽略。
+    /// </summary>
+    private static bool IsPointerInside(FrameworkElement element, PointerRoutedEventArgs e)
+    {
+        try
+        {
+            var point = e.GetCurrentPoint(element).Position;
+            return point.X >= 0
+                && point.Y >= 0
+                && point.X <= element.ActualWidth
+                && point.Y <= element.ActualHeight;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 收起前再确认一次：指针已移开、焦点也不在里面、没有被选中钉住。
     ///
     /// 判断延到下一轮事件循环，是因为焦点从 A 移到 B 会「先 LostFocus 再 GotFocus」，
@@ -275,31 +334,30 @@ internal static class AutoCollapse
     }
 
     // ==================================================================
-    // 宽度动画：100 步指数缓出
+    // 宽度动画：原公式闭式解 + CompositionTarget.Rendering 驱动
     // ==================================================================
 
     /// <summary>
-    /// 100 步指数缓出：<c>w += (end - w) / 15</c>，每步 3.2ms，最后一步直接取目标。
+    /// 每帧按真实经过时间算 n，直接取 <c>target - (target-start)*(14/15)^n</c>。
     ///
-    /// 3.2ms 低于 Windows 默认的 15.6ms 定时器精度，所以不能「循环 100 次各等 3.2ms」——
-    /// 那样总时长会变成 1.5 秒。这里用 Stopwatch 记真实时间，每次唤醒按
-    /// <c>elapsed / 3.2</c> 算出应该走到第几步，再用闭式解一次算到位：
-    /// 走 n 步后的宽度 = <c>end - (end - start) * (14/15)^n</c>。
-    ///
-    /// 效果是：总时长严格 320ms；60Hz 屏幕上每帧推进约 5 步，数值曲线与
-    /// 逐步计算完全一致；120Hz/144Hz 屏幕上能看到更多中间帧。
+    /// 这就是最初那条 100 步指数缓出的精确闭式解：不是关键帧采样，也不是
+    /// 内置 easing 的近似，每个渲染帧的值都由公式本身算出，所以 0 误差。
+    /// 用 CompositionTarget.Rendering 而不是 Task.Delay(16)：前者跟着屏幕
+    /// 刷新走、不挤 UI 线程定时器，不会卡。
     /// </summary>
-    private static async void AnimateWidth(
+    private static void AnimateWidth(
         FrameworkElement element,
         State state,
         double target,
         bool compactAtEnd = false)
     {
-        // 新一代开始，旧循环下一次检查时自行退出
+        // 新一代开始：摘掉上一代的渲染回调，代次自增让任何漏网的旧回调立即失效
         state.Generation++;
         var generation = state.Generation;
+        DetachRendering(state);
 
         var start = double.IsNaN(element.Width) ? element.ActualWidth : element.Width;
+
         if (Math.Abs(target - start) < 0.5)
         {
             element.Width = target;
@@ -311,66 +369,48 @@ internal static class AutoCollapse
             return;
         }
 
-        try
+        var stepMs = AnimDurationMs / AnimSteps;
+        var clock = Stopwatch.StartNew();
+
+        EventHandler<object> handler = (_, _) =>
         {
-            var clock = Stopwatch.StartNew();
-            var lastStep = 0;
-
-            // 16ms 是 Windows 上唯一稳定的调度粒度。3.2ms 的 Task.Delay
-            // 会被调度器合批/降优先级，实测 350ms 只走了 4 步。
-            // 所以这里每次唤醒按真实经过时间换算步数，一次补齐约 5 步：
-            // 数值曲线仍是 100 步的采样，但唤醒次数只有 20 次。
-            while (lastStep < AnimSteps)
-            {
-                await Task.Delay(16);
-
-                if (generation != state.Generation)
-                {
-                    return;
-                }
-
-                var elapsed = clock.Elapsed.TotalMilliseconds;
-                var step = Math.Min(AnimSteps, (int)(elapsed / AnimIntervalMs));
-                if (step <= lastStep)
-                {
-                    continue;
-                }
-
-                lastStep = step;
-
-                if (step >= AnimSteps)
-                {
-                    break;
-                }
-
-                var value = target
-                    - (target - start) * Math.Pow(1.0 - 1.0 / AnimDivisor, step);
-                element.Width = Math.Round(value, 1);
-            }
-
             if (generation != state.Generation)
             {
+                // 新一代已经 detach 过旧回调并挂上自己的；这里只退出，
+                // 不能再调 DetachRendering，否则会把新一代的回调摘掉。
                 return;
             }
 
-            // 布局可能把最后一步的 200 舍成 199.7，收尾再钉一次目标值
-            element.Width = target;
+            var elapsed = clock.Elapsed.TotalMilliseconds;
+            // 按真实时间补步；到 100 步后 n 钳住，最后一帧钉死目标值
+            var n = Math.Min(AnimSteps, elapsed / stepMs);
+            var value = n >= AnimSteps
+                ? target
+                : target - (target - start) * Math.Pow(1.0 - 1.0 / AnimDivisor, n);
+            element.Width = Math.Round(value, 1);
 
-            // 收起时文字留到动画结束再藏，避免宽度还没动文字就先消失
-            if (compactAtEnd)
+            if (n >= AnimSteps)
             {
-                SetCompactItems(element, true);
+                element.Width = target;
+                if (compactAtEnd)
+                {
+                    SetCompactItems(element, true);
+                }
+                DetachRendering(state);
             }
-        }
-        catch (Exception ex)
+        };
+
+        state.RenderingHandler = handler;
+        CompositionTarget.Rendering += handler;
+    }
+
+    /// <summary>摘掉当前挂在 CompositionTarget.Rendering 上的回调。</summary>
+    private static void DetachRendering(State state)
+    {
+        if (state.RenderingHandler is { } handler)
         {
-            // async void 里异常逃逸会带走进程，这里必须兜住
-            HostLog.Write("[autocollapse] 动画失败: " + ex.Message);
-            element.Width = target;
-            if (compactAtEnd)
-            {
-                SetCompactItems(element, true);
-            }
+            CompositionTarget.Rendering -= handler;
+            state.RenderingHandler = null;
         }
     }
 

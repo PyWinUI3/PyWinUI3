@@ -76,6 +76,17 @@ public sealed record DialogMessage : InboundMessage
     public string? Kind { get; init; }
 }
 
+/// <summary>WinUI 3 自绘消息框，宿主回 messageBoxResult 带按下的按钮值。</summary>
+public sealed record MessageBoxMessage : InboundMessage
+{
+    public string Session { get; init; } = "main";
+    public required string Id { get; init; }
+    public string Title { get; init; } = "提示";
+    public string Text { get; init; } = "";
+    public string Buttons { get; init; } = "ok";
+    public string Icon { get; init; } = "info";
+}
+
 /// <summary>
 /// 打开文件选择对话框（自绘，不用原生 Picker）。带 id，宿主回一条
 /// <c>fileDialogResult</c> 配对——和 query/result 同一个同步读回模型：
@@ -112,6 +123,14 @@ public sealed record WindowActionMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
     public required string Action { get; init; }
+}
+
+/// <summary>
+/// 设置全局 QSS 样式表。Python 端只传原始文本，解析/层叠/伪状态全在宿主 C# 完成。
+/// </summary>
+public sealed record SetStyleSheetMessage : InboundMessage
+{
+    public required string Text { get; init; }
 }
 
 public sealed record CloseMessage : InboundMessage
@@ -178,7 +197,9 @@ public static class Inbound
                 "query" => ParseQuery(root),
                 "micro" => ParseMicro(root),
                 "dialog" => ParseDialog(root),
+                "messageBox" => ParseMessageBox(root),
                 "fileDialog" => ParseFileDialog(root),
+                "setStylesheet" => ParseSetStyleSheet(root),
                 "close" => ParseClose(root),
                 "windowAction" => ParseWindowAction(root),
                 "tray" => ParseTray(root),
@@ -269,6 +290,11 @@ public static class Inbound
         Action = RequireString(e, "action"),
     };
 
+    private static SetStyleSheetMessage ParseSetStyleSheet(JsonElement e) => new()
+    {
+        Text = TryString(e, "text") ?? string.Empty,
+    };
+
     private static CloseMessage ParseClose(JsonElement e) => new()
     {
         Code = (int)(TryLong(e, "code") ?? 0),
@@ -324,6 +350,16 @@ public static class Inbound
         Kind = TryString(e, "kind"),
     };
 
+    private static MessageBoxMessage ParseMessageBox(JsonElement e) => new()
+    {
+        Session = TryString(e, "session") ?? "main",
+        Id = RequireString(e, "id"),
+        Title = TryString(e, "title") ?? "提示",
+        Text = TryString(e, "text") ?? "",
+        Buttons = TryString(e, "buttons") ?? "ok",
+        Icon = TryString(e, "icon") ?? "info",
+    };
+
     private static FileDialogMessage ParseFileDialog(JsonElement e)
     {
         var rawMode = RequireString(e, "mode").ToLowerInvariant();
@@ -374,7 +410,15 @@ public static class Inbound
         // 「RetrunButtom」是早期示例里写错的拼写，收下以免静默失效
         spec.ReturnButton = TryBool(e, "returnButton") ?? TryBool(e, "RetrunButtom");
         spec.TextInputBox = TryBool(e, "textInputBox") ?? TryBool(e, "TextInputBox");
+        spec.MoreButton = TryBool(e, "moreButton") ?? TryBool(e, "MoreButton");
+        if (e.TryGetProperty("moreMenu", out var moreMenuElement)
+            && moreMenuElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            spec.MoreMenu = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonArray>(
+                moreMenuElement.GetRawText());
+        }
         spec.TextInputIcon = TryString(e, "textInputIcon");
+        spec.HideTitleBar = TryBool(e, "hideTitleBar");
         spec.Scroll = TryBool(e, "scroll");
         spec.Theme = TryString(e, "theme");
         spec.Backdrop = TryString(e, "backdrop");

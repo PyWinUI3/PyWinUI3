@@ -10,7 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.1-1479D4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.2-1479D4?style=flat-square)
 ![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
 [![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml)
 [![Build Wheels](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml)
@@ -44,7 +44,7 @@ win.mainloop()
 - [x] 真正的 WinUI 3 渲染，不是 Web 套壳，也不是 tkinter 皮肤
 - [x] 系统原生边框：圆角与阴影交给 DWM——Win11 系统圆角，Win10 直角；四周 1px `#707070` 描边
 - [x] XAML 自绘标题栏，标题栏图标读取窗口真实图标（与任务栏一致）
-- [x] 标题栏扩展：返回按钮、带图标输入框、最大化/关闭请求回调
+- [x] 标题栏扩展：返回按钮、带图标输入框、「...」按钮、最大化/关闭请求回调
 - [x] 窗口图标 / 位置 / 置顶 / 最小化 / 最大化 / 隐藏 / 显示 / 焦点控制
 - [x] 主题跟随系统，`theme=` 可强制浅色/深色；backdrop 按能力降级（Win11 Mica → Win10 Acrylic）
 - [x] 顶层窗口平级多开，会话隔离；`parent=` 可降级为 WS_CHILD 嵌入子窗口（highest / lowest 两档层级）
@@ -53,7 +53,7 @@ win.mainloop()
 
 - [x] `Column` / `Row` / `Grid` / `Scroll` / `Frame`，整窗滚动默认开启，`Window(layout="grid")` 直接网格根
 - [x] 基础控件 20 种：文本、按钮、输入、选择、进度、图片、媒体、WebView2 等
-- [x] 扩展控件 43 种：NumberBox、CalendarView、ColorPicker、TabView、TreeView、NavigationView、InfoBar 等
+- [x] 扩展控件：NumberBox、CalendarView、ColorPicker、TabView、TreeView、NavigationView、InfoBar、内置 ToolBar、完整 SVG 等
 - [x] 画布同源双逻辑：`Canvas` 按有无 `shapes` 选 XAML 图元（可逐个交互）或 Win2D 批量（数千图元），`Canvas2D` 是后者的别名；另有 `Viewport3D`（D3D11，数十万面 + Lambert/Phong/纹理）
 - [x] `TabView` 支持固定选项卡 `PinnedTab` 与可关闭标签页 `TabPage`，后者能放子控件
 - [x] `StringVar` / `IntVar` / `DoubleVar` / `BooleanVar` 双向绑定，回声抑制
@@ -83,8 +83,7 @@ win.mainloop()
 ### 尚未覆盖
 
 - [ ] `place()` 不支持（WinUI 没有绝对定位，抛 `NotImplementedError`）；请用自适应布局 `Column` / `Row` / `Grid`
-- [ ] SVG 渐变 / `filter` / `mask` / 文本路径
-- [ ] `RelativePanel` 附加对齐属性；`CalendarView` 多选完整回执
+- [ ] `RelativePanel` 附加对齐属性
 - [ ] WebView2 `addHostObjectToScript` / HTTP 认证 / 程序化 `zoomFactor`
 
 完整协议定义见 [docs/protocol.md](docs/protocol.md)，全部公开签名见
@@ -110,7 +109,7 @@ win.mainloop()
 从 Release 安装（推荐）：
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.1/pywinui3-1.0.1-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.2/pywinui3-1.0.2-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。包**没有发布到 PyPI**。wheel 的平台标签在 CI
@@ -141,7 +140,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 ## 🧩 示例
 
-19 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
+21 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
 
 | 文件                                 | 内容                                        |
 | ---------------------------------- | ----------------------------------------- |
@@ -163,40 +162,16 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 | `examples/16_viewport3d.py`        | D3D11 三维视口                                |
 | `examples/17_multiwindow.py`       | 多扇平级顶层窗口与窗口控制                             |
 | `examples/18_embedded.py`          | **WS_CHILD 嵌入子窗口**                        |
-| `examples/19_titlebar.py`          | **标题栏扩展**：返回按钮、输入框事件、运行期开关                |
+| `examples/19_titlebar.py`          | **标题栏扩展**：返回按钮、输入框事件、「...」悬浮菜单、运行期开关      |
+| `examples/20_datagrid.py`          | **DataGrid**：排序 / 列宽拖拽 / 单元格选择              |
+| `examples/21_msgbox.py`            | **自绘消息框**：`ui.messagebox(...)`               |
 
 `02_controls.py` 用于肉眼验收；`03_live.py` 用来确认「实时」这件事——全程没有手动刷新调用。
 `17` 与 `18` 对照看：前者是平级顶层窗，后者是嵌进父客户区的子窗口。
 
 ---
 
-## ⚠️ 已知限制
-
-- **`pack()` 只实现语义子集**；**`place()` 明确不支持**（抛 `NotImplementedError`）——WinUI 没有
-  绝对定位，请改用自适应布局 `Column` / `Row` / `Grid`（需要给定坐标的画布场景用 `Canvas` 的
-  `left` / `top`，但那是画布内定位，不是窗口几何管理）。
-- **圆角跟随系统**：Win11 由 DWM 画系统圆角（XAML 内容用 9px 内缩配合），Win10 是直角；
-  两者都带 1px `#707070` 描边和系统阴影。Mica 在 Win10 降级为 Acrylic。
-- **顶层窗口之间是平级的**，没有 tkinter 的父子 `Toplevel` 层级；`parent=` 会降级成 WS_CHILD，
-  不再有独立任务栏按钮。
-- **窗口没有尺寸上限**（AppWindow 不提供 `maxWidth` / `maxHeight`）。
-- **关闭事件默认不可取消**，要拦下来用 `on_close_request(callback)`。
-- **启动至少 0.5 秒**（加载圈保底显示时间）。
-- **回调在主线程执行**，回调里阻塞会卡住整个 UI。
-- **`query()` 同步阻塞**（默认 2 秒），读几何值时宿主会强制 `UpdateLayout()`。
-- **`sizeChanged` 比 presenter 状态更新早**，在 `on_resize()` 里读 `win.state` 可能还是旧值。
-- **画布只覆盖基础几何图元**，没有渐变 / `pattern` / `filter` / `mask` / `clipPath`，
-  `d` 只解析几何，文本路径 / `<use>` / SMIL 都不支持。
-- **`RelativePanel` 只有容器能力**，WinUI 的附加对齐属性未映射。
-- **动态条目的子控件只在 `ListBox` / `ComboBox` 支持**；`TreeView` / `MenuBar` / `CommandBar`
-  等条目仍由宿主按字符串生成（`TabPage` / `PinnedTab` 例外）。
-- **`CalendarView` 多选只读第一个日期**；`ItemsView` 用默认模板显示字符串。
-- **WebView2 依赖系统运行时**；`navigate_to_string()` 的页面没有真实地址；
-  `addHostObjectToScript` / HTTP 认证未实现；WinUI 3 不暴露程序化 `zoomFactor`。
-
 完整技术细节与边界说明见 [协议文档](docs/protocol.md)。
-
----
 
 ## 🛠 开发
 
@@ -204,7 +179,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 | 分支                                                       | 状态         | 说明                                                 |
 | -------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.1`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
+| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.2`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
 
 ### 项目结构
 
@@ -222,7 +197,7 @@ python/pywinui3/              Python 库（包名带 3）
   window.py / widgets.py / extended.py / layout.py / variables.py
   runtime/PyWinUI.Host/       构建脚本复制进来的宿主产物（随 wheel 打包）
 docs/                         协议定义、API 签名、API 用法指南
-examples/                     19 个可运行示例
+examples/                     21 个可运行示例
 tests/                        单测 + 端到端 smoke
 tools/                        构建、打包与 wheel 校验脚本
 ```

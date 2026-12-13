@@ -13,7 +13,7 @@ import json
 from typing import Any, Iterable
 
 PROTOCOL_VERSION = 1
-CLIENT_ID = "pywinui3/1.0.0"
+CLIENT_ID = "pywinui3/1.0.2"
 
 #: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024
@@ -148,6 +148,33 @@ def dialog(
     return _session_field(
         {"op": "dialog", "title": title, "body": body, "kind": kind}, session
     )
+
+
+def message_box(
+    request_id: str,
+    title: str,
+    text: str,
+    buttons: str = "ok",
+    icon: str = "info",
+    session: str = "main",
+) -> dict[str, Any]:
+    """自绘消息框：buttons 取 ok/okcancel/yesno/yesnocancel，icon 取 info/warning/error/question。"""
+    return _session_field(
+        {
+            "op": "messageBox",
+            "id": request_id,
+            "title": title,
+            "text": text,
+            "buttons": buttons,
+            "icon": icon,
+        },
+        session,
+    )
+
+
+def set_stylesheet(text: str | None) -> dict[str, Any]:
+    """把原始 QSS 文本交给宿主解析。Python 端不做任何样式语法解释。"""
+    return {"op": "setStylesheet", "text": text or ""}
 
 
 def file_dialog(

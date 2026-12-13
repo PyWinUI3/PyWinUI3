@@ -30,6 +30,7 @@ from .event import Event
 from .extended import (
     AutoSuggestBox,
     TrayIcon,
+    DataGrid,
     BorderBox,
     BreadcrumbBar,
     CalendarDatePicker,
@@ -65,11 +66,13 @@ from .extended import (
     Rect,
     RichTextBlock,
     SelectorBar,
+    Svg,
     TabView,
     PinnedTab,
     TabPage,
     TimePicker,
     ToggleSplitButton,
+    ToolBar,
     TreeView,
     TwoPaneView,
     Viewbox,
@@ -95,6 +98,7 @@ from .widgets import (
     ProgressRing,
     Radio,
     RepeatButton,
+    ScrollBar,
     Separator,
     Slider,
     SplitButton,
@@ -105,7 +109,24 @@ from .widgets import (
 )
 from .window import Window
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
+
+
+def set_stylesheet(text: str | None) -> None:
+    """设置全局 QSS 样式表，立即重刷所有控件。
+
+    Python 只把原始文本转发给宿主；选择器解析、层叠、伪状态和值转换都在
+    C# 端样式引擎完成::
+
+        ui.set_stylesheet('''
+            Button { background: #E81123; font-size: 14px; }
+            #okBtn:hover { background: linear-gradient(180deg, red, darkred); }
+            Grid > Label.secondary { color: rgb(128, 128, 128); }
+        ''')
+
+    传 ``None`` 或空串清空。显式传给控件的属性优先于样式表。
+    """
+    App.default().set_stylesheet(text)
 
 
 def dialog(title: str, message: str, kind: str = "info") -> None:
@@ -118,6 +139,25 @@ def dialog(title: str, message: str, kind: str = "info") -> None:
         ui.dialog("控件事件", "Button 被点击了")
     """
     App.default().dialog(title, message, kind)
+
+
+def messagebox(
+    title: str,
+    text: str,
+    buttons: str = "ok",
+    icon: str = "info",
+    *,
+    timeout: float | None = 300.0,
+) -> str:
+    """弹出 WinUI 3 自绘消息框，返回按下的按钮（ok/cancel/yes/no）。
+
+    ::
+
+        if ui.messagebox("确认", "确定删除？", "yesno", "question") == "yes":
+            ...
+    """
+    return App.default().messagebox(
+        title, text, buttons, icon, timeout=timeout)
 
 
 def file_dialog(
@@ -174,6 +214,7 @@ __all__ = [
     "Radio",
     "Switch",
     "Slider",
+    "ScrollBar",
     "ProgressBar",
     "ProgressRing",
     "ComboBox",
@@ -188,6 +229,7 @@ __all__ = [
     "Icon",
     "Canvas",
     "Canvas2D",
+    "Svg",
     "Ellipse",
     "Line",
     "Path",
@@ -207,6 +249,7 @@ __all__ = [
     "ToggleSplitButton",
     "PersonPicture",
     # 扩展控件：数据 / 导航
+    "DataGrid",
     "GridView",
     "FlipView",
     "Pivot",
@@ -217,6 +260,7 @@ __all__ = [
     "NavigationView",
     "MenuBar",
     "CommandBar",
+    "ToolBar",
     "BreadcrumbBar",
     "ItemsView",
     "RadioButtons",
@@ -240,7 +284,9 @@ __all__ = [
     "BooleanVar",
     # 其他
     "Event",
+    "set_stylesheet",
     "dialog",
+    "messagebox",
     "file_dialog",
     "PROTOCOL_VERSION",
     "__version__",

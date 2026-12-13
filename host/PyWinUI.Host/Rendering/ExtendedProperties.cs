@@ -618,6 +618,27 @@ internal static class ExtendedProperties
                 return ApplyExtendedValue(e, v, warn);
             case "items":
                 return v is JsonArray array && ApplyExtendedItems(e, array, warn);
+            case "columns":
+                if (e is CustomTableView colView && v is JsonArray colArray)
+                {
+                    colView.SetColumns(colArray);
+                    return true;
+                }
+                return false;
+            case "rows":
+                if (e is CustomTableView rowView && v is JsonArray rowArray)
+                {
+                    rowView.SetRows(rowArray);
+                    return true;
+                }
+                return false;
+            case "selectedCells":
+                if (e is CustomTableView selView)
+                {
+                    selView.SetSelectedCells(v as JsonArray);
+                    return true;
+                }
+                return false;
             case "selectedIndex":
                 return ApplyExtendedSelectedIndex(e, v);
             case "min":

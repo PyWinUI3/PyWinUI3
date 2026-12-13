@@ -75,6 +75,11 @@ internal static class NodeFactory
             case "Slider":
                 return new Slider();
 
+            case "ScrollBar":
+                // 独立滚动条：不是 Scroll 内部的装饰条，而是一个能单独布局、
+                // 读写 value、订阅 change 的正式控件。
+                return new ScrollBar();
+
             case "ProgressBar":
                 return new ProgressBar();
 
