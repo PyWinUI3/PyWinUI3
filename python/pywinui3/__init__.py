@@ -111,8 +111,9 @@ from .widgets import (
     Widget,
 )
 from .window import Window
+from .templates import TNode, Template, TemplateInstance
 
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 
 
 def set_stylesheet(text: str | None) -> None:
@@ -245,6 +246,9 @@ __all__ = [
     "App",
     "Window",
     "TrayIcon",
+    "TNode",
+    "Template",
+    "TemplateInstance",
     # 布局
     "Column",
     "Row",

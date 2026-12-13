@@ -194,12 +194,48 @@ class Widget:
 
     # ---- 属性 ----
 
+    @classmethod
+    def _proxy(
+        cls, app: Any, node_id: str, type_name: str, session: str
+    ) -> "Widget":
+        """创建一个指向宿主已存在节点的代理 Widget。
+
+        用于模板实例化：节点由 C# 端拆解建好，Python 这边只需要一个能
+        configure/bind/query 的句柄。绕过 __init__ 是为了不触发节点分配、
+        _on_node_added（发 patch）和 master._adopt（重复挂树）。
+        """
+        proxy = cls.__new__(cls)
+        proxy._app = app
+        proxy._session = session
+        proxy._id = node_id
+        proxy._parent = None
+        proxy._children = []
+        proxy._props = {}
+        proxy._events = {}
+        proxy._handler_ids = {}
+        proxy._destroyed = False
+        proxy._variable = None
+        proxy._anim_gen = 0
+        proxy._type = type_name
+        app._register_node(proxy)
+        return proxy
+
     def configure(self, **kwargs: Any) -> None:
-        """批量设置属性，合并成一条 patch 发出。"""
+        """批量设置属性，合并成一条 patch 发出。
+
+        模板实例若是在宿主启动前声明的，代理上的属性先攒到实例化请求的
+        ``overrides`` 里，等 render 之后随 templateInstance 一起下发；
+        否则 render 前的 patch 会被 _send_patch 直接丢弃。
+        """
         if not kwargs:
             return
         props = build_props(kwargs)
         self._props.update(props)
+        deferred = self.__dict__.get("_template_deferred")
+        if deferred is not None:
+            local_id = self.__dict__.get("_template_local_id")
+            deferred["overrides"].setdefault(local_id, {}).update(props)
+            return
         self._app._send_patch([protocol.op_set(self._id, props)])
 
     config = configure

@@ -87,6 +87,32 @@ public sealed record MessageBoxMessage : InboundMessage
     public string Icon { get; init; } = "info";
 }
 
+/// <summary>
+/// 定义一个控件模板：一组带局部 id 的节点声明，存进宿主 TemplateRegistry。
+/// 无应答——定义只是登记，真正展开在 templateInstance。
+/// </summary>
+public sealed record TemplateDefineMessage : InboundMessage
+{
+    public required string Name { get; init; }
+    public required string Root { get; init; }
+    public required List<NodeSpec> Nodes { get; init; }
+}
+
+/// <summary>
+/// 实例化一个模板：idMap 把模板里的局部 id 映射到本次的真实节点 id。
+/// propsOverride 按局部 id 给节点补/覆盖属性。宿主拆解模板后回 templateInstanceResult。
+/// </summary>
+public sealed record TemplateInstanceMessage : InboundMessage
+{
+    public string Session { get; init; } = "main";
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required string Parent { get; init; }
+    public int Index { get; init; } = -1;
+    public required Dictionary<string, string> IdMap { get; init; }
+    public Dictionary<string, JsonObject>? PropsOverride { get; init; }
+}
+
 /// <summary>系统字体对话框（Win32 ChooseFont）。带 id，回 fontDialogResult。</summary>
 public sealed record FontDialogMessage : InboundMessage
 {
@@ -226,6 +252,8 @@ public static class Inbound
                 "invoke" => ParseInvoke(root),
                 "query" => ParseQuery(root),
                 "micro" => ParseMicro(root),
+                "templateDefine" => ParseTemplateDefine(root),
+                "templateInstance" => ParseTemplateInstance(root),
                 "dialog" => ParseDialog(root),
                 "messageBox" => ParseMessageBox(root),
                 "fontDialog" => ParseFontDialog(root),
@@ -493,6 +521,64 @@ public static class Inbound
         spec.Parent = TryString(e, "parent");
         spec.Layer = TryString(e, "layer");
         return spec;
+    }
+
+    private static TemplateDefineMessage ParseTemplateDefine(JsonElement e)
+    {
+        var nodesElement = RequireArray(e, "nodes");
+        var nodes = new List<NodeSpec>(nodesElement.GetArrayLength());
+        foreach (var n in nodesElement.EnumerateArray())
+        {
+            nodes.Add(ParseNode(n));
+        }
+        return new TemplateDefineMessage
+        {
+            Name = RequireString(e, "name"),
+            Root = RequireString(e, "root"),
+            Nodes = nodes,
+        };
+    }
+
+    private static TemplateInstanceMessage ParseTemplateInstance(JsonElement e)
+    {
+        var ids = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (e.TryGetProperty("ids", out var idsElement) && idsElement.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var pair in idsElement.EnumerateObject())
+            {
+                if (pair.Value.ValueKind != JsonValueKind.String)
+                {
+                    throw new ProtocolException("bad-protocol", $"模板 id 映射 {pair.Name} 不是字符串");
+                }
+                ids[pair.Name] = pair.Value.GetString()!;
+            }
+        }
+
+        Dictionary<string, JsonObject>? overrides = null;
+        if (e.TryGetProperty("props", out var propsElement) && propsElement.ValueKind == JsonValueKind.Object)
+        {
+            overrides = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+            foreach (var pair in propsElement.EnumerateObject())
+            {
+                if (pair.Value.ValueKind != JsonValueKind.Object)
+                {
+                    throw new ProtocolException("bad-protocol", $"模板属性覆盖 {pair.Name} 不是对象");
+                }
+                overrides[pair.Name] = ToJsonObject(pair.Value);
+            }
+        }
+
+        return new TemplateInstanceMessage
+        {
+            Session = TryString(e, "session") ?? "main",
+            Id = RequireString(e, "id"),
+            Name = RequireString(e, "name"),
+            Parent = RequireString(e, "parent"),
+            Index = e.TryGetProperty("index", out var indexElement)
+                && indexElement.TryGetInt32(out var idx) ? idx : -1,
+            IdMap = ids,
+            PropsOverride = overrides,
+        };
     }
 
     private static NodeSpec ParseNode(JsonElement e)

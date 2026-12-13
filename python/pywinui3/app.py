@@ -112,6 +112,10 @@ class App:
         self._file_seq = 0
         self._msgbox_seq = 0
         self._dialog_seq = 0  # 字体/输入/剪贴板等有应答对话框共用
+        self._template_seq = 0
+        self._templates: list[Any] = []  # 已登记模板，mainloop 前统一下发 define
+        # 宿主启动前声明的模板实例：(请求记录, TemplateInstance)。render 后统一展开。
+        self._deferred_templates: list[tuple[dict[str, Any], Any]] = []
 
         self._nodes: dict[str, Any] = {}
         #: 原始 QSS 样式表文本。解析、选择器匹配、层叠全在宿主 C# 端完成。
@@ -282,12 +286,17 @@ class App:
         # 动画/拖动依赖 after() 的精度，默认 15.6ms 会让 16ms 间隔落成 31ms
         high_resolution = _raise_timer_resolution()
         try:
+            # 模板定义必须先于 render：instantiate 时宿主要能查到模板。
+            self._send_template_defines()
             # 渲染所有已创建的窗口：main 先渲染（触发 FirstRenderApplied），
             # 其余会话窗口按创建顺序发送 render，宿主收到后各自建窗。
             self._render()
             for session, window in list(self._windows.items()):
                 if session != "main":
                     self._render(window)
+
+            # 模板实例是在宿主启动前声明的，父容器现已 render 完成，统一展开。
+            self._flush_deferred_templates()
 
             self._loop()
         finally:
@@ -995,6 +1004,7 @@ class App:
         self._host = None
         self._rendered = False
         self._running = False
+        self._deferred_templates.clear()
 
         # 默认单例不能继续指向已经关掉的 App：否则 Window() 会拿到死实例，
         # 新建控件的补丁被静默丢弃（不报错也不显示）。
@@ -1022,6 +1032,90 @@ class App:
         node_id = f"n{self._node_seq}"
         self._node_seq += 1
         return node_id
+
+    def _register_template(self, template: Any) -> None:
+        """登记模板。重复名字以最后一次为准（和宿主 TemplateRegistry 一致）。"""
+        self._templates = [t for t in self._templates if t.name != template.name]
+        self._templates.append(template)
+        # 宿主已启动就立刻下发；否则等 mainloop 启动前统一 define
+        if self._host is not None and self._rendered:
+            self._host.send(template.define_message())
+
+    def _send_template_defines(self) -> None:
+        """mainloop 启动后、render 之前把所有模板定义下发。"""
+        if self._host is None:
+            return
+        for template in self._templates:
+            self._host.send(template.define_message())
+
+    def _flush_deferred_templates(self) -> None:
+        """render 之后展开宿主启动前声明的模板实例。
+
+        这些实例在 ``instantiate()`` 时还拿不到宿主，所以只登记了请求记录和
+        代理。现在父容器已在宿主里建好、模板也已 define，按声明顺序逐条发送
+        templateInstance 并同步等回执。回执里的真实 id 和事先分配的一致。
+        """
+        if not self._deferred_templates:
+            return
+        host = self._host
+        if host is None:
+            return
+
+        pending = self._deferred_templates
+        self._deferred_templates = []  # 先清空，避免回执等待期间被重入
+
+        # 同一父容器的实例按顺序插入：基准 index 是声明时记录的父容器子数，
+        # 每展开一个就 +1，否则多个实例会叠在同一个位置上互相挤。
+        parent_index: dict[tuple[str, str], int] = {}
+        for record, _instance in pending:
+            key = (record["session"], record["parent"])
+            base = parent_index.get(key)
+            if base is None:
+                base = record["index"]
+            parent_index[key] = base + 1
+
+            self._flush_patches()
+            host.send(protocol.template_instance(
+                record["request_id"],
+                record["name"],
+                record["parent"],
+                record["id_map"],
+                index=base,
+                props=record["overrides"] or None,
+                session=record["session"],
+            ))
+
+            deadline = record.get("timeout")
+            if deadline is not None:
+                deadline = time.monotonic() + deadline
+            while True:
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    raise TimeoutError(
+                        f"模板 \"{record['name']}\" 实例化超时（{record.get('timeout')}s）")
+                try:
+                    message = host.recv(
+                        timeout=min(remaining, 0.1) if remaining is not None else 0.1)
+                except Exception:
+                    continue
+                if (message.get("t") == "templateInstanceResult"
+                        and message.get("id") == record["request_id"]):
+                    if not message.get("ok", False):
+                        raise RuntimeError(
+                            f"模板 \"{record['name']}\" 实例化失败: "
+                            f"{message.get('error', '未知错误')}")
+                    break
+                if message.get("t") == "bye":
+                    self._graceful = True
+                    self._running = False
+                    raise RuntimeError("宿主在模板实例化期间退出")
+                self._inbox.append(message)
+
+            # 展开完成，清掉延迟标记：之后运行期的 configure 应直接发 patch，
+            # 而不是继续攒进已经发出去的 overrides。
+            for proxy in _instance._proxies.values():
+                proxy.__dict__.pop("_template_deferred", None)
+                proxy.__dict__.pop("_template_local_id", None)
 
     def _register_node(self, widget: Any) -> None:
         self._nodes[widget._id] = widget

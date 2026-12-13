@@ -1584,6 +1584,149 @@ internal sealed class FormRenderer
         }
     }
 
+    /// <summary>
+    /// 把一个模板展开成真实节点树，挂到 parent 下。复用 render/insert 的建节点管线
+    /// （NodeFactory → 属性 → 父子 → 事件），保证模板实例和普通控件行为一致。
+    /// 返回 false 时 error 带原因；调用方负责回 templateInstanceResult。
+    /// </summary>
+    public bool InstantiateTemplate(
+        Protocol.TemplateInstanceMessage message, out string? error)
+    {
+        error = null;
+
+        List<NodeSpec> specs;
+        try
+        {
+            specs = TemplateRegistry.Expand(message.Name, message.IdMap, message.PropsOverride);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+
+        if (!_nodes.TryGetValue(message.Parent, out var parentElement))
+        {
+            error = $"父节点 {message.Parent} 不存在";
+            return false;
+        }
+        if (!CanHaveChildren(parentElement))
+        {
+            error = $"节点 {message.Parent} 不是容器，无法插入模板实例";
+            return false;
+        }
+        if (specs.Count == 0)
+        {
+            error = $"模板 \"{message.Name}\" 没有节点";
+            return false;
+        }
+
+        // 模板 root 是列表里 children 不引用任何其它节点的那一个（Python 侧保证唯一）。
+        // 通过「谁不作为别人的 child」反推，避免依赖列表顺序。
+        var childIds = new HashSet<string>(
+            specs.Where(s => s.Children is not null).SelectMany(s => s.Children!),
+            StringComparer.Ordinal);
+        var roots = specs.Where(s => !childIds.Contains(s.Id)).ToList();
+        if (roots.Count != 1)
+        {
+            error = $"模板 \"{message.Name}\" 的根节点不唯一（{roots.Count} 个）";
+            return false;
+        }
+        var rootId = roots[0].Id;
+
+        // 预检：id 不能和现有节点冲突，避免建到一半失败留下半棵树
+        foreach (var spec in specs)
+        {
+            if (_nodes.ContainsKey(spec.Id))
+            {
+                error = $"模板实例节点 id 已存在: {spec.Id}";
+                return false;
+            }
+        }
+
+        // 第一步：建所有节点
+        foreach (var spec in specs)
+        {
+            var created = NodeFactory.Create(spec.Type, spec.Id, spec.Props, _warn);
+            _nodes[spec.Id] = created;
+            _specs[spec.Id] = spec;
+            AttachStyleWatchers(spec.Id, created);
+            if (created is WebView2 webNode)
+            {
+                WebView2Support.Attach(webNode, spec.Id, _emit, _warn);
+            }
+        }
+
+        // 第二步：应用属性
+        foreach (var spec in specs)
+        {
+            ApplyEffectivePropsSuppressed(spec.Id, _nodes[spec.Id], spec.Props);
+        }
+
+        // 第三步：组装父子（模板内部）
+        foreach (var spec in specs)
+        {
+            if (spec.Children is null || spec.Children.Count == 0)
+            {
+                continue;
+            }
+            if (!_nodes.TryGetValue(spec.Id, out var parent))
+            {
+                continue;
+            }
+            if (!CanHaveChildren(parent))
+            {
+                _warn($"模板节点 {spec.Id}（{spec.Type}）不能包含子节点");
+                continue;
+            }
+            if (parent is not TabView && ChildHostOf(parent) is { } panel)
+            {
+                panel.Children.Clear();
+            }
+
+            var position = 0;
+            foreach (var childId in spec.Children)
+            {
+                if (!_nodes.TryGetValue(childId, out var child))
+                {
+                    _warn($"模板节点 {spec.Id} 的子节点 {childId} 不存在");
+                    continue;
+                }
+                if (!AttachChild(parent, child, position++))
+                {
+                    _warn($"模板节点 {childId} 不能作为 {spec.Id} 的子节点");
+                    continue;
+                }
+                _parentOf[childId] = spec.Id;
+            }
+        }
+
+        // 第四步：把根挂到调用方指定的父容器
+        if (!AttachChild(parentElement, _nodes[rootId], message.Index))
+        {
+            // 回滚：挂父失败则整棵树不保留
+            foreach (var spec in specs)
+            {
+                _nodes.Remove(spec.Id);
+                _specs.Remove(spec.Id);
+            }
+            error = $"模板根节点 {rootId} 不能作为 {message.Parent} 的子节点";
+            return false;
+        }
+        _parentOf[rootId] = message.Parent;
+
+        // 第五步：挂事件（最后，避免组装中间状态触发回调）
+        foreach (var spec in specs)
+        {
+            if (spec.Events is { Count: > 0 })
+            {
+                BindEvents(spec.Id, _nodes[spec.Id], spec.Events.Keys);
+            }
+        }
+
+        return true;
+    }
+
     private void ApplyRemove(PatchOp op)
     {
         if (op.Id is null || !_nodes.TryGetValue(op.Id, out var element))

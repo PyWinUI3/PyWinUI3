@@ -13,7 +13,7 @@ import json
 from typing import Any, Iterable
 
 PROTOCOL_VERSION = 1
-CLIENT_ID = "pywinui3/1.0.3"
+CLIENT_ID = "pywinui3/1.0.4"
 
 #: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024
@@ -239,6 +239,40 @@ def clipboard(
     message: dict[str, Any] = {"op": "clipboard", "id": request_id, "action": action}
     if action == "set":
         message["text"] = text if text is not None else ""
+    return _session_field(message, session)
+
+
+def template_define(name: str, root: str, nodes: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """登记控件模板：一组带局部 id 的节点声明，由宿主 TemplateRegistry 保存。"""
+    return {
+        "op": "templateDefine",
+        "name": name,
+        "root": root,
+        "nodes": list(nodes),
+    }
+
+
+def template_instance(
+    request_id: str,
+    name: str,
+    parent: str,
+    id_map: dict[str, str],
+    *,
+    index: int = -1,
+    props: dict[str, dict[str, Any]] | None = None,
+    session: str = "main",
+) -> dict[str, Any]:
+    """实例化模板。id_map 把模板局部 id 映射到本次真实节点 id；props 按局部 id 覆盖属性。"""
+    message: dict[str, Any] = {
+        "op": "templateInstance",
+        "id": request_id,
+        "name": name,
+        "parent": parent,
+        "ids": dict(id_map),
+        "index": index,
+    }
+    if props:
+        message["props"] = props
     return _session_field(message, session)
 
 

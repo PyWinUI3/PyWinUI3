@@ -19,114 +19,73 @@ namespace PyWinUI.Host.Rendering;
 /// </summary>
 internal static class NodeFactory
 {
+    /// <summary>
+    /// 把所有内置基础控件注册进 <see cref="ControlRegistry"/>。
+    /// 由注册表静态构造调用一次；原来这里是一个大 switch，改成注册表后
+    /// 每个类型就是一个工厂委托，行为与顺序不变。
+    /// </summary>
+    public static void RegisterBuiltins(Action<string, ControlRegistry.Factory> register)
+    {
+        register("Column", (_, _, _) => new StackPanel { Orientation = Orientation.Vertical });
+        register("Row", (_, _, _) => new StackPanel { Orientation = Orientation.Horizontal });
+        register("Grid", (_, _, _) => new Grid());
+        register("Scroll", (_, _, _) => CreateScroll());
+        register("Label", (_, _, _) => new TextBlock());
+        register("Button", (_, _, _) => new Button());
+        register("HyperlinkButton", (_, _, _) => new HyperlinkButton());
+
+        // ButtonBase 家族：ToggleButton 保持按下，SplitButton 左右两段，RepeatButton 按住连发
+        register("ToggleButton", (_, _, _) => new ToggleButton());
+        register("SplitButton", (_, _, _) => new SplitButton());
+        register("RepeatButton", (_, _, _) => new RepeatButton());
+
+        // PasswordBox 不是 TextBox 的子类，按 password 属性分叉
+        register("Entry", (_, props, _) =>
+            IsTrue(props?["password"]) ? new PasswordBox() : new TextBox());
+
+        register("Checkbox", (_, _, _) => new CheckBox());
+        register("Radio", (_, _, _) => new RadioButton());
+        register("Switch", (_, _, _) => new ToggleSwitch());
+        register("Slider", (_, _, _) => new Slider());
+        // 独立滚动条：能单独布局、读写 value、订阅 change 的正式控件
+        register("ScrollBar", (_, _, _) => new ScrollBar());
+        register("ProgressBar", (_, _, _) => new ProgressBar());
+        register("ProgressRing", (_, _, _) => new ProgressRing
+        {
+            IsActive = true,
+            Width = 40,
+            Height = 40,
+        });
+        register("Media", (_, _, _) => new MediaPlayerElement
+        {
+            AreTransportControlsEnabled = true,
+            AutoPlay = false,
+        });
+        register("ComboBox", (_, _, _) => new ComboBox());
+        // ListView 而非 ListBox：WinUI 现代列表控件，自带虚拟化与 Fluent 样式
+        register("ListBox", (_, _, _) => new ListView());
+        register("WebView2", (nodeId, _, warn) => CreateWebView2(nodeId, warn));
+        register("Image", (_, _, _) => new Image());
+        register("Separator", (_, _, _) => CreateSeparator());
+    }
+
+    /// <summary>
+    /// 统一创建入口：先查注册表，未注册的类型回占位块 + 告警。
+    /// 职责：注册表只管「有没有、怎么造」，这里管「没有时怎么办」。
+    /// </summary>
     public static FrameworkElement Create(
         string type,
         string nodeId,
         JsonObject? props,
         Action<string> warn)
     {
-        switch (type)
+        if (ControlRegistry.TryCreate(type, nodeId, props, warn, out var element))
         {
-            case "Column":
-                return new StackPanel { Orientation = Orientation.Vertical };
-
-            case "Row":
-                return new StackPanel { Orientation = Orientation.Horizontal };
-
-            case "Grid":
-                return new Grid();
-
-            case "Scroll":
-                return CreateScroll();
-
-            case "Label":
-                return new TextBlock();
-
-            case "Button":
-                return new Button();
-
-            case "HyperlinkButton":
-                return new HyperlinkButton();
-
-            // 下面三种都是 ButtonBase 家族：ToggleButton 保持按下状态，
-            // SplitButton 左右两段（左执行、右弹菜单），RepeatButton 按住连发
-            case "ToggleButton":
-                return new ToggleButton();
-
-            case "SplitButton":
-                return new SplitButton();
-
-            case "RepeatButton":
-                return new RepeatButton();
-
-            case "Entry":
-                // PasswordBox 不是 TextBox 的子类，必须在这里分叉
-                return IsTrue(props?["password"]) ? new PasswordBox() : new TextBox();
-
-            case "Checkbox":
-                return new CheckBox();
-
-            case "Radio":
-                return new RadioButton();
-
-            case "Switch":
-                return new ToggleSwitch();
-
-            case "Slider":
-                return new Slider();
-
-            case "ScrollBar":
-                // 独立滚动条：不是 Scroll 内部的装饰条，而是一个能单独布局、
-                // 读写 value、订阅 change 的正式控件。
-                return new ScrollBar();
-
-            case "ProgressBar":
-                return new ProgressBar();
-
-            case "ProgressRing":
-                return new ProgressRing
-                {
-                    IsActive = true,
-                    Width = 40,
-                    Height = 40,
-                };
-
-            case "Media":
-                // MediaPlayerElement 自带传输控件（播放/暂停/进度条），
-                // 先用系统那套，需要自定义再关掉自己画
-                return new MediaPlayerElement
-                {
-                    AreTransportControlsEnabled = true,
-                    AutoPlay = false,
-                };
-
-            case "ComboBox":
-                return new ComboBox();
-
-            case "ListBox":
-                // 用 ListView 而不是 ListBox：前者是 WinUI 的现代列表控件，
-                // 自带虚拟化和 Fluent 样式
-                return new ListView();
-
-            case "WebView2":
-                return CreateWebView2(nodeId, warn);
-
-            case "Image":
-                return new Image();
-
-            case "Separator":
-                return CreateSeparator();
-
-            default:
-                // 扩展控件单独拆在 ExtendedControls，避免这里变成上百行的巨型 switch
-                if (ExtendedControls.Create(type, props) is { } extended)
-                {
-                    return extended;
-                }
-
-                warn($"节点 {nodeId}: 未知控件类型 \"{type}\"");
-                return CreatePlaceholder(type);
+            return element;
         }
+
+        warn($"节点 {nodeId}: 未知控件类型 \"{type}\"");
+        return CreatePlaceholder(type);
     }
 
     private static bool IsTrue(JsonNode? node) =>

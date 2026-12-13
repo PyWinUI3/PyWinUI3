@@ -291,6 +291,34 @@ def main() -> int:
         inserted = query_value(host, "n8", "text")
         check("insert 生效（读回 text）", inserted.get("value") == "这是运行中插入的一行", str(inserted))
 
+        # --- 模板：C# 拆解展开 ---
+        print("\n[5] template define + instance")
+        host.send({
+            "op": "templateDefine", "name": "smokeCard", "root": "tb",
+            "nodes": [
+                {"id": "tb", "type": "BorderBox",
+                 "props": {"padding": 8}, "children": ["tl"]},
+                {"id": "tl", "type": "Label", "props": {"text": "模板默认"}},
+            ],
+        })
+        host.send({
+            "op": "templateInstance", "id": "ti1", "name": "smokeCard",
+            "parent": "n0", "index": 9,
+            "ids": {"tb": "ntb", "tl": "ntl"},
+            "props": {"tl": {"text": "模板实例化成功"}},
+        })
+        tpl_result = None
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            msg = host.recv()
+            if msg.get("t") == "templateInstanceResult" and msg.get("id") == "ti1":
+                tpl_result = msg
+                break
+        check("模板实例化应答 ok", bool(tpl_result and tpl_result.get("ok")), str(tpl_result))
+        tpl_text = query_value(host, "ntl", "text")
+        check("模板展开子节点存在且属性覆盖生效",
+              tpl_text.get("value") == "模板实例化成功", str(tpl_text))
+
         # --- 保持窗口以便外部截图 ---
         if args.hold > 0:
             print(f"\n[5] 保持窗口 {args.hold:.0f} 秒供截图…")

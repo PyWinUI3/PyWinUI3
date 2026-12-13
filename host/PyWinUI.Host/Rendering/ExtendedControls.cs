@@ -21,274 +21,179 @@ namespace PyWinUI.Host.Rendering;
 /// </summary>
 internal static class ExtendedControls
 {
-    public static FrameworkElement? Create(string type, JsonObject? props)
+    /// <summary>
+    /// 把所有扩展控件注册进 <see cref="ControlRegistry"/>。由注册表静态构造调用一次。
+    /// 原来是本文件里的一个 switch，改成注册表后每个 case 变成一个工厂委托，
+    /// 创建逻辑（含按 props 分叉、拖拽事件挂钩、内层 StackPanel 壳）原样保留。
+    /// </summary>
+    public static void RegisterBuiltins(Action<string, ControlRegistry.Factory> register)
     {
-        switch (type)
+        // ---------------- 表单输入 ----------------
+        // 不设 HorizontalAlignment.Stretch：在 StackPanel 的无限宽测量里
+        // NumberBox 会被量成 0 宽，反而什么都不显示。
+        register("NumberBox", (_, _, _) => new NumberBox
         {
-            // ---------------- 表单输入 ----------------
-            case "NumberBox":
-                // 不设 HorizontalAlignment.Stretch：在 StackPanel 的无限宽测量里
-                // NumberBox 会被量成 0 宽，反而什么都不显示。
-                return new NumberBox
+            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
+            MinWidth = 160,
+        });
+
+        register("PasswordBox", (_, _, _) => new PasswordBox());
+        register("RichTextBlock", (_, _, _) => new RichTextBlock { TextWrapping = TextWrapping.Wrap });
+
+        // ---------------- 画布与图元 ----------------
+        // 同名双逻辑：按有没有 shapes 分两条渲染路径。
+        // - 有 shapes：Win2D 立即模式，整块数组一次下发、GPU 重绘（图元不能单独绑事件）
+        // - 没有 shapes：XAML Panel，子图元用 left/top 定位、能逐个绑事件
+        ControlRegistry.Factory canvasFactory = (_, props, _) =>
+            props?["shapes"] is JsonArray
+                ? Canvas2DSupport.Create()
+                : new Canvas { Clip = null };
+        register("Canvas", canvasFactory);
+        register("Canvas2D", canvasFactory);
+
+        // 虚拟绝对定位容器：place 语义由 C# 的 VmPlacePanel.ArrangeOverride 计算
+        register("VMPlace", (_, _, _) => new VmPlacePanel());
+
+        // 完整 SVG：Win2D CanvasSvgDocument（Direct2D SVG 1.1 子集）
+        register("Svg", (_, _, _) => SvgSupport.Create());
+
+        // D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器
+        register("Viewport3D", (_, _, _) => Viewport3DSupport.Create());
+
+        // 图元默认描边 1px、无填充，具体值由 fill / stroke / strokeWidth 覆盖
+        register("Rect", (_, _, _) => new Rectangle { StrokeThickness = 1 });
+        register("Ellipse", (_, _, _) => new Ellipse { StrokeThickness = 1 });
+        register("Line", (_, _, _) => new Line { StrokeThickness = 1 });
+        register("Path", (_, _, _) => new XamlPath { StrokeThickness = 1 });
+        register("Polygon", (_, _, _) => new Polygon { StrokeThickness = 1 });
+        register("Polyline", (_, _, _) => new Polyline { StrokeThickness = 1 });
+
+        register("RichEditBox", (_, _, _) => new RichEditBox());
+        // items.children 里放图标最常见的需求；字形用 Segoe Fluent Icons 码点
+        register("Icon", (_, _, _) => new FontIcon { FontSize = 16 });
+
+        register("AutoSuggestBox", (_, _, _) => new AutoSuggestBox());
+        register("DatePicker", (_, _, _) => new DatePicker());
+        register("TimePicker", (_, _, _) => new TimePicker());
+        register("CalendarDatePicker", (_, _, _) => new CalendarDatePicker());
+        register("CalendarView", (_, _, _) => new CalendarView { SelectionMode = CalendarViewSelectionMode.Single });
+        register("RatingControl", (_, _, _) => new RatingControl());
+        // 自绘调色框：原生 ColorPicker 窄宽度会挤成一条线、外观随主题/DPI 漂移
+        register("ColorPicker", (_, _, _) => new CustomColorPicker());
+        register("DropDownButton", (_, _, _) => new DropDownButton { Content = "选择" });
+        register("ToggleSplitButton", (_, _, _) => new ToggleSplitButton { Content = "选项" });
+        register("PersonPicture", (_, _, _) => new PersonPicture { Width = 64, Height = 64 });
+
+        // ---------------- 数据 / 导航 ----------------
+        // 自绘表格：列头排序 / 拖拽调宽 / 自绘过滤菜单（高度随窗口）
+        register("DataGrid", (_, _, _) => new CustomTableView());
+        register("GridView", (_, _, _) => new GridView
+        {
+            IsItemClickEnabled = true,
+            SelectionMode = ListViewSelectionMode.Single,
+        });
+        register("FlipView", (_, _, _) => new FlipView());
+        register("Pivot", (_, _, _) => new Pivot());
+
+        // 两类子元素都是真正的 TabViewItem，区别只在关闭与拖动：
+        // - PinnedTab：不可关、拖动取消、每次拖完把固定的挪回最前
+        // - TabPage：可关闭、可拖动重排
+        register("TabView", (_, _, _) =>
+        {
+            var tabs = new TabView
+            {
+                IsAddTabButtonVisible = false,
+                CanReorderTabs = true,
+            };
+            tabs.TabDragStarting += (_, e) =>
+            {
+                if (IsPinnedTab(e.Tab))
                 {
-                    SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-                    MinWidth = 160,
-                };
-
-            case "PasswordBox":
-                return new PasswordBox();
-
-            case "RichTextBlock":
-                return new RichTextBlock { TextWrapping = TextWrapping.Wrap };
-
-            // ---------------- 画布与图元 ----------------
-            // 同名双逻辑：节点类型只有 Canvas 一种，按有没有 shapes 分两条渲染路径。
-            // - 有 shapes：Win2D 立即模式，整块数组一次下发、GPU 重绘（快，图元不能单独绑事件）
-            // - 没有 shapes：XAML Panel，子图元用 left/top 定位、能逐个绑事件
-            // Python 侧 Canvas 与 Canvas2D 都发 "Canvas"；Canvas2D 构造时强制带 shapes。
-            case "Canvas":
-            case "Canvas2D":
-                if (props?["shapes"] is JsonArray)
-                {
-                    return Canvas2DSupport.Create();
+                    e.Cancel = true;
                 }
-                return new Canvas
-                {
-                    // 不裁切：图元允许超出画布边界（和 SVG 的 overflow:visible 一致）
-                    Clip = null,
-                };
+            };
+            tabs.TabDragCompleted += (_, _) => NormalizePinnedTabs(tabs);
+            // 标签条内部重排走模板里的 ListView，上面两个事件只在「拖出标签条」时触发
+            tabs.Loaded += (_, _) => HookReorder(tabs);
+            return tabs;
+        });
 
-            // 虚拟绝对定位容器：自绘 Panel，place 参数由 C# 的 ArrangeOverride 计算。
-            // 与 Canvas 的区别：Canvas 只认 left/top 两个附加属性，这里支持 tkinter
-            // place() 的 x/y/relX/relY/relWidth/relHeight/anchor 全套语义。
-            case "VMPlace":
-                return new VmPlacePanel();
-
-            // 完整 SVG：走 Win2D CanvasSvgDocument（Direct2D SVG 1.1 子集），
-            // 不是 SvgImageSource 那种只认文件的静态图片。支持 XML 文本、文件、
-            // data URI，渐变/mask/filter/textPath 由 Direct2D SVG 引擎处理。
-            case "Svg":
-                return SvgSupport.Create();
-
-            // D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器
-            case "Viewport3D":
-                return Viewport3DSupport.Create();
-
-            // 图元默认描边 1px、无填充，具体值由 fill / stroke / strokeWidth 属性覆盖
-            case "Rect":
-                return new Rectangle { StrokeThickness = 1 };
-
-            case "Ellipse":
-                return new Ellipse { StrokeThickness = 1 };
-
-            case "Line":
-                return new Line { StrokeThickness = 1 };
-
-            case "Path":
-                return new XamlPath { StrokeThickness = 1 };
-
-            case "Polygon":
-                return new Polygon { StrokeThickness = 1 };
-
-            case "Polyline":
-                return new Polyline { StrokeThickness = 1 };
-
-            case "RichEditBox":
-                return new RichEditBox();
-
-            case "Icon":
-                // 单独暴露成节点类型：items.children 里放图标是最常见的需求，
-                // 之前只能塞 Label 显示 emoji。字形用 Segoe Fluent Icons 码点。
-                return new FontIcon { FontSize = 16 };
-
-            case "AutoSuggestBox":
-                return new AutoSuggestBox();
-
-            case "DatePicker":
-                return new DatePicker();
-
-            case "TimePicker":
-                return new TimePicker();
-
-            case "CalendarDatePicker":
-                return new CalendarDatePicker();
-
-            case "CalendarView":
-                return new CalendarView { SelectionMode = CalendarViewSelectionMode.Single };
-
-            case "RatingControl":
-                return new RatingControl();
-
-            case "ColorPicker":
-                // 自绘调色框：不用 WinUI 原生 ColorPicker（窄宽度会挤成一条线，
-                // 外观也随主题/DPI 漂移）。对外 color 属性 / colorChanged 事件不变。
-                return new CustomColorPicker();
-
-            case "DropDownButton":
-                return new DropDownButton { Content = "选择" };
-
-            case "ToggleSplitButton":
-                return new ToggleSplitButton { Content = "选项" };
-
-            case "PersonPicture":
-                return new PersonPicture { Width = 64, Height = 64 };
-
-            // ---------------- 数据 / 导航 ----------------
-            case "DataGrid":
-                // 自绘表格：列头排序 / 拖拽调宽 / 自绘过滤菜单（高度随窗口）
-                return new CustomTableView();
-
-            case "GridView":
-                return new GridView { IsItemClickEnabled = true, SelectionMode = ListViewSelectionMode.Single };
-
-            case "FlipView":
-                return new FlipView();
-
-            case "Pivot":
-                return new Pivot();
-
-            case "TabView":
+        // 固定选项卡：同样是 TabViewItem、有图标能放子控件，只是不能关不能拖
+        register("PinnedTab", (_, _, _) =>
+        {
+            var pinned = new TabViewItem
             {
-                // 两类子元素都是真正的 TabViewItem，区别只在关闭与拖动：
-                // - PinnedTab：IsClosable=false，拖动在 TabDragStarting 里取消，
-                //   并且每次拖动结束都把固定的那几个挪回最前面；
-                // - TabPage：可关闭、可拖动重排。
-                var tabs = new TabView
-                {
-                    IsAddTabButtonVisible = false,
-                    CanReorderTabs = true,
-                };
-
-                tabs.TabDragStarting += (_, e) =>
-                {
-                    if (IsPinnedTab(e.Tab))
-                    {
-                        e.Cancel = true;
-                    }
-                };
-
-                // 用户把普通标签拖到固定标签前面时，WinUI 会真的交换位置。
-                // 拖动结束后把固定标签整块挪回最前面，保证「不可移动」的最终状态。
-                tabs.TabDragCompleted += (_, _) => NormalizePinnedTabs(tabs);
-
-                // 关键：标签条内部的重排走的是 TabView 模板里的 ListView，
-                // 上面两个 TabDrag* 事件只在「把标签拖出标签条」时触发。
-                // 不挂内部 ListView 的话，普通标签可以直接把固定标签挤走。
-                tabs.Loaded += (_, _) => HookReorder(tabs);
-                return tabs;
-            }
-
-            case "PinnedTab":
+                IsClosable = false,
+                CanDrag = false,
+                Tag = PinnedTabTag,
+                Content = new StackPanel { Orientation = Orientation.Vertical },
+            };
+            // 条内重排没有可 Cancel 的事件；按下时临时关掉 CanReorderTabs
+            pinned.PointerPressed += (_, _) =>
             {
-                // 固定选项卡就是「不能关、不能拖」的标签页：同样是 TabViewItem，
-                // 同样有图标、同样能放子控件，只是没有关闭按钮。
-                var pinned = new TabViewItem
+                if (FindAncestor<TabView>(pinned) is { } owner)
                 {
-                    IsClosable = false,
-                    CanDrag = false,
-                    Tag = PinnedTabTag,
-                    Content = new StackPanel { Orientation = Orientation.Vertical },
-                };
+                    owner.CanReorderTabs = false;
+                }
+                ScheduleReorderRestore(pinned);
+            };
+            pinned.PointerReleased += (_, _) => RestoreReorder(pinned);
+            pinned.PointerCaptureLost += (_, _) => RestoreReorder(pinned);
+            pinned.PointerCanceled += (_, _) => RestoreReorder(pinned);
+            return pinned;
+        });
 
-                // 条内重排既不触发 TabDragStarting 也不触发 DragItemsStarting，
-                // 没有能 Cancel 的事件。退一步：在按下的这一小段时间里把
-                // CanReorderTabs 关掉，让内部 ListView 不要进入拖动状态。
-                pinned.PointerPressed += (_, _) =>
-                {
-                    if (FindAncestor<TabView>(pinned) is { } owner)
-                    {
-                        owner.CanReorderTabs = false;
-                    }
-                    ScheduleReorderRestore(pinned);
-                };
+        // 内层 StackPanel 让 TabPage 能像 Column 一样直接放子控件
+        register("TabPage", (_, _, _) => new TabViewItem
+        {
+            IsClosable = true,
+            Tag = "tab-page",
+            Content = new StackPanel { Orientation = Orientation.Vertical },
+        });
 
-                pinned.PointerReleased += (_, _) => RestoreReorder(pinned);
-                pinned.PointerCaptureLost += (_, _) => RestoreReorder(pinned);
-                pinned.PointerCanceled += (_, _) => RestoreReorder(pinned);
-                return pinned;
-            }
+        register("TreeView", (_, _, _) => new TreeView());
+        register("NavigationView", (_, _, _) => new NavigationView
+        {
+            IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+            IsSettingsVisible = false,
+            PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
+            Content = new StackPanel { Orientation = Orientation.Vertical },
+        });
+        register("MenuBar", (_, _, _) => new MenuBar());
+        register("CommandBar", (_, _, _) => new CommandBar());
+        register("ToolBar", (_, _, _) => ToolBarSupport.Create());
+        register("BreadcrumbBar", (_, _, _) => new BreadcrumbBar());
+        register("ItemsView", (_, _, _) => new ItemsView());
+        register("RadioButtons", (_, _, _) => new RadioButtons());
+        register("SelectorBar", (_, _, _) => new SelectorBar());
 
-            case "TabPage":
-                // 内层 StackPanel 让 TabPage 能像 Column 一样直接放子控件，
-                // 也顺手补上 README 第 8 章「动态条目不能塞子控件」里 TabView 那条。
-                return new TabViewItem
-                {
-                    IsClosable = true,
-                    Tag = "tab-page",
-                    Content = new StackPanel { Orientation = Orientation.Vertical },
-                };
-
-            case "TreeView":
-                return new TreeView();
-
-            case "NavigationView":
-                return new NavigationView
-                {
-                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-                    IsSettingsVisible = false,
-                    PaneDisplayMode = NavigationViewPaneDisplayMode.Left,
-                    Content = new StackPanel { Orientation = Orientation.Vertical },
-                };
-
-            case "MenuBar":
-                return new MenuBar();
-
-            case "CommandBar":
-                return new CommandBar();
-
-            case "ToolBar":
-                return ToolBarSupport.Create();
-
-            case "BreadcrumbBar":
-                return new BreadcrumbBar();
-
-            case "ItemsView":
-                return new ItemsView();
-
-            case "RadioButtons":
-                return new RadioButtons();
-
-            case "SelectorBar":
-                return new SelectorBar();
-
-            // ---------------- 信息 / 容器 ----------------
-            case "InfoBar":
-                return new InfoBar { IsOpen = true, IsClosable = false };
-
-            case "Expander":
-                return new Expander
-                {
-                    Content = new StackPanel { Orientation = Orientation.Vertical },
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                };
-
-            case "BorderBox":
-                return new Border
-                {
-                    Child = new StackPanel { Orientation = Orientation.Vertical },
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                };
-
-            case "Viewbox":
-                return new Viewbox
-                {
-                    Child = new StackPanel { Orientation = Orientation.Vertical },
-                    Stretch = Stretch.Uniform,
-                };
-
-            case "RelativePanel":
-                return new RelativePanel();
-
-            case "TwoPaneView":
-                return new TwoPaneView { Pane1 = new StackPanel { Orientation = Orientation.Vertical } };
-
-            case "RefreshContainer":
-                return new RefreshContainer { Content = new StackPanel { Orientation = Orientation.Vertical } };
-
-            default:
-                return null;
-        }
+        // ---------------- 信息 / 容器 ----------------
+        register("InfoBar", (_, _, _) => new InfoBar { IsOpen = true, IsClosable = false });
+        register("Expander", (_, _, _) => new Expander
+        {
+            Content = new StackPanel { Orientation = Orientation.Vertical },
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
+        register("BorderBox", (_, _, _) => new Border
+        {
+            Child = new StackPanel { Orientation = Orientation.Vertical },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        });
+        register("Viewbox", (_, _, _) => new Viewbox
+        {
+            Child = new StackPanel { Orientation = Orientation.Vertical },
+            Stretch = Stretch.Uniform,
+        });
+        register("RelativePanel", (_, _, _) => new RelativePanel());
+        register("TwoPaneView", (_, _, _) => new TwoPaneView
+        {
+            Pane1 = new StackPanel { Orientation = Orientation.Vertical },
+        });
+        register("RefreshContainer", (_, _, _) => new RefreshContainer
+        {
+            Content = new StackPanel { Orientation = Orientation.Vertical },
+        });
     }
 
     /// <summary>这些类型在协议里允许带 children。</summary>

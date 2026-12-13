@@ -94,9 +94,12 @@ jobs:
       - name: 列出待发布文件
         run: ls -lh dist/*.whl
 
-      # tag 推送时 Release 可能还不存在：先建（带自动 changelog），
-      # 再在描述前统一加一行「本版本由 CI/CD 自动构建」，随后接回自动
-      # 生成的正常说明。用前缀判断保证幂等，重推同名 tag 不会重复叠加。
+      # tag 推送时 Release 可能还不存在：先建一个空壳，再把正文按
+      # docs/release-notes-<版本>.md 填进去，前面统一加一行构建声明。
+      # 版本从 tag 推导（v1.0.4 -> 1.0.4），note 随仓库一起 checkout，
+      # 所以正文永远和这次打 tag 的代码对齐，不再靠 commit 历史猜。
+      # 找不到对应 note 时回退到 --generate-notes，保证老 tag / 漏写 note
+      # 也能发。全程用 --notes 覆盖式写入，重推同名 tag 不会重复叠加。
       # 最后上传两个 wheel；--clobber 覆盖旧资产。
       - name: 创建/更新 Release 并上传 wheel
         env:
@@ -104,6 +107,9 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           PREFIX="本版本由 CI/CD 自动构建。"
+          VERSION="${TAG#v}"
+          NOTE="docs/release-notes-${VERSION}.md"
+
           # rc / beta / alpha 等带后缀的 tag 是预发布；纯 vX.Y.Z 是正式版。
           # 预发布标成正式版会让 pip 用户误装到测试版，反之正式版标成预发布
           # 则不会出现在 GitHub「最新发布」里——两边都要按 tag 正确区分。
@@ -112,21 +118,39 @@ jobs:
             *) PRERELEASE=0 ;;
           esac
 
+          # 先建空壳（Readme/note 都在，建完立刻用 --notes 覆盖正文）。
+          # 若没有 note 才让 --generate-notes 从 commit 生成兜底正文。
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            if [ "$PRERELEASE" = "1" ]; then
-              gh release create "$TAG" --title "$TAG" --generate-notes --prerelease
+            if [ -f "$NOTE" ]; then
+              if [ "$PRERELEASE" = "1" ]; then
+                gh release create "$TAG" --title "$TAG" --notes "$PREFIX" --prerelease
+              else
+                gh release create "$TAG" --title "$TAG" --notes "$PREFIX"
+              fi
             else
-              gh release create "$TAG" --title "$TAG" --generate-notes
+              if [ "$PRERELEASE" = "1" ]; then
+                gh release create "$TAG" --title "$TAG" --generate-notes --prerelease
+              else
+                gh release create "$TAG" --title "$TAG" --generate-notes
+              fi
             fi
           fi
-          body="$(gh release view "$TAG" --json body -q .body)"
-          new_body="$body"
-          case "$body" in
-            "$PREFIX"*) ;;  # 已有前缀，不重复添加
-            *) new_body="$(printf '%s\n\n%s' "$PREFIX" "$body")" ;;
-          esac
-          # 无论新建还是已存在，都按 tag 显式设定标记：重推同名 tag 时
-          # create 分支不会走，必须靠 edit 才能修正历史遗留的标记。
+
+          # 有 note 就把「构建声明 + note 全文」作为正文；没有则保留原正文
+          # （老 tag 已存在的 release 不动它，只有内容为空才补构建声明）。
+          if [ -f "$NOTE" ]; then
+            notes_body="$(cat "$NOTE")"
+            new_body="$(printf '%s\n\n%s' "$PREFIX" "$notes_body")"
+          else
+            body="$(gh release view "$TAG" --json body -q .body)"
+            case "$body" in
+              "$PREFIX"*|?*) new_body="$body" ;;  # 已有内容（含旧前缀），不重复添加
+              *) new_body="$PREFIX" ;;
+            esac
+          fi
+
+          # 无论新建还是已存在，都按 tag 显式设定标记与正文：重推同名 tag 时
+          # create 分支不会走，必须靠 edit 才能同步最新的 note 与标记。
           if [ "$PRERELEASE" = "1" ]; then
             gh release edit "$TAG" --notes "$new_body" --prerelease
           else

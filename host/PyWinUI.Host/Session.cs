@@ -714,6 +714,14 @@ internal sealed class Session
                 HandleQuery(query);
                 break;
 
+            case TemplateDefineMessage templateDefine:
+                TemplateRegistry.Define(templateDefine.Name, templateDefine.Nodes);
+                break;
+
+            case TemplateInstanceMessage templateInstance:
+                HandleTemplateInstance(templateInstance);
+                break;
+
             case MicroMessage micro:
             {
                 var context = Context(micro.Session, micro.Node);
@@ -1257,6 +1265,19 @@ internal sealed class Session
         box.Answered += value =>
             Send(Outbound.MessageBoxResult(message.Id, value, message.Session));
         box.Activate();
+    }
+
+    private void HandleTemplateInstance(TemplateInstanceMessage message)
+    {
+        var ctx = Context(message.Session);
+        if (ctx is null)
+        {
+            Send(Outbound.TemplateInstanceResult(message.Id, false, "会话不存在", message.Session));
+            return;
+        }
+
+        var ok = ctx.Renderer.InstantiateTemplate(message, out var error);
+        Send(Outbound.TemplateInstanceResult(message.Id, ok, error, message.Session));
     }
 
     private void ShowFontDialog(FontDialogMessage message)

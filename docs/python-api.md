@@ -318,6 +318,49 @@ def place(self, x: float = 0, y: float = 0, *,
 - `anchor`：`x`/`y` 指向控件的哪个点，取 `nw`/`n`/`ne`/`w`/`center`/`e`/`sw`/`s`/`se`，默认 `nw`。
 - 父容器必须是 `VMPlace`，否则抛 `TypeError`。返回自身，支持链式调用。
 
+## 控件模板
+
+模板由 Python 声明、宿主 C# 拆解展开。Python 只负责登记模板结构并为每次实例化
+分配真实节点 id；建节点、套属性、组装父子、挂事件全在宿主走 render/insert 同一套
+管线。定义位置：`python/pywinui3/templates.py`。
+
+### `TNode`
+
+模板里的一个节点声明。`widget` 可传控件类（取 `_type`）或类型名字符串；
+`id` 是模板内局部 id，实例化时映射到真实节点 id。
+
+```python
+TNode(id: str, widget: Any, *props: dict, children: list[str] | None = None, **kwargs)
+```
+
+### `Template`
+
+```python
+def Template(name: str, *nodes: TNode, root: str | None = None, session: str = 'main')
+def instantiate(self, master: Any, *, props: dict[str, dict] | None = None, timeout: float = 5.0) -> TemplateInstance
+```
+
+- `name`：模板名，同名重复定义以最后一次为准。
+- `root`：根节点局部 id；不传时自动推断（唯一「不作为别人 child」的节点），不唯一则必须显式指定。
+- `instantiate` 把模板挂到 `master` 下；`props` 按局部 id 覆盖/补充属性。
+- `instantiate` 可在 `mainloop` 之前调用（和其他控件一样声明式写法）：请求会先排队，render 完成后按声明顺序展开。同一父容器下多个实例自动依次排布。
+- 模板定义在 `mainloop` 启动前统一下发；宿主已渲染后新建的模板会立即下发。
+
+### `TemplateInstance`
+
+```python
+@property
+def root(self) -> Widget
+def node(self, local_id: str) -> Widget
+def configure(self, local_id: str, **kwargs) -> None
+```
+
+- `root`：实例根节点的代理 Widget。
+- `node(local_id)`：按局部 id 取子控件代理，可照常 `configure()` / `bind()` / `query()`。
+- `configure(local_id, **kwargs)`：便捷写法，等价于 `node(local_id).configure(**kwargs)`。
+
+示例见 `examples/23_template.py`。协议见 `docs/protocol.md` 的 `templateDefine` / `templateInstance`。
+
 ## 基础控件
 
 ### `Widget`

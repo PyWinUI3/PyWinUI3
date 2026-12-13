@@ -88,6 +88,18 @@ public static class Outbound
             value,
         });
 
+    /// <summary>模板实例化应答。ok=false 时 error 给出原因（模板不存在 / 父节点无效等）。</summary>
+    public static string TemplateInstanceResult(
+        string id, bool ok, string? error = null, string? session = null) =>
+        Serialize(new
+        {
+            t = "templateInstanceResult",
+            session = Normalize(session),
+            id,
+            ok,
+            error = ok ? null : error,
+        });
+
     /// <summary>字体对话框应答。ok=false 表示取消，其余字段是用户选中的字体。</summary>
     public static string FontDialogResult(
         string id, bool ok, string? family, double size, bool bold, bool italic,

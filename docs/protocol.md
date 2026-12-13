@@ -428,11 +428,55 @@ Python 端只传原始样式文本，不做任何解析。宿主 C# 样式引擎
 不回，避免每帧一条回包。被新程序顶掉的旧请求同样回一条 `ok=false` 的 `microDone`（`error`
 说明被取代），否则等回执的调用方会一直挂到超时。
 
+#### `templateDefine` — 登记控件模板
+
+把一组带「局部 id」的节点声明存进宿主 `TemplateRegistry`，无应答。同名重复定义覆盖旧模板。
+
+```json
+{
+  "op": "templateDefine",
+  "name": "card",
+  "root": "box",
+  "nodes": [
+    {"id": "box", "type": "BorderBox", "props": {"padding": 12}, "children": ["title"]},
+    {"id": "title", "type": "Label", "props": {"text": "默认标题"}}
+  ]
+}
+```
+
+`nodes` 的形状和 `render` 的 `nodes` 一致（`id`/`type`/`props`/`children`/`events`），
+只是 id 是模板内部的局部名。`root` 必须是其中一个节点的局部 id。
+
+#### `templateInstance` — 实例化模板（C# 拆解展开）
+
+带请求 id，宿主回 `templateInstanceResult` 配对。`ids` 把每个局部 id 映射到本次的真实
+节点 id（由 Python 分配，保证和整棵树不冲突）；`props` 按局部 id 覆盖/补充属性。
+宿主按 `TemplateRegistry.Expand` 深拷贝模板、重映射 id/children/events、套用属性覆盖，
+再走和 render/insert 完全相同的建节点→应用属性→组装父子→挂事件管线，最后把根节点
+挂到 `parent`。
+
+```json
+{
+  "op": "templateInstance",
+  "id": "t1",
+  "name": "card",
+  "parent": "n0",
+  "index": 3,
+  "ids": {"box": "n10", "title": "n11"},
+  "props": {"title": {"text": "新标题"}},
+  "session": "main"
+}
+```
+
+`index=-1`（缺省）表示追加到末尾。模板未定义、id 映射缺失、父节点不是容器、根节点
+不唯一、真实 id 冲突时回 `ok=false`，`error` 给出原因，不建任何节点。
+
 #### 未知 `op` 与字段校验
 
 `op` 不在已知集合（`hello` / `render` / `patch` / `invoke` / `query` / `dialog` /
 `messageBox` / `fontDialog` / `inputDialog` / `clipboard` / `fileDialog` /
-`setStylesheet` / `windowAction` / `tray` / `close` / `micro`）里时，宿主解析成
+`templateDefine` / `templateInstance` / `setStylesheet` / `windowAction` / `tray` /
+`close` / `micro`）里时，宿主解析成
 `UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
 新版本 Python 往旧宿主发新 `op` 不会把连接打断。字段缺失 / 类型错误回 `bad-protocol`，但
 **同样不终止会话**：消息是逐行分帧的，坏一行不影响下一行，跳过并继续即可。旧实现把它当
@@ -514,6 +558,15 @@ Python 侧据此抑制双向绑定回环。
 
 **仅当 `micro` 请求带 `notify=true` 时回**。程序正常跑完 `ok=true`；形状校验失败或目标节点
 不存在时 `ok=false` 并在 `error` 里给原因。没有 `notify` 的请求不发这条，避免每帧一条回包。
+
+#### `templateInstanceResult` — 模板实例化应答
+
+```json
+{ "t": "templateInstanceResult", "id": "t1", "ok": true }
+{ "t": "templateInstanceResult", "id": "t2", "ok": false, "error": "模板 \"card\" 未定义" }
+```
+
+`ok=true` 时模板节点树已挂到父容器；`ok=false` 时不产生任何节点，Python 侧据此抛异常。
 
 #### `fileDialogResult` — 文件对话框应答
 

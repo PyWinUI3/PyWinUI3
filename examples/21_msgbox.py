@@ -7,29 +7,54 @@ import os
 import subprocess
 import sys
 
-_GUARD_ENV = "PYWINUI_RELAUNCHED"
+# ---- pythonw 自重启：隐藏黑色控制台窗口（原样抄录 ensure_pythonw.py）----
+_GUARD_ENV = "PYTHONW_RELAUNCHED"
+_DETACHED_PROCESS = 0x00000008
+_CREATE_NO_WINDOW = 0x08000000
 
 
 def is_running_as_pythonw() -> bool:
-    return os.path.basename(sys.executable).lower().startswith("pythonw")
+    """当前解释器是否是 pythonw(.exe)。非 Windows 平台恒为 True。"""
+    if not sys.platform.startswith("win"):
+        return True
+    exe = os.path.basename(sys.executable or "").lower()
+    return exe.startswith("pythonw")
 
 
 def find_pythonw() -> str | None:
-    exe = os.path.basename(sys.executable)
-    if exe.lower().startswith("python"):
-        candidate = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-        if os.path.isfile(candidate):
-            return candidate
+    """在 sys.executable 同目录下找 pythonw.exe。找不到返回 None。"""
+    if not sys.executable:
+        return None
+    exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    candidate = os.path.join(exe_dir, "pythonw.exe")
+    if os.path.isfile(candidate):
+        return candidate
+    try:
+        for name in os.listdir(exe_dir):
+            if name.lower() == "pythonw.exe":
+                path = os.path.join(exe_dir, name)
+                if os.path.isfile(path):
+                    return path
+    except OSError:
+        pass
     return None
 
 
-def _build_child_args() -> list[str]:
-    """子进程参数：脚本路径 + 原有参数（沿用 19_titlebar 的写法）。"""
-    return [sys.argv[0], *sys.argv[1:]]
+def _build_child_args(argv: list[str] | None) -> list[str] | None:
+    """构造传给 pythonw 的参数（不含解释器路径）。拿不到脚本路径就返回 None。"""
+    if argv is not None:
+        return list(argv)
+    if sys.argv and sys.argv[0] and os.path.isfile(sys.argv[0]):
+        return list(sys.argv)
+    main_file = getattr(sys.modules.get("__main__"), "__file__", None)
+    if main_file and os.path.isfile(main_file):
+        return [main_file] + list(sys.argv[1:])
+    return None
 
 
-def relaunch_with_pythonw() -> bool:
-    if sys.platform != "win32":
+def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
+    """若当前不是 pythonw 运行，就拉起 pythonw 子进程并返回 True；否则返回 False。"""
+    if not sys.platform.startswith("win"):
         return False
     if getattr(sys, "frozen", False):
         return False
@@ -40,15 +65,25 @@ def relaunch_with_pythonw() -> bool:
     pythonw = find_pythonw()
     if not pythonw:
         return False
+    child_args = _build_child_args(argv)
+    if not child_args:
+        return False
+    cmd = [pythonw, *child_args]
     env = os.environ.copy()
     env[_GUARD_ENV] = "1"
-    # sys.argv[0] 是本脚本路径，必须保留——丢了它 pythonw 就没脚本可跑，直接退出。
-    args = [pythonw, *_build_child_args()]
-    subprocess.Popen(
-        args, env=env,
-        creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NO_WINDOW,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
+    try:
+        subprocess.Popen(
+            cmd,
+            cwd=os.getcwd(),
+            env=env,
+            close_fds=True,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=_DETACHED_PROCESS | _CREATE_NO_WINDOW,
+        )
+    except OSError:
+        return False
     return True
 
 

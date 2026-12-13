@@ -10,7 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.3-1479D4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.4-1479D4?style=flat-square)
 ![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
 [![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml)
 [![Build Wheels](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml)
@@ -66,6 +66,7 @@ win.mainloop()
 - [x] `query()` 同步读回宿主真实状态（`actualWidth`、`isFocused`、`currentUrl` 等 60+ 键）
 - [x] `dialog()` 模态对话框（4 种 kind），`file_dialog()` 支持自定义标题与初始目录
 - [x] `font_dialog()` 系统字体框、`input_dialog()` 自绘输入框、`set/get_clipboard()` 系统剪贴板
+- [x] `Template` / `TNode` 控件模板：宿主 C# 拆解展开、id 重映射、可多次实例化复用
 - [x] 系统托盘图标，多窗口并发弹窗（同窗串行、跨窗并行）
 
 ### WebView2
@@ -110,7 +111,7 @@ win.mainloop()
 从 Release 安装（推荐）：
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.3/pywinui3-1.0.3-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.4/pywinui3-1.0.4-py3-none-win_amd64.whl
 ```
 
 > 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
@@ -144,7 +145,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 ## 🧩 示例
 
-22 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
+23 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
 
 | 文件                                 | 内容                                        |
 | ---------------------------------- | ----------------------------------------- |
@@ -170,6 +171,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 | `examples/20_datagrid.py`          | **DataGrid**：排序 / 列宽拖拽 / 单元格选择              |
 | `examples/21_msgbox.py`            | **对话框合集**：消息框、字体框、输入框、剪贴板     |
 | `examples/22_vm_place.py`          | **绝对定位**：`VMPlace` + `.place()`，可嵌套        |
+| `examples/23_template.py`          | **控件模板**：`TNode` 声明、C# 拆解展开、实例化复用 |
 
 `02_controls.py` 用于肉眼验收；`03_live.py` 用来确认「实时」这件事——全程没有手动刷新调用。
 `17` 与 `18` 对照看：前者是平级顶层窗，后者是嵌进父客户区的子窗口。
@@ -184,7 +186,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 | 分支                                                       | 状态         | 说明                                                 |
 | -------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.3`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
+| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.4`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
 
 ### 项目结构
 
@@ -202,7 +204,7 @@ python/pywinui3/              Python 库（包名带 3）
   window.py / widgets.py / extended.py / layout.py / variables.py
   runtime/PyWinUI.Host/       构建脚本复制进来的宿主产物（随 wheel 打包）
 docs/                         协议定义、API 签名、API 用法指南
-examples/                     22 个可运行示例
+examples/                     23 个可运行示例
 tests/                        单测 + 端到端 smoke
 tools/                        构建、打包与 wheel 校验脚本
 ```
