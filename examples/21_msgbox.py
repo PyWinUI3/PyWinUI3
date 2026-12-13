@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""自绘 WinUI 3 消息框：ui.messagebox(...)。运行：python examples/21_msgbox.py"""
+"""对话框合集：消息框 / 系统字体框 / 输入框 / 剪贴板。运行：python examples/21_msgbox.py"""
 
 from __future__ import annotations
 
@@ -56,15 +56,39 @@ def main() -> None:
     import pywinui3 as ui
 
     app = ui.App()
-    win = ui.Window(app, title="msgbox 测试", width=460, height=200)
+    win = ui.Window(app, title="对话框合集", width=520, height=340)
     col = ui.Column(win, padding=16, spacing=8)
-    ui.Label(col, "点按钮弹出 WinUI 3 自绘消息框", font_size=14)
+    status = ui.Label(col, "结果会显示在这里", font_size=14)
+    state = {"text": "PyWinUI3"}
 
-    def show() -> None:
+    def say(text: str) -> None:
+        state["text"] = text
+        status.set_text(text)
+
+    def show_msgbox() -> None:
         r = ui.messagebox("删除确认", "确定要删除这个文件吗？此操作无法撤销。", "yesno", "question")
-        win.title = f"返回值: {r}"
+        say(f"消息框: {r}")
 
-    ui.Button(col, "弹出消息框", command=show, width=140)
+    def pick_font() -> None:
+        font = ui.font_dialog(family="Segoe UI", size=14)
+        say(f"字体: {font}" if font else "字体: 取消")
+
+    def ask_input() -> None:
+        value = ui.input_dialog("重命名", "新名称")
+        say(f"输入: {value!r}" if value is not None else "输入: 取消")
+
+    def copy_text() -> None:
+        ui.set_clipboard(state["text"])
+        say("已写入剪贴板")
+
+    def paste_text() -> None:
+        say("剪贴板: " + ui.get_clipboard())
+
+    ui.Button(col, "自绘消息框", command=show_msgbox, width=180)
+    ui.Button(col, "系统字体对话框", command=pick_font, width=180)
+    ui.Button(col, "自绘输入对话框", command=ask_input, width=180)
+    ui.Button(col, "写入剪贴板", command=copy_text, width=180)
+    ui.Button(col, "读取剪贴板", command=paste_text, width=180)
     win.mainloop()
 
 

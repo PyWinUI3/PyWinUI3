@@ -16,6 +16,8 @@ Python 进程不直接持有任何 XAML 对象：它把界面描述成一份「�
 
 from __future__ import annotations
 
+from typing import Any
+
 from .app import App
 from .errors import (
     HostExited,
@@ -58,6 +60,7 @@ from .extended import (
     Icon,
     Canvas,
     Canvas2D,
+    VMPlace,
     Ellipse,
     Line,
     Path,
@@ -109,7 +112,7 @@ from .widgets import (
 )
 from .window import Window
 
-__version__ = "1.0.2"
+__version__ = "1.0.3"
 
 
 def set_stylesheet(text: str | None) -> None:
@@ -158,6 +161,53 @@ def messagebox(
     """
     return App.default().messagebox(
         title, text, buttons, icon, timeout=timeout)
+
+
+def font_dialog(
+    *,
+    family: str | None = None,
+    size: float | None = None,
+    bold: bool | None = None,
+    italic: bool | None = None,
+    timeout: float | None = 300.0,
+) -> dict[str, Any] | None:
+    """打开系统字体对话框（Win32 ChooseFont），返回选中的字体。
+
+    返回 ``{"family", "size", "bold", "italic"}``；用户取消返回 ``None``::
+
+        font = ui.font_dialog(family="Segoe UI", size=14)
+        if font:
+            label.configure(font=font["family"], font_size=font["size"])
+    """
+    return App.default().font_dialog(
+        family=family, size=size, bold=bold, italic=italic, timeout=timeout)
+
+
+def input_dialog(
+    title: str,
+    text: str = "",
+    *,
+    buttons: str = "okcancel",
+    timeout: float | None = 300.0,
+) -> str | None:
+    """弹出自绘输入对话框，外观与消息框一致，内容区换成输入框。
+
+    ``text`` 是输入框初始值；返回输入字符串，用户取消返回 ``None``::
+
+        name = ui.input_dialog("重命名", "新名称")
+    """
+    return App.default().input_dialog(
+        title, text, buttons=buttons, timeout=timeout)
+
+
+def set_clipboard(text: str, *, timeout: float | None = 5.0) -> None:
+    """把文本写入系统剪贴板。失败抛异常。"""
+    App.default().clip_set(text, timeout=timeout)
+
+
+def get_clipboard(*, timeout: float | None = 5.0) -> str:
+    """读取系统剪贴板文本；为空返回空字符串。"""
+    return App.default().clip_get(timeout=timeout)
 
 
 def file_dialog(
@@ -229,6 +279,7 @@ __all__ = [
     "Icon",
     "Canvas",
     "Canvas2D",
+    "VMPlace",
     "Svg",
     "Ellipse",
     "Line",
@@ -287,6 +338,10 @@ __all__ = [
     "set_stylesheet",
     "dialog",
     "messagebox",
+    "input_dialog",
+    "font_dialog",
+    "set_clipboard",
+    "get_clipboard",
     "file_dialog",
     "PROTOCOL_VERSION",
     "__version__",

@@ -10,7 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.2-1479D4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.3-1479D4?style=flat-square)
 ![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
 [![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml)
 [![Build Wheels](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml)
@@ -52,6 +52,7 @@ win.mainloop()
 ### 布局与控件
 
 - [x] `Column` / `Row` / `Grid` / `Scroll` / `Frame`，整窗滚动默认开启，`Window(layout="grid")` 直接网格根
+- [x] `VMPlace` 虚拟绝对定位容器：子控件 `.place(x/y/relx/rely/width/height/anchor)`，坐标全在 C# 端按容器尺寸计算、随窗口缩放自动重排，可嵌套
 - [x] 基础控件 20 种：文本、按钮、输入、选择、进度、图片、媒体、WebView2 等
 - [x] 扩展控件：NumberBox、CalendarView、ColorPicker、TabView、TreeView、NavigationView、InfoBar、内置 ToolBar、完整 SVG 等
 - [x] 画布同源双逻辑：`Canvas` 按有无 `shapes` 选 XAML 图元（可逐个交互）或 Win2D 批量（数千图元），`Canvas2D` 是后者的别名；另有 `Viewport3D`（D3D11，数十万面 + Lambert/Phong/纹理）
@@ -64,6 +65,7 @@ win.mainloop()
 - [x] `command=` / `bind()` 回调，覆盖点击、文本变化、键盘、焦点、加载、尺寸、拖放、指针、窗口状态
 - [x] `query()` 同步读回宿主真实状态（`actualWidth`、`isFocused`、`currentUrl` 等 60+ 键）
 - [x] `dialog()` 模态对话框（4 种 kind），`file_dialog()` 支持自定义标题与初始目录
+- [x] `font_dialog()` 系统字体框、`input_dialog()` 自绘输入框、`set/get_clipboard()` 系统剪贴板
 - [x] 系统托盘图标，多窗口并发弹窗（同窗串行、跨窗并行）
 
 ### WebView2
@@ -82,7 +84,6 @@ win.mainloop()
 
 ### 尚未覆盖
 
-- [ ] `place()` 不支持（WinUI 没有绝对定位，抛 `NotImplementedError`）；请用自适应布局 `Column` / `Row` / `Grid`
 - [ ] `RelativePanel` 附加对齐属性
 - [ ] WebView2 `addHostObjectToScript` / HTTP 认证 / 程序化 `zoomFactor`
 
@@ -109,7 +110,7 @@ win.mainloop()
 从 Release 安装（推荐）：
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.2/pywinui3-1.0.2-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.3/pywinui3-1.0.3-py3-none-win_amd64.whl
 ```
 
 > 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
@@ -143,7 +144,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 ## 🧩 示例
 
-21 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
+22 个可运行示例，从最小窗口到 D3D11 三维视口，覆盖全部能力：
 
 | 文件                                 | 内容                                        |
 | ---------------------------------- | ----------------------------------------- |
@@ -167,7 +168,8 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 | `examples/18_embedded.py`          | **WS_CHILD 嵌入子窗口**                        |
 | `examples/19_titlebar.py`          | **标题栏扩展**：返回按钮、输入框事件、「...」悬浮菜单、运行期开关      |
 | `examples/20_datagrid.py`          | **DataGrid**：排序 / 列宽拖拽 / 单元格选择              |
-| `examples/21_msgbox.py`            | **自绘消息框**：`ui.messagebox(...)`               |
+| `examples/21_msgbox.py`            | **对话框合集**：消息框、字体框、输入框、剪贴板     |
+| `examples/22_vm_place.py`          | **绝对定位**：`VMPlace` + `.place()`，可嵌套        |
 
 `02_controls.py` 用于肉眼验收；`03_live.py` 用来确认「实时」这件事——全程没有手动刷新调用。
 `17` 与 `18` 对照看：前者是平级顶层窗，后者是嵌进父客户区的子窗口。
@@ -182,7 +184,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 
 | 分支                                                       | 状态         | 说明                                                 |
 | -------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.2`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
+| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.3`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
 
 ### 项目结构
 
@@ -200,7 +202,7 @@ python/pywinui3/              Python 库（包名带 3）
   window.py / widgets.py / extended.py / layout.py / variables.py
   runtime/PyWinUI.Host/       构建脚本复制进来的宿主产物（随 wheel 打包）
 docs/                         协议定义、API 签名、API 用法指南
-examples/                     21 个可运行示例
+examples/                     22 个可运行示例
 tests/                        单测 + 端到端 smoke
 tools/                        构建、打包与 wheel 校验脚本
 ```

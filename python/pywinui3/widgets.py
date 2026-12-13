@@ -346,8 +346,63 @@ class Widget:
         self.configure(**patch)
         return self
 
-    def place(self, **_: Any) -> "Widget":
-        raise NotImplementedError("WinUI 没有绝对定位布局，请使用 Column / Row / Grid")
+    def place(
+        self,
+        x: float = 0,
+        y: float = 0,
+        *,
+        relx: float = 0,
+        rely: float = 0,
+        width: float | None = None,
+        height: float | None = None,
+        relwidth: float | None = None,
+        relheight: float | None = None,
+        anchor: str = "nw",
+        **_: Any,
+    ) -> "Widget":
+        """tkinter 风格的绝对定位；父容器必须是 :class:`VMPlace`。
+
+        只把参数翻译成宿主属性下发，**不做任何坐标计算**——位置与尺寸由
+        C# 端 ``VmPlacePanel.ArrangeOverride`` 按容器实际尺寸算出，容器
+        缩放时由 WinUI 自动重新布局。
+
+        - ``x`` / ``y``：绝对像素偏移；``relx`` / ``rely``：相对容器宽高的
+          比例（0..1），与 x/y 相加。
+        - ``width`` / ``height``：显式尺寸；``relwidth`` / ``relheight``：
+          相对容器宽高的比例，优先于显式尺寸。
+        - ``anchor``：``x``/``y`` 指向控件的哪个点，``nw``/``n``/``ne``/
+          ``w``/``center``/``e``/``sw``/``s``/``se``，默认 ``nw``。
+
+        返回自身，支持链式调用。最外层的 ``VMPlace`` 父为窗口根，不能用
+        place 定位自身——用 ``pack()`` 或窗口布局决定它的位置。
+        """
+        from .extended import VMPlace
+
+        parent = self._parent
+        if not isinstance(parent, VMPlace):
+            raise TypeError(
+                f"{type(self).__name__}.place() 需要父容器是 VMPlace，"
+                f"当前父容器是 {type(parent).__name__}。"
+                f"请先创建 vm_place 容器，再把控件放进去。"
+            )
+
+        patch: dict[str, Any] = {
+            "x": x,
+            "y": y,
+            "rel_x": relx,
+            "rel_y": rely,
+            "anchor": anchor,
+        }
+        if width is not None:
+            patch["width"] = width
+        if height is not None:
+            patch["height"] = height
+        if relwidth is not None:
+            patch["rel_width"] = relwidth
+        if relheight is not None:
+            patch["rel_height"] = relheight
+        self.configure(**patch)
+        return self
 
     # ---- 杂项 ----
 

@@ -458,7 +458,7 @@ panel.micro([
 | 回调里卡住整个界面 | 回调在主线程，别做阻塞操作 |
 | WebView2 是灰色提示页 | 没装 WebView2 Runtime；装了会自动恢复 |
 | 图元上千个后掉帧 | 无 `shapes` 的 `Canvas` 是真实 XAML 元素；传 `shapes=[...]`（或用别名 `Canvas2D`）切到 Win2D 批量渲染 |
-| 调 `place()` 抛 `NotImplementedError` | WinUI 没有绝对定位，这是明确不支持；改用自适应布局 `Column` / `Row` / `Grid` |
+| 调 `place()` 抛 `TypeError` 说父容器不是 VMPlace | `place()` 只在 `VMPlace` 里可用；先建 `stage = ui.VMPlace(win, width=800, height=600)`，再把控件放进去。最外层用 `pack()` 或尺寸属性定位 |
 
 ---
 

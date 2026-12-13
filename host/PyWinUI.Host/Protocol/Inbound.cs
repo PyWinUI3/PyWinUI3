@@ -87,6 +87,36 @@ public sealed record MessageBoxMessage : InboundMessage
     public string Icon { get; init; } = "info";
 }
 
+/// <summary>系统字体对话框（Win32 ChooseFont）。带 id，回 fontDialogResult。</summary>
+public sealed record FontDialogMessage : InboundMessage
+{
+    public string Session { get; init; } = "main";
+    public required string Id { get; init; }
+    public string? Family { get; init; }
+    public double? Size { get; init; }
+    public bool? Bold { get; init; }
+    public bool? Italic { get; init; }
+}
+
+/// <summary>自绘输入对话框（消息框骨架，内容换成输入框）。回 inputDialogResult。</summary>
+public sealed record InputDialogMessage : InboundMessage
+{
+    public string Session { get; init; } = "main";
+    public required string Id { get; init; }
+    public string Title { get; init; } = "输入";
+    public string Text { get; init; } = "";
+    public string Buttons { get; init; } = "okcancel";
+}
+
+/// <summary>系统剪贴板读写。action 取 get/set，回 clipboardResult。</summary>
+public sealed record ClipboardMessage : InboundMessage
+{
+    public string Session { get; init; } = "main";
+    public required string Id { get; init; }
+    public required string Action { get; init; }
+    public string Text { get; init; } = "";
+}
+
 /// <summary>
 /// 打开文件选择对话框（自绘，不用原生 Picker）。带 id，宿主回一条
 /// <c>fileDialogResult</c> 配对——和 query/result 同一个同步读回模型：
@@ -198,6 +228,9 @@ public static class Inbound
                 "micro" => ParseMicro(root),
                 "dialog" => ParseDialog(root),
                 "messageBox" => ParseMessageBox(root),
+                "fontDialog" => ParseFontDialog(root),
+                "inputDialog" => ParseInputDialog(root),
+                "clipboard" => ParseClipboard(root),
                 "fileDialog" => ParseFileDialog(root),
                 "setStylesheet" => ParseSetStyleSheet(root),
                 "close" => ParseClose(root),
@@ -359,6 +392,41 @@ public static class Inbound
         Buttons = TryString(e, "buttons") ?? "ok",
         Icon = TryString(e, "icon") ?? "info",
     };
+
+    private static FontDialogMessage ParseFontDialog(JsonElement e) => new()
+    {
+        Session = TryString(e, "session") ?? "main",
+        Id = RequireString(e, "id"),
+        Family = TryString(e, "family"),
+        Size = TryDouble(e, "size"),
+        Bold = TryBool(e, "bold"),
+        Italic = TryBool(e, "italic"),
+    };
+
+    private static InputDialogMessage ParseInputDialog(JsonElement e) => new()
+    {
+        Session = TryString(e, "session") ?? "main",
+        Id = RequireString(e, "id"),
+        Title = TryString(e, "title") ?? "输入",
+        Text = TryString(e, "text") ?? "",
+        Buttons = TryString(e, "buttons") ?? "okcancel",
+    };
+
+    private static ClipboardMessage ParseClipboard(JsonElement e)
+    {
+        var action = RequireString(e, "action").ToLowerInvariant();
+        if (action is not ("get" or "set"))
+        {
+            throw new ProtocolException("bad-protocol", $"未知的剪贴板动作 \"{action}\"");
+        }
+        return new ClipboardMessage
+        {
+            Session = TryString(e, "session") ?? "main",
+            Id = RequireString(e, "id"),
+            Action = action,
+            Text = TryString(e, "text") ?? "",
+        };
+    }
 
     private static FileDialogMessage ParseFileDialog(JsonElement e)
     {

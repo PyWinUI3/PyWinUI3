@@ -58,6 +58,12 @@ internal static class ExtendedControls
                     Clip = null,
                 };
 
+            // 虚拟绝对定位容器：自绘 Panel，place 参数由 C# 的 ArrangeOverride 计算。
+            // 与 Canvas 的区别：Canvas 只认 left/top 两个附加属性，这里支持 tkinter
+            // place() 的 x/y/relX/relY/relWidth/relHeight/anchor 全套语义。
+            case "VMPlace":
+                return new VmPlacePanel();
+
             // 完整 SVG：走 Win2D CanvasSvgDocument（Direct2D SVG 1.1 子集），
             // 不是 SvgImageSource 那种只认文件的静态图片。支持 XML 文本、文件、
             // data URI，渐变/mask/filter/textPath 由 Direct2D SVG 引擎处理。

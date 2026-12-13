@@ -88,6 +88,48 @@ public static class Outbound
             value,
         });
 
+    /// <summary>字体对话框应答。ok=false 表示取消，其余字段是用户选中的字体。</summary>
+    public static string FontDialogResult(
+        string id, bool ok, string? family, double size, bool bold, bool italic,
+        string? error = null, string? session = null) =>
+        Serialize(new
+        {
+            t = "fontDialogResult",
+            session = Normalize(session),
+            id,
+            ok,
+            family,
+            size,
+            bold,
+            italic,
+            error = ok ? null : error,
+        });
+
+    /// <summary>输入对话框应答。ok=false 表示取消，value 是输入文本。</summary>
+    public static string InputDialogResult(
+        string id, bool ok, string? value, string? session = null) =>
+        Serialize(new
+        {
+            t = "inputDialogResult",
+            session = Normalize(session),
+            id,
+            ok,
+            value = ok ? value : null,
+        });
+
+    /// <summary>剪贴板应答。get 时 text 是读到的内容，set 时只看 ok/error。</summary>
+    public static string ClipboardResult(
+        string id, bool ok, string? text, string? error = null, string? session = null) =>
+        Serialize(new
+        {
+            t = "clipboardResult",
+            session = Normalize(session),
+            id,
+            ok,
+            text = ok ? text : null,
+            error = ok ? null : error,
+        });
+
     /// <summary>
     /// 文件对话框的应答。ok=false 表示用户取消；paths 是选中的路径列表
     /// （single/save/folder 恒为 1 项，openMultiple 可以是多项或空）。

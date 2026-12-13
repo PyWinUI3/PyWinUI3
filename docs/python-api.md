@@ -45,6 +45,11 @@ def after_cancel(self, token: str) -> None:
 def micro(self, node_id: str, program: list[dict[str, Any]], *, notify: bool = False) -> str:
 def quit(self) -> None:
 def dialog(self, title: str, body: str, kind: str = 'info', session: str = 'main') -> None:
+def messagebox(self, title: str, text: str, buttons: str = 'ok', icon: str = 'info', *, timeout: float | None = 300.0, session: str = 'main') -> str:
+def font_dialog(self, *, family: str | None = None, size: float | None = None, bold: bool | None = None, italic: bool | None = None, timeout: float | None = 300.0, session: str = 'main') -> dict[str, Any] | None:
+def input_dialog(self, title: str, text: str = '', *, buttons: str = 'okcancel', timeout: float | None = 300.0, session: str = 'main') -> str | None:
+def clip_set(self, text: str, *, timeout: float | None = 5.0, session: str = 'main') -> None:
+def clip_get(self, *, timeout: float | None = 5.0, session: str = 'main') -> str:
 def query(self, node_id: str, key: str, *, timeout: float = 2.0, args: dict[str, Any] | None = None) -> Any:
 def file_dialog(self, mode: str, *, title: str | None = None, initial_dir: str | None = None, filter: str | None = None, default_name: str | None = None, timeout: float | None = 300.0, session: str = 'main') -> list[str]:
 ```
@@ -58,6 +63,10 @@ def file_dialog(self, mode: str, *, title: str | None = None, initial_dir: str |
 - `micro`：把一段受限指令交给宿主在 UI 线程内执行，返回请求 id。
 - `quit`：请求关闭窗口并退出事件循环。
 - `dialog`：弹出模态对话框。
+- `messagebox`：自绘消息框，返回按下的按钮值。
+- `font_dialog`：系统字体对话框，返回 `{"family","size","bold","italic"}`，取消返回 `None`。
+- `input_dialog`：自绘输入对话框（消息框骨架 + 输入框），返回输入文本，取消返回 `None`。
+- `clip_set` / `clip_get`：写 / 读系统剪贴板文本。
 - `query`：同步读取宿主机上的一个运行时值。
 - `file_dialog`：弹出文件选择对话框，同步返回选中的路径列表。
 
@@ -276,6 +285,38 @@ def set_scroll_bars(self, vertical: str = 'auto', horizontal: str = 'disabled') 
 - `vertical_offset`：当前滚动位置（逻辑像素）。
 - `viewport_height`：见源码
 - `extent_height`：见源码
+
+### `VMPlace`
+
+虚拟绝对定位容器，对应 tkinter 的 `place()` 布局。子控件用 `.place()` 定位，
+坐标与尺寸全部由宿主 C# 端 `VmPlacePanel` 按容器实际尺寸计算，窗口缩放时自动
+重新布局——Python 端只下发属性，不参与坐标计算。
+
+可嵌套：`VMPlace` 本身也是控件，放进另一个 `VMPlace` 时同样用 `.place()` 定位。
+最外层（父为窗口根）不能对自己用 `place()`，用 `pack()` 或尺寸属性决定位置。
+
+定义位置：`python/pywinui3/extended.py`
+
+**构造**
+
+```python
+def VMPlace(self, master: Any, **kwargs: Any):
+```
+
+**子控件的 place()**
+
+```python
+def place(self, x: float = 0, y: float = 0, *,
+          relx: float = 0, rely: float = 0,
+          width: float | None = None, height: float | None = None,
+          relwidth: float | None = None, relheight: float | None = None,
+          anchor: str = 'nw') -> Widget:
+```
+
+- `x` / `y`：绝对像素偏移；`relx` / `rely`：相对容器宽高的比例（0..1），与 x/y 相加。
+- `width` / `height`：显式尺寸；`relwidth` / `relheight`：相对容器宽高的比例，优先于显式尺寸。
+- `anchor`：`x`/`y` 指向控件的哪个点，取 `nw`/`n`/`ne`/`w`/`center`/`e`/`sw`/`s`/`se`，默认 `nw`。
+- 父容器必须是 `VMPlace`，否则抛 `TypeError`。返回自身，支持链式调用。
 
 ## 基础控件
 
@@ -1638,6 +1679,37 @@ def toggle(self) -> None:
 def dialog(title: str, body: str, kind: str = 'info', session: str = 'main') -> dict[str, Any]:
 ```
 
+### `font_dialog`
+
+打开系统字体对话框（Win32 ChooseFont）。返回 `{"family","size","bold","italic"}`；取消返回 `None`。
+
+定义位置：`python/pywinui3/__init__.py`
+
+```python
+def font_dialog(*, family: str | None = None, size: float | None = None, bold: bool | None = None, italic: bool | None = None, timeout: float | None = 300.0) -> dict[str, Any] | None:
+```
+
+### `input_dialog`
+
+自绘输入对话框，外观与消息框一致，内容区换成输入框。返回输入字符串；取消返回 `None`。
+
+定义位置：`python/pywinui3/__init__.py`
+
+```python
+def input_dialog(title: str, text: str = '', *, buttons: str = 'okcancel', timeout: float | None = 300.0) -> str | None:
+```
+
+### `set_clipboard` / `get_clipboard`
+
+系统剪贴板文本读写。`set_clipboard` 失败抛异常，`get_clipboard` 在无文本时返回空串。
+
+定义位置：`python/pywinui3/__init__.py`
+
+```python
+def set_clipboard(text: str, *, timeout: float | None = 5.0) -> None:
+def get_clipboard(*, timeout: float | None = 5.0) -> str:
+```
+
 ### `file_dialog`
 
 打开文件选择对话框（系统 IFileDialog，支持自定义标题）。
@@ -2005,6 +2077,6 @@ def window_action(session: str, action: str) -> dict[str, Any]:
 ## 常量
 
 ```python
-__version__ = "1.0.1"
+__version__ = "1.0.3"
 PROTOCOL_VERSION = 1
 ```

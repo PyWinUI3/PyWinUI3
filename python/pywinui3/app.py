@@ -111,6 +111,7 @@ class App:
         self._query_seq = 0
         self._file_seq = 0
         self._msgbox_seq = 0
+        self._dialog_seq = 0  # 字体/输入/剪贴板等有应答对话框共用
 
         self._nodes: dict[str, Any] = {}
         #: 原始 QSS 样式表文本。解析、选择器匹配、层叠全在宿主 C# 端完成。
@@ -855,6 +856,138 @@ class App:
                 self._running = False
                 raise HostExited("宿主在消息框期间退出", host.exit_code, host.stderr_text)
             self._inbox.append(message)
+
+    def _typed_result(
+        self,
+        message_type: str,
+        request_id: str,
+        sent_message: dict[str, Any],
+        *,
+        timeout: float | None,
+        what: str,
+    ) -> dict[str, Any]:
+        """等待一条带 id 的应答消息，事件暂存、超时与宿主退出统一处理。
+
+        供 font_dialog / input_dialog / clipboard 共用——它们的等待循环
+        和 messagebox/file_dialog 完全同构，只是回包类型不同。返回原始
+        消息 dict，调用方自己取字段。
+        """
+        host = self._host
+        if host is None:
+            raise RuntimeError(f"宿主尚未启动，无法弹出{what}")
+        host.send(sent_message)
+
+        deadline = None if timeout is None else time.monotonic() + timeout
+        while True:
+            remaining = None if deadline is None else deadline - time.monotonic()
+            if remaining is not None and remaining <= 0:
+                raise HostTimeout(f"{what}超时（{timeout}s）")
+            try:
+                message = host.recv(timeout=min(remaining, 0.1) if remaining is not None else 0.1)
+            except HostTimeout:
+                continue
+
+            if message.get("t") == message_type and message.get("id") == request_id:
+                return message
+            if message.get("t") == "bye":
+                self._graceful = True
+                self._running = False
+                raise HostExited(f"宿主在{what}期间退出", host.exit_code, host.stderr_text)
+            self._inbox.append(message)
+
+    def font_dialog(
+        self,
+        *,
+        family: str | None = None,
+        size: float | None = None,
+        bold: bool | None = None,
+        italic: bool | None = None,
+        timeout: float | None = 300.0,
+        session: str = "main",
+    ) -> dict[str, Any] | None:
+        """打开系统字体对话框，同步返回选中的字体信息。
+
+        返回 ``{"family", "size", "bold", "italic"}``；用户取消返回 ``None``。
+         ``size`` 单位是磅。传 ``timeout=None`` 可无限等。
+        """
+        self._flush_patches()
+        self._dialog_seq += 1
+        rid = f"d{self._dialog_seq}"
+        answer = self._typed_result(
+            "fontDialogResult",
+            rid,
+            protocol.font_dialog(rid, family=family, size=size, bold=bold,
+                                 italic=italic, session=session),
+            timeout=timeout,
+            what="字体对话框",
+        )
+        if not answer.get("ok", False):
+            return None
+        return {
+            "family": str(answer.get("family") or ""),
+            "size": float(answer.get("size") or 0.0),
+            "bold": bool(answer.get("bold", False)),
+            "italic": bool(answer.get("italic", False)),
+        }
+
+    def input_dialog(
+        self,
+        title: str,
+        text: str = "",
+        *,
+        buttons: str = "okcancel",
+        timeout: float | None = 300.0,
+        session: str = "main",
+    ) -> str | None:
+        """弹出自绘输入对话框，同步返回输入的文本。
+
+        外观和消息框一致，只是把图标与文字换成输入框；``text`` 是初始值。
+        返回输入字符串；用户取消返回 ``None``。``buttons`` 取 ok/okcancel。
+        """
+        self._flush_patches()
+        self._dialog_seq += 1
+        rid = f"d{self._dialog_seq}"
+        answer = self._typed_result(
+            "inputDialogResult",
+            rid,
+            protocol.input_dialog(rid, title, text, buttons=buttons, session=session),
+            timeout=timeout,
+            what="输入对话框",
+        )
+        if not answer.get("ok", False):
+            return None
+        return str(answer.get("value") or "")
+
+    def clip_set(self, text: str, *, timeout: float | None = 5.0, session: str = "main") -> None:
+        """把文本写入系统剪贴板。失败抛 :class:`UiError`。"""
+        self._flush_patches()
+        self._dialog_seq += 1
+        rid = f"d{self._dialog_seq}"
+        answer = self._typed_result(
+            "clipboardResult",
+            rid,
+            protocol.clipboard(rid, "set", text, session=session),
+            timeout=timeout,
+            what="剪贴板写入",
+        )
+        if not answer.get("ok", False):
+            raise UiError("clipboard", str(answer.get("error") or "写入剪贴板失败"))
+
+    def clip_get(self, *, timeout: float | None = 5.0, session: str = "main") -> str:
+        """从系统剪贴板读取文本；剪贴板为空返回空字符串。"""
+        self._flush_patches()
+        self._dialog_seq += 1
+        rid = f"d{self._dialog_seq}"
+        answer = self._typed_result(
+            "clipboardResult",
+            rid,
+            protocol.clipboard(rid, "get", session=session),
+            timeout=timeout,
+            what="剪贴板读取",
+        )
+        if not answer.get("ok", False):
+            raise UiError("clipboard", str(answer.get("error") or "读取剪贴板失败"))
+        return str(answer.get("text") or "")
 
     def _shutdown(self) -> None:
         self._flush_patches()

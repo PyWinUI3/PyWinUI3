@@ -319,7 +319,7 @@ class PersonPicture(Widget):
 
 
 class DataGrid(Widget):
-    """表格（基于社区控件 WinUI.TableView）。
+    """表格（宿主自绘）。
 
     ``columns`` 是表头列表：字符串（表头与键同名）或
     ``{"header": "姓名", "key": "name", "width": 120}``；
@@ -774,6 +774,34 @@ class Canvas(Widget):
         if not updates:
             return
         self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
+
+
+class VMPlace(Widget):
+    """虚拟绝对定位容器，对应 tkinter 的 ``place()`` 布局。
+
+    子控件用 ``widget.place(x=, y=, relx=, rely=, ...)`` 定位。所有坐标计算
+    都在宿主 C# 端 ``VmPlacePanel`` 完成——本容器只需给出确定尺寸，窗口
+    缩放时子控件位置自动重算，Python 端不参与。
+
+    可嵌套：``VMPlace`` 本身也是控件，放进另一个 ``VMPlace`` 时同样用
+    ``place()`` 定位。最外层（直接放在窗口根下）用 ``pack()`` 或容器尺寸
+    属性决定自身位置——窗口根不是 ``VMPlace``，对它调 ``place()`` 会报错。
+
+    给一个确定尺寸才能用相对定位::
+
+        stage = ui.VMPlace(win, width=800, height=600)
+        ui.Button(stage, "确定", width=100, height=36).place(relx=0.5, rely=0.5,
+                                                              anchor="center")
+        # 嵌套：内层用 place 定位到外层的右下角
+        inner = ui.VMPlace(stage, width=200, height=150)
+        inner.place(relx=1, rely=1, anchor="se")
+        ui.Label(inner, "角落", width=60, height=24).place(x=10, y=10)
+    """
+
+    _type = "VMPlace"
+
+    def __init__(self, master: Any, **kwargs: Any):
+        super().__init__(master, **kwargs)
 
 
 class Svg(Widget):

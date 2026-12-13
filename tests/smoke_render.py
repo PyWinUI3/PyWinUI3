@@ -141,7 +141,7 @@ def build_nodes() -> tuple[str, list[dict]]:
         {
             "id": "n0", "type": "Column",
             "props": {"padding": 32, "spacing": 14, "background": "#F3F3F3"},
-            "children": ["n1", "n2", "n3", "n4", "n7"],
+            "children": ["n1", "n2", "n3", "n4", "n7", "n9"],
         },
         {"id": "n1", "type": "Label",
          "props": {"text": "PyWinUI3", "fontSize": 34, "weight": "semibold"}},
@@ -159,6 +159,12 @@ def build_nodes() -> tuple[str, list[dict]]:
          "events": {"change": "h2"}},
         {"id": "n7", "type": "ProgressBar",
          "props": {"value": 45, "min": 0, "max": 100}},
+        # vm_place：绝对定位容器 + 一个用 x/y 定位的子控件（C# 端算坐标）
+        {"id": "n9", "type": "VMPlace",
+         "props": {"width": 400, "height": 120, "background": "#E8E8E8"},
+         "children": ["n10"]},
+        {"id": "n10", "type": "Label",
+         "props": {"text": "绝对定位", "x": 40, "y": 30, "width": 120, "height": 40}},
     ]
     return "n0", nodes
 
@@ -247,10 +253,34 @@ def main() -> int:
         patched = query_value(host, "n1", "text")
         check("patch 生效（读回 text）", patched.get("value") == "补丁生效了", str(patched))
 
+        # --- vm_place 绝对定位 ---
+        print("\n[3b] vm_place")
+        ct = query_value(host, "n9", "controlType")
+        check("VMPlace 建成 VmPlacePanel", ct.get("value") == "VmPlacePanel", str(ct.get("value")))
+        b0 = query_value(host, "n10", "bounds").get("value") or {}
+        # n10 初始 x=40,y=30（相对 vm_place 左上角），容器在 n0 里还带 padding
+        check("place 绝对坐标已布局",
+              isinstance(b0.get("x"), (int, float)) and isinstance(b0.get("y"), (int, float)),
+              str(b0))
+        # patch 改成居中（relx/rely + anchor），坐标必须变化——证明 C# 端重算了
+        host.send({
+            "op": "patch", "rev": 4,
+            "ops": [{
+                "t": "set", "id": "n10",
+                "props": {"x": 0, "y": 0, "relX": 0.5, "relY": 0.5, "anchor": "center"},
+            }],
+        })
+        # InvalidateArrange 是异步的，等一帧让布局跑完再读
+        time.sleep(0.2)
+        b1 = query_value(host, "n10", "bounds").get("value") or {}
+        check("relx/rely 触发重新布局",
+              b1.get("x") != b0.get("x") or b1.get("y") != b0.get("y"),
+              f"{b0} -> {b1}")
+
         # --- 插入节点 ---
         print("\n[4] insert")
         host.send({
-            "op": "patch", "rev": 3,
+            "op": "patch", "rev": 5,
             "ops": [{
                 "t": "insert", "parent": "n0", "index": 7,
                 "node": {"id": "n8", "type": "Label",

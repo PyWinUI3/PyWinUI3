@@ -749,6 +749,18 @@ internal sealed class Session
                 ShowMessageBox(messageBox);
                 break;
 
+            case FontDialogMessage fontDialog:
+                ShowFontDialog(fontDialog);
+                break;
+
+            case InputDialogMessage inputDialog:
+                ShowInputDialog(inputDialog);
+                break;
+
+            case ClipboardMessage clipboard:
+                HandleClipboard(clipboard);
+                break;
+
             case SetStyleSheetMessage stylesheet:
             {
                 _styles.SetStyleSheet(stylesheet.Text);
@@ -1245,6 +1257,79 @@ internal sealed class Session
         box.Answered += value =>
             Send(Outbound.MessageBoxResult(message.Id, value, message.Session));
         box.Activate();
+    }
+
+    private void ShowFontDialog(FontDialogMessage message)
+    {
+        var ctx = Context(message.Session);
+        if (ctx is null)
+        {
+            Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
+                "会话不存在", message.Session));
+            return;
+        }
+
+        // 系统 ChooseFont 是模态的，同一会话串行即可
+        if (!_dialogSessions.Add(message.Session))
+        {
+            Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
+                "该窗口已有对话框未关闭", message.Session));
+            return;
+        }
+
+        try
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(ctx.Window);
+            var dpi = Rendering.SystemDialogs.DpiOf(hwnd);
+            var choice = Rendering.SystemDialogs.ChooseFont(
+                hwnd, message.Family, message.Size, message.Bold, message.Italic, dpi);
+            if (choice is null)
+            {
+                Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
+                    "用户取消", message.Session));
+            }
+            else
+            {
+                Send(Outbound.FontDialogResult(message.Id, true, choice.Family, choice.Size,
+                    choice.Bold, choice.Italic, session: message.Session));
+            }
+        }
+        catch (Exception ex)
+        {
+            HostLog.Write("font dialog failed: " + ex.Message);
+            Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
+                $"字体对话框失败: {ex.Message}", message.Session));
+        }
+        finally
+        {
+            _dialogSessions.Remove(message.Session);
+        }
+    }
+
+    private void ShowInputDialog(InputDialogMessage message)
+    {
+        var cancel = message.Buttons == "ok" ? "ok" : "cancel";
+        var box = new Rendering.InputDialogWindow(
+            message.Title, message.Text, message.Buttons, cancel);
+        box.Answered += (ok, value) =>
+            Send(Outbound.InputDialogResult(message.Id, ok, value, message.Session));
+        box.Activate();
+    }
+
+    private void HandleClipboard(ClipboardMessage message)
+    {
+        if (message.Action == "set")
+        {
+            var error = Rendering.SystemDialogs.SetText(message.Text);
+            Send(Outbound.ClipboardResult(
+                message.Id, error is null, null, error, message.Session));
+            return;
+        }
+
+        var readError = Rendering.SystemDialogs.GetText(out var text);
+        Send(Outbound.ClipboardResult(
+            message.Id, readError is null, readError is null ? text : null,
+            readError, message.Session));
     }
 
     private async void ShowFileDialog(FileDialogMessage message)

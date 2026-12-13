@@ -13,7 +13,7 @@ import json
 from typing import Any, Iterable
 
 PROTOCOL_VERSION = 1
-CLIENT_ID = "pywinui3/1.0.2"
+CLIENT_ID = "pywinui3/1.0.3"
 
 #: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024
@@ -170,6 +170,76 @@ def message_box(
         },
         session,
     )
+
+
+def font_dialog(
+    request_id: str,
+    *,
+    family: str | None = None,
+    size: float | None = None,
+    bold: bool | None = None,
+    italic: bool | None = None,
+    session: str = "main",
+) -> dict[str, Any]:
+    """打开系统字体对话框（Win32 ChooseFont）。
+
+    宿主回一条 ``t="fontDialogResult"`` 的消息，用 ``id`` 配对。
+    所有选项都是初始值的提示，用户实际选择以回包为准。
+    """
+    message: dict[str, Any] = {"op": "fontDialog", "id": request_id}
+    if family is not None:
+        message["family"] = str(family)
+    if size is not None:
+        message["size"] = size
+    if bold is not None:
+        message["bold"] = bool(bold)
+    if italic is not None:
+        message["italic"] = bool(italic)
+    return _session_field(message, session)
+
+
+def input_dialog(
+    request_id: str,
+    title: str,
+    text: str = "",
+    *,
+    buttons: str = "okcancel",
+    session: str = "main",
+) -> dict[str, Any]:
+    """自绘输入对话框：消息框骨架，内容区换成输入框。
+
+    ``text`` 是输入框的初始值。宿主回 ``t="inputDialogResult"``，
+    ``ok=false`` 表示用户取消。
+    """
+    return _session_field(
+        {
+            "op": "inputDialog",
+            "id": request_id,
+            "title": title,
+            "text": text,
+            "buttons": buttons,
+        },
+        session,
+    )
+
+
+def clipboard(
+    request_id: str,
+    action: str,
+    text: str | None = None,
+    session: str = "main",
+) -> dict[str, Any]:
+    """系统剪贴板读写。``action`` 取 ``get`` / ``set``。
+
+    宿主回一条 ``t="clipboardResult"`` 的消息，用 ``id`` 配对；
+    ``get`` 时 ``text`` 是读到的内容，``set`` 时 ``ok`` 表示写入成功。
+    """
+    if action not in ("get", "set"):
+        raise ValueError(f"未知的剪贴板动作: {action!r}，可选 get / set")
+    message: dict[str, Any] = {"op": "clipboard", "id": request_id, "action": action}
+    if action == "set":
+        message["text"] = text if text is not None else ""
+    return _session_field(message, session)
 
 
 def set_stylesheet(text: str | None) -> dict[str, Any]:

@@ -327,6 +327,66 @@ internal static class ExtendedProperties
 
                 return false;
 
+            // ================= vm_place 虚拟绝对定位容器 =================
+            // 只是把 tkinter place() 的参数存成 VmPlacePanel 的附加属性；
+            // 真正的坐标计算全在 VmPlacePanel.ArrangeOverride，由容器尺寸驱动，
+            // Python 端不监听尺寸变化、不算坐标。非 vm_place 的子节点设了也无害。
+            case "x":
+                if (ValueParsers.AsDouble(v) is { } placeX)
+                {
+                    VmPlacePanel.SetX(e, placeX);
+                    return true;
+                }
+                return false;
+
+            case "y":
+                if (ValueParsers.AsDouble(v) is { } placeY)
+                {
+                    VmPlacePanel.SetY(e, placeY);
+                    return true;
+                }
+                return false;
+
+            case "relX":
+                if (ValueParsers.AsDouble(v) is { } rx)
+                {
+                    VmPlacePanel.SetRelX(e, rx);
+                    return true;
+                }
+                return false;
+
+            case "relY":
+                if (ValueParsers.AsDouble(v) is { } ry)
+                {
+                    VmPlacePanel.SetRelY(e, ry);
+                    return true;
+                }
+                return false;
+
+            case "relWidth":
+                if (ValueParsers.AsDouble(v) is { } rw)
+                {
+                    VmPlacePanel.SetRelWidth(e, rw);
+                    return true;
+                }
+                return false;
+
+            case "relHeight":
+                if (ValueParsers.AsDouble(v) is { } rh)
+                {
+                    VmPlacePanel.SetRelHeight(e, rh);
+                    return true;
+                }
+                return false;
+
+            case "anchor":
+                if (ValueParsers.AsString(v) is { } anchor)
+                {
+                    VmPlacePanel.SetAnchor(e, anchor);
+                    return true;
+                }
+                return false;
+
             case "fill":
                 if (e is Shape fillShape && ValueParsers.AsBrush(v) is { } fillBrush)
                 {

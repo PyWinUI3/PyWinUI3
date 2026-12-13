@@ -247,6 +247,53 @@ Python 侧 `App.query()` 是阻塞式的：等到配对结果才返回，等待�
 
 对话框会阻塞窗口交互，适合演示与调试，不适合当通知用——生产场景请用界面内的状态文字。
 
+#### `fontDialog` — 系统字体对话框
+
+带请求 id，宿主回 `fontDialogResult` 配对。宿主调 Win32 `ChooseFont`（系统原生对话框），
+以发起会话的窗口为 owner；`family` / `size` / `bold` / `italic` 只是初始值的提示。
+
+```json
+{ "op": "fontDialog", "id": "d1", "family": "Segoe UI", "size": 14, "bold": true }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | string | 是 | 请求 id，回包原样带回 |
+| `family` | string | 否 | 初始字体名 |
+| `size` | number | 否 | 初始磅值 |
+| `bold` / `italic` | bool | 否 | 初始字形 |
+
+#### `inputDialog` — 自绘输入对话框
+
+消息框骨架不变，内容区的「图标 + 文字」换成单个输入框；`text` 是初始值。
+宿主回 `inputDialogResult` 配对。
+
+```json
+{ "op": "inputDialog", "id": "d2", "title": "重命名", "text": "旧值", "buttons": "okcancel" }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | string | 是 | 请求 id |
+| `title` | string | 否 | 标题，缺省 `"输入"` |
+| `text` | string | 否 | 输入框初始值 |
+| `buttons` | string | 否 | `ok` / `okcancel`，默认 `okcancel` |
+
+#### `clipboard` — 系统剪贴板读写
+
+`action` 取 `get` / `set`。宿主用 CF_UNICODETEXT 读写系统剪贴板，回 `clipboardResult` 配对。
+
+```json
+{ "op": "clipboard", "id": "d3", "action": "set", "text": "hello" }
+{ "op": "clipboard", "id": "d4", "action": "get" }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | string | 是 | 请求 id |
+| `action` | string | 是 | `get` / `set`，其他值回 `bad-protocol` |
+| `text` | string | `set` 时必填 | 写入的文本 |
+
 #### `fileDialog` — 文件 / 文件夹选择
 
 带请求 id，宿主回一条 `fileDialogResult` 配对——`invoke` 只能单向做事，而文件选择
@@ -384,8 +431,9 @@ Python 端只传原始样式文本，不做任何解析。宿主 C# 样式引擎
 #### 未知 `op` 与字段校验
 
 `op` 不在已知集合（`hello` / `render` / `patch` / `invoke` / `query` / `dialog` /
-`messageBox` / `fileDialog` / `setStylesheet` / `windowAction` / `tray` / `close` /
-`micro`）里时，宿主解析成 `UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
+`messageBox` / `fontDialog` / `inputDialog` / `clipboard` / `fileDialog` /
+`setStylesheet` / `windowAction` / `tray` / `close` / `micro`）里时，宿主解析成
+`UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
 新版本 Python 往旧宿主发新 `op` 不会把连接打断。字段缺失 / 类型错误回 `bad-protocol`，但
 **同样不终止会话**：消息是逐行分帧的，坏一行不影响下一行，跳过并继续即可。旧实现把它当
 致命错误，结果是一个字段写错整窗消失。现在只有 `version-mismatch` 还会终止——两端对协议
@@ -476,6 +524,33 @@ Python 侧据此抑制双向绑定回环。
 
 `ok=false` 表示用户取消（`error` 给出原因）；`paths` 在 `openMultiple` 下可以是多项，
 其他模式恒为 1 项或空。
+
+#### `fontDialogResult` — 字体对话框应答
+
+```json
+{ "t": "fontDialogResult", "id": "d1", "ok": true,
+  "family": "Consolas", "size": 12, "bold": false, "italic": false }
+```
+
+`ok=false` 表示用户取消，此时只有 `id` / `ok` / `error` 有效。
+
+#### `inputDialogResult` — 输入对话框应答
+
+```json
+{ "t": "inputDialogResult", "id": "d2", "ok": true, "value": "新名字" }
+```
+
+`ok=false` 表示用户取消，`value` 为 `null`。
+
+#### `clipboardResult` — 剪贴板应答
+
+```json
+{ "t": "clipboardResult", "id": "d3", "ok": true, "text": "hello" }
+{ "t": "clipboardResult", "id": "d4", "ok": true }
+```
+
+`get` 时 `text` 是读到的文本（剪贴板无文本时为空串）；`set` 时只看 `ok` / `error`。
+失败时 `ok=false` 且 `error` 给出原因。
 
 #### `windowClosed` — 某个会话窗口关闭
 
@@ -663,6 +738,7 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `RichEditBox` | `RichEditBox`（`text` 纯文本 / `richText` 分段格式） | 否 |
 | `Icon` | `FontIcon`（`glyph` + 通用 `fontSize` / `foreground`） | 否 |
 | `Canvas` | 同名双逻辑：无 `shapes` → `Canvas`（`left`/`top` 绝对定位、不裁切）；有 `shapes` → Win2D 批量画布 | 是 |
+| `VMPlace` | 自绘 `Panel`（`VmPlacePanel`），子控件用 `x`/`y`/`relX`/`relY`/`relWidth`/`relHeight`/`anchor` 绝对定位，坐标由宿主 `ArrangeOverride` 计算 | 是 |
 | `Svg` | Win2D `CanvasSvgDocument`，Direct2D SVG 1.1 文档模型（渐变/mask/filter/textPath） | 否 |
 | `Rect` | `Rectangle` | 否 |
 | `Ellipse` | `Ellipse` | 否 |
@@ -1013,6 +1089,10 @@ UIElement，命中测试要自己在 Python 侧算；`view` 对这条路径同�
 |---|---|---|
 | `svgText` | string（原始 SVG XML） | `Svg` |
 | `preserveAspectRatio` | bool | `Svg` |
+| `x` / `y` | number（绝对像素偏移） | `VMPlace` 的子控件 |
+| `relX` / `relY` | number（相对父宽高比例 0..1，与 x/y 相加） | `VMPlace` 的子控件 |
+| `relWidth` / `relHeight` | number（相对父宽高比例，优先于显式 `width`/`height`） | `VMPlace` 的子控件 |
+| `anchor` | `nw`/`n`/`ne`/`w`/`center`/`e`/`sw`/`s`/`se`（默认 `nw`，指 x/y 落在控件哪个点） | `VMPlace` 的子控件 |
 | `items` | 字符串或 `{label, key, glyph/icon, toggle, checked, disabled, separator}` 数组 | `ToolBar` |
 | `date` | `"YYYY-MM-DD"` | `DatePicker` / `CalendarDatePicker` / `CalendarView` |
 | `time` | `"HH:MM"` | `TimePicker` |

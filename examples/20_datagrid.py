@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""DataGrid 表格：基于社区控件 WinUI.TableView。
+"""DataGrid 表格：宿主自绘表格。
 
 运行：
     python examples/20_datagrid.py
@@ -8,7 +8,7 @@
 - ``columns`` 用字符串（表头=键）或 ``{"header", "key", "width"}`` 字典定义列。
 - ``rows`` 是字典列表，键名对应列的 key；值转成字符串显示。
 - ``grid.set_rows(...)`` 可在运行期替换全部行。
-- 表格自带排序 / 列宽拖拽 / 单元格选择（社区控件原生能力）。
+- 表格自带排序 / 列宽拖拽 / 单元格选择（宿主自绘能力）。
 """
 
 from __future__ import annotations
@@ -105,7 +105,7 @@ def main() -> None:
 
     col = ui.Column(win, padding=20, spacing=10)
 
-    ui.Label(col, "DataGrid（WinUI.TableView）", font_size=20, weight="semibold")
+    ui.Label(col, "DataGrid（宿主自绘）", font_size=20, weight="semibold")
     ui.Label(
         col,
         "表头可拖拽调宽、点击排序；单元格可选中复制。下面按钮替换全部行。",

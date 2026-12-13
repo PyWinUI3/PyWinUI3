@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
+using Windows.Foundation;
 
 namespace PyWinUI.Host.Rendering;
 
@@ -102,12 +103,17 @@ internal sealed class QueryExecutor
             case "actualWidth": return element.ActualWidth;
             case "actualHeight": return element.ActualHeight;
             case "bounds":
+                // x/y 返回相对窗口内容根的位置，而不是写死 0。
+                // 这样绝对定位容器（vm_place）里子控件的真实坐标才能读回来验证。
+                var boundsOrigin = _window.Content is UIElement contentRoot
+                    ? element.TransformToVisual(contentRoot).TransformPoint(new Point(0, 0))
+                    : new Point(0, 0);
                 return new JsonObject
                 {
                     ["width"] = element.ActualWidth,
                     ["height"] = element.ActualHeight,
-                    ["x"] = 0,
-                    ["y"] = 0,
+                    ["x"] = boundsOrigin.X,
+                    ["y"] = boundsOrigin.Y,
                 };
             case "isLoaded": return element.IsLoaded;
             case "isVisible": return element.Visibility == Visibility.Visible;
