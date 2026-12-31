@@ -118,7 +118,7 @@ pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/uniiew
 > 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
 > [pywinui3.cc.cd](https://pywinui3.cc.cd) 手动下载 `.whl` 预编译包安装。
 
-ARM64 设备把 `win_amd64` 换成 `win_arm64`。包**没有发布到 PyPI**。wheel 的平台标签在 CI
+ARM64 设备把 `win_amd64` 换成 `win_arm64`。包**尚未发布到 PyPI**，PyPI 发行名定为 `uniiewinui3`（原 `pywinui3` 已被他人占用）。wheel 的平台标签在 CI
 里会用 `tools/verify_wheel.py` 校验内部宿主 exe 的 PE 架构，杜绝贴错标签。
 
 > Python 包名是 **`uniiewinui3`**（带 3），导入写作 `import uniiewinui3 as ui`；
