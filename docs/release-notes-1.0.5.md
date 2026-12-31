@@ -7,7 +7,7 @@
 - PyPI 发行名与导入包统一更名为 **`uniiewinui3`**：`import uniiewinui3 as ui`，安装 `pip install uniiewinui3`（此前的 `pywinui3` 发行名被他人占用）。
 - 宿主程序集/命名空间更名为 `UniieWinUI3.Host`（`UniieWinUI3.Host.exe`），协议 `HostId` 为 `UniieWinUI3.Host/1.0.5`，`CLIENT_ID` 为 `uniiewinui3/1.0.5`；`hello` 的 client 前缀与单测同步更新。
 - 环境变量改名：`PYWINUI3_HOST` → `UNIIEWINUI3_HOST`、`PYWINUI3_TRACE` → `UNIIEWINUI3_TRACE`、`PYWINUI3_WEBVIEW2_FALLBACK` → `UNIIEWINUI3_WEBVIEW2_FALLBACK`、示例里的 `PYWINUI3_DEMO_AUTOQUIT` / `PYWINUI3_SHOWCASE_START` 一并改名。
-- 仓库地址、GitHub Release 链接与加速站域名保持不变（仍为 `github.com/PyWinUI3/PyWinUI3`、`pywinui3.cc.cd`），wheel 文件名变为 `uniiewinui3-1.0.5-py3-none-win_amd64.whl`。
+- 仓库地址与 GitHub Release 链接同步更名为 `github.com/UniieWinUI3/UniieWinUI3`（加速站域名保持 `pywinui3.cc.cd`），wheel 文件名变为 `uniiewinui3-1.0.5-py3-none-win_amd64.whl`。
 
 ## DataGrid 可编辑模式
 
@@ -38,7 +38,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
+pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

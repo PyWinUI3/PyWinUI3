@@ -22,7 +22,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.2/uniiewinui3-1.0.2-py3-none-win_amd64.whl
+pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.2/uniiewinui3-1.0.2-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

@@ -4,16 +4,16 @@
 
 **用 tkinter 的写法，画出真正的 WinUI 3 界面。**
 
-[![Stars](https://img.shields.io/github/stars/PyWinUI3/PyWinUI3?label=Stars)](https://github.com/PyWinUI3/PyWinUI3/stargazers)
-[![Release](https://img.shields.io/github/v/release/PyWinUI3/PyWinUI3?include_prereleases&style=flat-square&label=Release)](https://github.com/PyWinUI3/PyWinUI3/releases)
-[![下载量](https://img.shields.io/github/downloads/PyWinUI3/PyWinUI3/total?style=social&label=下载量&logo=github)](https://github.com/PyWinUI3/PyWinUI3/releases)
+[![Stars](https://img.shields.io/github/stars/UniieWinUI3/UniieWinUI3?label=Stars)](https://github.com/UniieWinUI3/UniieWinUI3/stargazers)
+[![Release](https://img.shields.io/github/v/release/UniieWinUI3/UniieWinUI3?include_prereleases&style=flat-square&label=Release)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
+[![下载量](https://img.shields.io/github/downloads/UniieWinUI3/UniieWinUI3/total?style=social&label=下载量&logo=github)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
 ![Version](https://img.shields.io/badge/version-1.0.5-1479D4?style=flat-square)
 ![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
-[![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml)
-[![Build Wheels](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/build-wheels.yml)
+[![CI](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/ci.yml)
+[![Build Wheels](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/build-wheels.yml)
 
 | [🚀 快速开始](#-快速开始) | [📖 API 用法](docs/api-guide.md) | [📚 协议文档](docs/protocol.md) | [🧩 API 签名](docs/python-api.md) |
 | ----------------- | ------------------------ | --------------------------- | -------------------------------- |
@@ -112,7 +112,7 @@ win.mainloop()
 从 Release 安装（推荐）：
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
+pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
 ```
 
 > 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
@@ -183,11 +183,11 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `UNII
 
 ## 🛠 开发
 
-![CI](https://github.com/PyWinUI3/PyWinUI3/actions/workflows/ci.yml/badge.svg?branch=main)
+![CI](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/ci.yml/badge.svg?branch=main)
 
 | 分支                                                       | 状态         | 说明                                                 |
 | -------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| [`main`](https://github.com/PyWinUI3/PyWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.5`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
+| [`main`](https://github.com/UniieWinUI3/UniieWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.5`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
 
 ### 项目结构
 
