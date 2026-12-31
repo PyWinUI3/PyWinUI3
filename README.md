@@ -4,9 +4,9 @@
 
 **用 tkinter 的写法，画出真正的 WinUI 3 界面。**
 
-[![Stars](https://img.shields.io/github/stars/UniieWinUI3/UniieWinUI3?label=Stars)](https://github.com/UniieWinUI3/UniieWinUI3/stargazers)
-[![Release](https://img.shields.io/github/v/release/UniieWinUI3/UniieWinUI3?include_prereleases&style=flat-square&label=Release)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
-[![下载量](https://img.shields.io/github/downloads/UniieWinUI3/UniieWinUI3/total?style=social&label=下载量&logo=github)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
+[![Stars](https://img.shields.io/github/stars/UniieWinUI3/UniieWinUI3?label=Stars&cacheSeconds=60)](https://github.com/UniieWinUI3/UniieWinUI3/stargazers)
+[![Release](https://img.shields.io/github/v/release/UniieWinUI3/UniieWinUI3?include_prereleases&style=flat-square&label=Release&cacheSeconds=60)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
+[![下载量](https://img.shields.io/github/downloads/UniieWinUI3/UniieWinUI3/total?style=social&label=下载量&cacheSeconds=60&logo=github)](https://github.com/UniieWinUI3/UniieWinUI3/releases)
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
