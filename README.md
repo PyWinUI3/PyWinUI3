@@ -1,6 +1,6 @@
 <div align="center">
 
-# ⚡ PyWinUI3
+# ⚡ UniieWinUI3
 
 **用 tkinter 的写法，画出真正的 WinUI 3 界面。**
 
@@ -24,7 +24,7 @@ Python 进程只描述控件树，一个独立的 C# 进程负责渲染窗口，
 JSON Lines。`mainloop()` 的语义与 tkinter 一致，宿主崩溃不会带走 Python 解释器。
 
 ```python
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 win = ui.Window(title="Hello", width=640, height=400)
 ui.Label(win, "你好，WinUI 3", font_size=28)
@@ -112,7 +112,7 @@ win.mainloop()
 从 Release 安装（推荐）：
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/pywinui3-1.0.5-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
 ```
 
 > 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
@@ -121,8 +121,8 @@ pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.5/pywinu
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。包**没有发布到 PyPI**。wheel 的平台标签在 CI
 里会用 `tools/verify_wheel.py` 校验内部宿主 exe 的 PE 架构，杜绝贴错标签。
 
-> Python 包名是 **`pywinui3`**（带 3），导入写作 `import pywinui3 as ui`；
-> C# 宿主程序集名仍是 `PyWinUI.Host`，与包名无关。
+> Python 包名是 **`uniiewinui3`**（带 3），导入写作 `import uniiewinui3 as ui`；
+> C# 宿主程序集名仍是 `UniieWinUI3.Host`，与包名无关。
 
 从源码构建（先构建宿主，再装 Python 包）：
 
@@ -134,13 +134,13 @@ pip install .                   # 安装 wheel，宿主随包一起安装
 开发时可用可编辑安装，Python 侧直接从源码树查找宿主：
 
 ```powershell
-dotnet build host/PyWinUI.Host/PyWinUI.Host.csproj -c Release
+dotnet build host/UniieWinUI3.Host/UniieWinUI3.Host.csproj -c Release
 pip install -e python
 python examples/01_hello.py
 ```
 
 宿主是免安装的裸 exe（约 138 MB，自带完整 Windows App SDK 运行时），目标机器无需预装
-Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWINUI3_HOST` 指定路径。
+Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `UNIIEWINUI3_HOST` 指定路径。
 
 ---
 
@@ -192,18 +192,18 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `PYWI
 ### 项目结构
 
 ```text
-host/PyWinUI.Host/            C# WinUI 3 渲染宿主
+host/UniieWinUI3.Host/            C# WinUI 3 渲染宿主
   Protocol/                   消息类型与解析（纯逻辑，可独立单测）
   Transport/                  stdin/stdout 行分帧
   Rendering/                  控件工厂、属性映射、增量补丁、WebView2、微代码
   Interop/                    事件回传
   Session.cs                  消息循环与 invoke 分发
-host/PyWinUI.Host.Tests/      xUnit 协议层单测（纯 net8.0，不依赖桌面会话）
-python/pywinui3/              Python 库（包名带 3）
+host/UniieWinUI3.Host.Tests/      xUnit 协议层单测（纯 net8.0，不依赖桌面会话）
+python/uniiewinui3/              Python 库（包名带 3）
   protocol.py / transport.py  协议编解码、宿主进程与管道
   app.py                      生命周期、事件循环、16ms patch 合并窗口
   window.py / widgets.py / extended.py / layout.py / variables.py
-  runtime/PyWinUI.Host/       构建脚本复制进来的宿主产物（随 wheel 打包）
+  runtime/UniieWinUI3.Host/       构建脚本复制进来的宿主产物（随 wheel 打包）
 docs/                         协议定义、API 签名、API 用法指南
 examples/                     23 个可运行示例
 tests/                        单测 + 端到端 smoke
@@ -214,12 +214,12 @@ tools/                        构建、打包与 wheel 校验脚本
 
 ```powershell
 # 宿主（Release）
-dotnet build host/PyWinUI.Host/PyWinUI.Host.csproj -c Release -p:Platform=x64
+dotnet build host/UniieWinUI3.Host/UniieWinUI3.Host.csproj -c Release -p:Platform=x64
 
 # Python 单测 + C# 协议层单测
 $env:PYTHONPATH = "python"
 python -m unittest discover -s tests -p "test_*.py"
-dotnet test host/PyWinUI.Host.Tests/PyWinUI.Host.Tests.csproj -c Release
+dotnet test host/UniieWinUI3.Host.Tests/UniieWinUI3.Host.Tests.csproj -c Release
 
 # 打分发 wheel（自动修正平台标签）
 ./tools/build_wheel.ps1                 # x64

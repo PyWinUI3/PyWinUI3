@@ -1,4 +1,4 @@
-"""能力总览：把 pywinui3 当前支持的所有控件和玩法集中在一个窗口里。
+"""能力总览：把 uniiewinui3 当前支持的所有控件和玩法集中在一个窗口里。
 
 运行：
     python examples/13_showcase.py
@@ -12,7 +12,7 @@
 
 import os
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 # ---------------------------------------------------------------------------
 # 事件日志：所有回调都往这里写，方便观察事件是否真的回传了
@@ -30,7 +30,7 @@ def log(text: str) -> None:
 # ---------------------------------------------------------------------------
 # 窗口骨架
 # ---------------------------------------------------------------------------
-win = ui.Window(title="pywinui3 能力总览", width=1180, height=800)
+win = ui.Window(title="uniiewinui3 能力总览", width=1180, height=800)
 
 root = ui.Row(win, spacing=0)
 
@@ -351,8 +351,8 @@ def show(name: str) -> None:
 nav = ui.ListBox(sidebar, items=list(PAGES.keys()), height=520, selected_index=0)
 nav.bind("selectionChanged", lambda e: show(e.data.get("value") or list(PAGES)[0]))
 
-# 开发时可以指定初始页，省得每次手动点：PYWINUI3_SHOWCASE_START="布局容器"
-_initial = os.environ.get("PYWINUI3_SHOWCASE_START") or list(PAGES)[0]
+# 开发时可以指定初始页，省得每次手动点：UNIIEWINUI3_SHOWCASE_START="布局容器"
+_initial = os.environ.get("UNIIEWINUI3_SHOWCASE_START") or list(PAGES)[0]
 if _initial in PAGES:
     nav.selected_index = list(PAGES).index(_initial)
 show(_initial)

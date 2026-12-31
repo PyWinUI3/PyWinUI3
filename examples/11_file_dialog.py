@@ -95,7 +95,7 @@ def log(text: str) -> None:
 
 
 def main() -> None:
-    import pywinui3 as ui
+    import uniiewinui3 as ui
 
     RESULT_FILE.write_text("=== 文件对话框 / 自绘调色框演示 ===\n", encoding="utf-8")
 

@@ -7,7 +7,7 @@ pip 在 Linux/macOS 上会判定兼容、装成功，然后启动时才炸。
 改成 `win_amd64` 后，pip 在非 Windows 上直接拒绝，问题在安装那一刻就暴露。
 
 用法：
-    python tools/retag_wheel.py dist/pywinui3-0.2.2-py3-none-any.whl
+    python tools/retag_wheel.py dist/uniiewinui3-0.2.2-py3-none-any.whl
     python tools/retag_wheel.py dist/xxx.whl --platform win_arm64
 """
 

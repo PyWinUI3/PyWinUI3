@@ -1,4 +1,4 @@
-# PyWinUI3 v1.0.4 修改说明
+# UniieWinUI3 v1.0.4 修改说明
 
 本版本把控件创建改为注册表机制，新增「控件模板」——Python 声明结构、宿主 C# 负责拆解展开并复用，支持在 `mainloop` 前按 tkinter 风格声明式实例化。宿主编译 0 错误 0 警告。
 
@@ -28,7 +28,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.4/pywinui3-1.0.4-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.4/uniiewinui3-1.0.4-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

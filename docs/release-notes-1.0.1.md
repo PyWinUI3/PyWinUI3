@@ -1,4 +1,4 @@
-# PyWinUI3 v1.0.1 修改说明
+# UniieWinUI3 v1.0.1 修改说明
 
 本版本聚焦窗口外观、深色模式、控件一致性与文档，编译 0 错误 0 警告。
 
@@ -29,7 +29,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.1/pywinui3-1.0.1-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.1/uniiewinui3-1.0.1-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

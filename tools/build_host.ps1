@@ -4,14 +4,14 @@
     构建 WinUI 3 宿主，并把产物放进 Python 包内，供 wheel 打包分发。
 
 .DESCRIPTION
-    pywinui3 的 Python 侧只是一层协议客户端，真正渲染界面的是 host/PyWinUI.Host。
+    uniiewinui3 的 Python 侧只是一层协议客户端，真正渲染界面的是 host/UniieWinUI3.Host。
     `pip install` 拿到的 wheel 里如果缺少这个 exe，import 能过、一开窗口就报
-    「找不到 PyWinUI.Host.exe」。所以发布前必须先跑本脚本：
+    「找不到 UniieWinUI3.Host.exe」。所以发布前必须先跑本脚本：
 
         tools/build_host.ps1
         pip install python/
 
-    产物落在 python/pywinui3/runtime/PyWinUI.Host/，由 MANIFEST.in 与
+    产物落在 python/uniiewinui3/runtime/UniieWinUI3.Host/，由 MANIFEST.in 与
     pyproject.toml 的 include-package-data 收进 wheel。
 
 .PARAMETER Platform
@@ -37,8 +37,8 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$project = Join-Path $root 'host/PyWinUI.Host/PyWinUI.Host.csproj'
-$destination = Join-Path $root 'python/pywinui3/runtime/PyWinUI.Host'
+$project = Join-Path $root 'host/UniieWinUI3.Host/UniieWinUI3.Host.csproj'
+$destination = Join-Path $root 'python/uniiewinui3/runtime/UniieWinUI3.Host'
 
 if (-not (Test-Path $project)) {
     throw "找不到宿主工程：$project（脚本应位于 <repo>/tools/ 下）"
@@ -49,7 +49,7 @@ if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
 }
 
 $rid = if ($Platform -eq 'ARM64') { 'win-arm64' } else { 'win-x64' }
-$publishDir = Join-Path $root "host/PyWinUI.Host/bin/$Configuration/publish-$rid"
+$publishDir = Join-Path $root "host/UniieWinUI3.Host/bin/$Configuration/publish-$rid"
 
 Write-Host "[build_host] 配置=$Configuration 平台=$Platform RID=$rid"
 
@@ -75,9 +75,9 @@ if (Test-Path $destination) {
 New-Item -ItemType Directory -Path $destination -Force | Out-Null
 Copy-Item (Join-Path $publishDir '*') $destination -Recurse -Force
 
-$exe = Join-Path $destination 'PyWinUI.Host.exe'
+$exe = Join-Path $destination 'UniieWinUI3.Host.exe'
 if (-not (Test-Path $exe)) {
-    throw "产物里没有 PyWinUI.Host.exe，wheel 装完会无法启动：$destination"
+    throw "产物里没有 UniieWinUI3.Host.exe，wheel 装完会无法启动：$destination"
 }
 
 $bytes = (Get-ChildItem $destination -Recurse -File | Measure-Object -Property Length -Sum).Sum

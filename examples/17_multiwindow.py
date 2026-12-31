@@ -10,7 +10,7 @@
 - main 窗口关闭会退出整个应用，和单窗口时行为一致
 """
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 app = ui.App()
 

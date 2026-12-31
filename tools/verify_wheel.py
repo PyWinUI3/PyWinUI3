@@ -7,12 +7,12 @@ win_amd64 / win_arm64，但标签是"手写"的——如果构建脚本传错 Pl
 
 本脚本从两个层面校验：
 1. 标签层：wheel 文件名与 .dist-info/WHEEL 的 Tag 都是期望平台；
-2. 二进制层：直接读 PyWinUI.Host.exe 的 PE 头 Machine 字段，
+2. 二进制层：直接读 UniieWinUI3.Host.exe 的 PE 头 Machine 字段，
    确认真是 AMD64(0x8664) / ARM64(0xAA64)。
 
 用法：
-    python tools/verify_wheel.py dist/pywinui3-*-win_amd64.whl --platform win_amd64
-    python tools/verify_wheel.py dist/pywinui3-*-win_arm64.whl --platform win_arm64
+    python tools/verify_wheel.py dist/uniiewinui3-*-win_amd64.whl --platform win_amd64
+    python tools/verify_wheel.py dist/uniiewinui3-*-win_arm64.whl --platform win_arm64
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ MACHINE_BY_TAG = {
 }
 TAG_BY_MACHINE = {v: k for k, v in MACHINE_BY_TAG.items()}
 
-HOST_EXE = "PyWinUI.Host.exe"
+HOST_EXE = "UniieWinUI3.Host.exe"
 
 
 def pe_machine(data: bytes) -> int:

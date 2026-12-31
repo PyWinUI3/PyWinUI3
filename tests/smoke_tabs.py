@@ -5,7 +5,7 @@ PinnedTab 真的落在 TabStripHeader、`select_tab` 真的能切换选中项、
 micro 的 set 能改到标签标题。
 
 运行：
-    dotnet build host/PyWinUI.Host -c Release
+    dotnet build host/UniieWinUI3.Host -c Release
     python tests/smoke_tabs.py
 """
 
@@ -95,7 +95,7 @@ def main() -> int:
         root, nodes = build_nodes()
         host.send({
             "op": "render", "rev": 1,
-            "window": {"title": "PyWinUI3 标签测试", "width": 620, "height": 420},
+            "window": {"title": "UniieWinUI3 标签测试", "width": 620, "height": 420},
             "root": root,
             "nodes": nodes,
         })

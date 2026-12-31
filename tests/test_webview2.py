@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import pywinui3 as ui  # noqa: E402
+import uniiewinui3 as ui  # noqa: E402
 
 
 class FakeHost:
@@ -147,14 +147,14 @@ class TestSettings(unittest.TestCase):
         web = ui.WebView2(
             win,
             muted=True,
-            user_agent="PyWinUI3/1.0",
+            user_agent="UniieWinUI3/1.0",
             script_enabled=False,
             context_menus_enabled=False,
             web_message_enabled=True,
             zoom_control_enabled=False,
         )
         self.assertEqual(web._props["isMuted"], True)
-        self.assertEqual(web._props["userAgent"], "PyWinUI3/1.0")
+        self.assertEqual(web._props["userAgent"], "UniieWinUI3/1.0")
         self.assertFalse(web._props["isScriptEnabled"])
         self.assertFalse(web._props["areDefaultContextMenusEnabled"])
         self.assertTrue(web._props["isWebMessageEnabled"])

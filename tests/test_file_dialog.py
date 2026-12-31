@@ -16,10 +16,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import pywinui3 as ui  # noqa: E402
-from pywinui3 import protocol  # noqa: E402
-from pywinui3.errors import HostTimeout, HostExited  # noqa: E402
-from pywinui3.transport import HostProcess  # noqa: E402
+import uniiewinui3 as ui  # noqa: E402
+from uniiewinui3 import protocol  # noqa: E402
+from uniiewinui3.errors import HostTimeout, HostExited  # noqa: E402
+from uniiewinui3.transport import HostProcess  # noqa: E402
 
 
 class TestFileDialogMessage(unittest.TestCase):

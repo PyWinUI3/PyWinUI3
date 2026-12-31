@@ -16,7 +16,7 @@ import math
 import random
 import time
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 W, H = 860, 520
 

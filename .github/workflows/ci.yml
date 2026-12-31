@@ -37,13 +37,13 @@ jobs:
       # 只验证「能编译、0 错误」，不做 publish：CI 不需要 138MB 产物，
       # 也避免把 WindowsAppSDK 的运行时打包进构建缓存。
       - name: dotnet build
-        run: dotnet build host/PyWinUI.Host/PyWinUI.Host.csproj -c Release -p:Platform=x64
+        run: dotnet build host/UniieWinUI3.Host/UniieWinUI3.Host.csproj -c Release -p:Platform=x64
 
       # 协议层单测：纯 net8.0，不引 WinUI、不需要桌面会话。
       # 测试项目直接链接宿主 Protocol/*.cs，测的就是线上那份实现，
       # 覆盖 JSON 口径、错误分级、NaN 清洗、坏行不致命等回归点。
       - name: C# 协议层单测
-        run: dotnet test host/PyWinUI.Host.Tests/PyWinUI.Host.Tests.csproj -c Release --nologo
+        run: dotnet test host/UniieWinUI3.Host.Tests/UniieWinUI3.Host.Tests.csproj -c Release --nologo
 
       # 端到端冒烟：windows-latest 自带交互式桌面会话，dotnet build 的产物
       # 就在 bin 下，smoke_render.default_exe() 能直接找到。这些脚本用真实

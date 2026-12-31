@@ -34,12 +34,12 @@ finally {
 }
 
 # 只处理刚生成的那个 none-any wheel
-$wheel = Get-ChildItem "$root\dist\pywinui3-*-py3-none-any.whl" -ErrorAction SilentlyContinue |
+$wheel = Get-ChildItem "$root\dist\uniiewinui3-*-py3-none-any.whl" -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending |
     Select-Object -First 1
 
 if (-not $wheel) {
-    throw "dist\\ 下没有找到 pywinui3-*-py3-none-any.whl"
+    throw "dist\\ 下没有找到 uniiewinui3-*-py3-none-any.whl"
 }
 
 $tag = if ($Platform -eq "ARM64") { "win_arm64" } else { "win_amd64" }
@@ -48,7 +48,7 @@ Write-Host "[wheel] 修正平台标签 -> $tag ..." -ForegroundColor Cyan
 python "$PSScriptRoot\retag_wheel.py" $wheel.FullName --platform $tag
 if ($LASTEXITCODE -ne 0) { throw "平台标签修正失败" }
 
-$final = Get-ChildItem "$root\dist\pywinui3-*-$tag.whl" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$final = Get-ChildItem "$root\dist\uniiewinui3-*-$tag.whl" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
 Write-Host ""
 Write-Host "[wheel] 完成：$($final.Name)  ($([math]::Round($final.Length / 1MB, 1)) MB)" -ForegroundColor Green

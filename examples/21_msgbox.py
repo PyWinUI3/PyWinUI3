@@ -88,13 +88,13 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
 
 
 def main() -> None:
-    import pywinui3 as ui
+    import uniiewinui3 as ui
 
     app = ui.App()
     win = ui.Window(app, title="对话框合集", width=520, height=340)
     col = ui.Column(win, padding=16, spacing=8)
     status = ui.Label(col, "结果会显示在这里", font_size=14)
-    state = {"text": "PyWinUI3"}
+    state = {"text": "UniieWinUI3"}
 
     def say(text: str) -> None:
         state["text"] = text

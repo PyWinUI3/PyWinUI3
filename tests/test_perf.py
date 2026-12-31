@@ -17,10 +17,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-import pywinui3 as ui  # noqa: E402
-from pywinui3 import app as app_module  # noqa: E402
+import uniiewinui3 as ui  # noqa: E402
+from uniiewinui3 import app as app_module  # noqa: E402
 
-HOST_DIR = ROOT / "host" / "PyWinUI.Host"
+HOST_DIR = ROOT / "host" / "UniieWinUI3.Host"
 
 
 class FakeHost:

@@ -29,7 +29,7 @@ window.chrome.webview.addEventListener('message', function (e) {
 window.chrome.webview.postMessage('hello');
 </script></body></html>"""
 
-PAYLOAD = b"pywinui3-download-probe" * 4096  # ~100KB
+PAYLOAD = b"uniiewinui3-download-probe" * 4096  # ~100KB
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -121,7 +121,7 @@ def main() -> int:
                         "height": 400,
                         "source": base,
                         "isMuted": True,
-                        "userAgent": "PyWinUI3-Smoke/1.0",
+                        "userAgent": "UniieWinUI3-Smoke/1.0",
                     },
                     "events": {name: f"h{i}" for i, name in enumerate(event_names)},
                 },
@@ -135,7 +135,7 @@ def main() -> int:
                 break
 
         print("\n[1b] 设置属性（Core 就绪前缓存）")
-        for key, expected in (("isMuted", True), ("userAgent", "PyWinUI3-Smoke/1.0")):
+        for key, expected in (("isMuted", True), ("userAgent", "UniieWinUI3-Smoke/1.0")):
             qid = "q_" + key
             host.send({"op": "query", "id": qid, "node": "w1", "key": key})
             value = None

@@ -12,8 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import pywinui3 as ui  # noqa: E402
-from pywinui3.event import Event  # noqa: E402
+import uniiewinui3 as ui  # noqa: E402
+from uniiewinui3.event import Event  # noqa: E402
 
 
 class FakeHost:

@@ -1,4 +1,4 @@
-# PyWinUI3 API 用法指南
+# UniieWinUI3 API 用法指南
 
 这篇按**场景**讲怎么用，代码都可单独运行。三份文档的分工：
 
@@ -37,14 +37,14 @@
 3. **`mainloop()` 与 tkinter 同义**：进去之后靠回调活着，回调都在主线程执行，别在里面做阻塞活。
 4. **设定值 ≠ 真实值**。`width=200` 是你想要的；布局算完可能只有 184，真实值用 `query()` 或 `actual_width` 读。
 
-约定：`import pywinui3 as ui`。包名带 3，宿主程序集叫 `PyWinUI.Host`，与包名无关。
+约定：`import uniiewinui3 as ui`。包名带 3，宿主程序集叫 `UniieWinUI3.Host`，与包名无关。
 
 ---
 
 ## 2. 第一扇窗口
 
 ```python
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 win = ui.Window(title="Hello", width=640, height=420)
 label = ui.Label(win, "还没有点过按钮", font_size=20)
@@ -62,14 +62,14 @@ win.mainloop()
 运行前确认宿主可用：
 
 ```python
-import pywinui3 as ui
+import uniiewinui3 as ui
 print(ui.__file__)                      # 模块从哪加载
-from pywinui3.transport import locate_host
+from uniiewinui3.transport import locate_host
 print(locate_host())                    # 宿主 exe 在哪
 ```
 
 若 `locate_host()` 抛「找不到宿主」，先确认 wheel 是对应架构的版本（x64 机器不能用
-arm64 wheel），或用 `PYWINUI3_HOST` 显式指定 exe 路径。`pip install -e python` 的
+arm64 wheel），或用 `UNIIEWINUI3_HOST` 显式指定 exe 路径。`pip install -e python` 的
 开发版会从源码树找宿主。
 
 ---
@@ -202,7 +202,7 @@ entry.bind("submit", lambda e: print("回车", e.text))
 name = ui.StringVar("world")
 ui.Entry(win, textvariable=name)
 name.trace(lambda value: print("变成", value))
-name.set("pywinui3")            # 控件同步更新，但不触发 trace
+name.set("uniiewinui3")            # 控件同步更新，但不触发 trace
 ```
 
 ### 读运行时状态
@@ -447,8 +447,8 @@ panel.micro([
 
 | 现象 | 原因 / 解法 |
 |---|---|
-| 双击示例没反应、找不到 `pywinui3` | 没装包。装 wheel 或 `pip install -e python`；别用裸 `python`（可能是别的解释器） |
-| 「找不到宿主」 | wheel 架构与机器不符，或开发版宿主没构建。用 `locate_host()` 排查，或设 `PYWINUI3_HOST` |
+| 双击示例没反应、找不到 `uniiewinui3` | 没装包。装 wheel 或 `pip install -e python`；别用裸 `python`（可能是别的解释器） |
+| 「找不到宿主」 | wheel 架构与机器不符，或开发版宿主没构建。用 `locate_host()` 排查，或设 `UNIIEWINUI3_HOST` |
 | 侧栏撑不满整窗高度 | 没用 `layout="grid"`，`*` 行拿不到真实剩余高度 |
 | 深色主题下白底白字 | 示例自己写死了浅色 `background=`。去掉硬编码，让控件跟随主题 |
 | 看不到 Acrylic / Mica 效果 | 内容区被不透明底色盖住了；确认没给根容器刷不透明 `background` |

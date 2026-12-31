@@ -10,7 +10,7 @@
    不再局限于「图标 + 一行字」。
 """
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 win = ui.Window(title="富文本与子控件条目", width=720, height=600)
 

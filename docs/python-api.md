@@ -1,6 +1,6 @@
 # Python API 签名参考
 
-> 本文档由源码 AST 自动提取，覆盖 `pywinui3` 的全部公开导出项。
+> 本文档由源码 AST 自动提取，覆盖 `uniiewinui3` 的全部公开导出项。
 > 签名与当前源码一致；语义说明摘自各类型的 docstring。
 > 权威协议定义见 [protocol.md](protocol.md)。
 
@@ -26,7 +26,7 @@
 
 宿主进程与应用生命周期。
 
-定义位置：`python/pywinui3/app.py`
+定义位置：`python/uniiewinui3/app.py`
 
 **构造**
 
@@ -74,12 +74,12 @@ def file_dialog(self, mode: str, *, title: str | None = None, initial_dir: str |
 
 顶层窗口。
 
-定义位置：`python/pywinui3/window.py`
+定义位置：`python/uniiewinui3/window.py`
 
 **构造**
 
 ```python
-def Window(self, app: App | None = None, *, title: str = 'PyWinUI3', width: int = 800, height: int = 600, scroll: bool = True, layout: str = 'column', session: str | None = None, parent: 'Window | None' = None, layer: str = 'highest', **kwargs: Any):
+def Window(self, app: App | None = None, *, title: str = 'UniieWinUI3', width: int = 800, height: int = 600, scroll: bool = True, layout: str = 'column', session: str | None = None, parent: 'Window | None' = None, layer: str = 'highest', **kwargs: Any):
 ```
 
 **方法**
@@ -151,7 +151,7 @@ def protocol(self, _name: str, callback: Callable[..., None]) -> None:
 
 系统托盘图标。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -177,7 +177,7 @@ Python 端不再解析样式，也不再把样式属性混进控件 kwargs；选
 颜色/尺寸/渐变解析全部在 C# 端 `Rendering/StyleSheet.cs` 完成。
 
 ```python
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 ui.set_stylesheet('''
     Button {
@@ -210,7 +210,7 @@ ui.set_stylesheet('''
 
 样式表热更新会清掉旧规则留下的属性：`StyleEngine` 保存上次生效的样式键，
 宿主通过依赖属性 `ClearValue` 回退到控件默认值，不猜默认色。
-Qt 专有且 PyWinUI3 没有渲染语义的内部属性会给出告警，不会假装已实现。
+Qt 专有且 UniieWinUI3 没有渲染语义的内部属性会给出告警，不会假装已实现。
 
 ---
 
@@ -220,7 +220,7 @@ Qt 专有且 PyWinUI3 没有渲染语义的内部属性会给出告警，不会�
 
 垂直堆叠容器。
 
-定义位置：`python/pywinui3/layout.py`
+定义位置：`python/uniiewinui3/layout.py`
 
 **构造**
 
@@ -232,7 +232,7 @@ def Column(self, master: Any, spacing: int = 0, **kwargs: Any):
 
 水平堆叠容器。
 
-定义位置：`python/pywinui3/layout.py`
+定义位置：`python/uniiewinui3/layout.py`
 
 **构造**
 
@@ -244,7 +244,7 @@ def Row(self, master: Any, spacing: int = 0, **kwargs: Any):
 
 二维网格容器。
 
-定义位置：`python/pywinui3/layout.py`
+定义位置：`python/uniiewinui3/layout.py`
 
 **构造**
 
@@ -256,13 +256,13 @@ def Grid(self, master: Any, rows: list[Any] | None = None, columns: list[Any] | 
 
 tkinter 兼容别名。默认垂直堆叠，想要横向请用 ``Row``。
 
-定义位置：`python/pywinui3/layout.py`
+定义位置：`python/uniiewinui3/layout.py`
 
 ### `Scroll`
 
 可滚动容器（纵向）。
 
-定义位置：`python/pywinui3/layout.py`
+定义位置：`python/uniiewinui3/layout.py`
 
 **构造**
 
@@ -295,7 +295,7 @@ def set_scroll_bars(self, vertical: str = 'auto', horizontal: str = 'disabled') 
 可嵌套：`VMPlace` 本身也是控件，放进另一个 `VMPlace` 时同样用 `.place()` 定位。
 最外层（父为窗口根）不能对自己用 `place()`，用 `pack()` 或尺寸属性决定位置。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -322,7 +322,7 @@ def place(self, x: float = 0, y: float = 0, *,
 
 模板由 Python 声明、宿主 C# 拆解展开。Python 只负责登记模板结构并为每次实例化
 分配真实节点 id；建节点、套属性、组装父子、挂事件全在宿主走 render/insert 同一套
-管线。定义位置：`python/pywinui3/templates.py`。
+管线。定义位置：`python/uniiewinui3/templates.py`。
 
 ### `TNode`
 
@@ -367,7 +367,7 @@ def configure(self, local_id: str, **kwargs) -> None
 
 所有控件的基类。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -439,7 +439,7 @@ def destroy(self) -> None:
 
 ### `Label`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -455,7 +455,7 @@ def set_text(self, text: str) -> None:
 
 ### `Button`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -477,7 +477,7 @@ def set_icon(self, glyph: str | None) -> None:
 
 超链接按钮。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -499,7 +499,7 @@ def url(self, value: str | None) -> None:
 
 双态按钮：按下去保持按下，再按一次弹回。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -522,7 +522,7 @@ def toggle(self) -> None:
 
 两段式按钮：左边执行默认动作，右边箭头弹出相关动作。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -544,7 +544,7 @@ def set_items(self, items: list[Any] | None) -> None:
 
 按住会连续触发的按钮，常见于数值增减。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -554,7 +554,7 @@ def RepeatButton(self, master: Any, text: str = '', icon: str | None = None, rep
 
 ### `Entry`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -591,7 +591,7 @@ def set_spellcheck(self, enabled: bool = True) -> None:
 
 ### `Checkbox`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -615,7 +615,7 @@ def toggle(self) -> None:
 
 单选框。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -635,7 +635,7 @@ def value(self, checked: bool) -> None:
 
 ### `Switch`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -655,7 +655,7 @@ def value(self, on: bool) -> None:
 
 ### `Slider`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -677,7 +677,7 @@ def value(self, v: float) -> None:
 
 独立滚动条，可单独放进任意布局；`change` 事件负载包含 `value`，支持变量绑定。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -706,7 +706,7 @@ def ScrollBar(
 
 ### `ProgressBar`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -730,7 +730,7 @@ def indeterminate(self, value: bool) -> None:
 
 不确定态加载圈。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -750,7 +750,7 @@ def active(self, value: bool) -> None:
 
 ### `ComboBox`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -773,7 +773,7 @@ def selected_index(self, index: int) -> None:
 
 列表。既当普通列表用，也可以当会自动收缩的侧边导航。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -804,7 +804,7 @@ def toggle(self) -> None:
 
 图片。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -828,7 +828,7 @@ def set_decode_size(self, width: int | None = None, height: int | None = None) -
 
 媒体播放器（视频 / 音频）。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -873,7 +873,7 @@ def stop(self) -> None:
 
 WebView2 网页渲染控件。
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -966,7 +966,7 @@ def zoom_control_enabled(self, value: bool) -> None:
 
 ### `Separator`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 **构造**
 
@@ -980,7 +980,7 @@ def Separator(self, master: Any, **kwargs: Any):
 
 带上下微调按钮的数字输入框。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -992,7 +992,7 @@ def NumberBox(self, master: Any, value: float = 0, *, min: float = -float('inf')
 
 密码输入框（比 ``Entry(password=True)`` 更直白的类型名）。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1004,7 +1004,7 @@ def PasswordBox(self, master: Any, text: str = '', **kwargs: Any):
 
 图标节点（Segoe Fluent Icons 码点）。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1019,7 +1019,7 @@ def Icon(self, master: Any, glyph: str = '', **kwargs: Any):
 可配 `width` / `height`）/ `break`（另起一段）。文字里的 `\n` 也分段。详见
 [协议 3.3 富文本](protocol.md#富文本richText)。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1032,7 +1032,7 @@ def RichTextBlock(self, master: Any, text: str = '', **kwargs: Any):
 多行可编辑富文本框。同样接受 `rich_text=[...]`（字段同上）：文字格式、多段落、超链接样式
 与内联图片都支持；可编辑区里的超链接显示为蓝色下划线文字，不导航。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1044,7 +1044,7 @@ def RichEditBox(self, master: Any, text: str = '', **kwargs: Any):
 
 带建议列表的搜索框。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1056,7 +1056,7 @@ def AutoSuggestBox(self, master: Any, text: str = '', *, items: Iterable[str] | 
 
 日期选择。``date`` 用 ``YYYY-MM-DD`` 字符串。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1068,7 +1068,7 @@ def DatePicker(self, master: Any, date: str = '', **kwargs: Any):
 
 时间选择。``time`` 用 ``HH:MM`` 字符串。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1080,13 +1080,13 @@ def TimePicker(self, master: Any, time: str = '12:00', **kwargs: Any):
 
 下拉日历式的日期选择。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `CalendarView`
 
 整月日历。``selection_mode`` 可取 ``single`` / ``multiple`` / ``none``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1098,7 +1098,7 @@ def CalendarView(self, master: Any, date: str = '', **kwargs: Any):
 
 星级评分，``value`` 默认 0，``max_rating`` 默认 5。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1110,7 +1110,7 @@ def RatingControl(self, master: Any, value: float = 0, **kwargs: Any):
 
 颜色选择器。``color`` 用 ``#AARRGGBB`` 或 ``#RRGGBB``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1122,7 +1122,7 @@ def ColorPicker(self, master: Any, color: str = '#FFFFFFFF', **kwargs: Any):
 
 点击弹出菜单的按钮；菜单项用 ``set_menu()`` 设置，点击回 ``menu`` 事件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1134,7 +1134,7 @@ def DropDownButton(self, master: Any, text: str = '选择', **kwargs: Any):
 
 带开关状态的分段按钮。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1156,7 +1156,7 @@ def value(self, checked: bool) -> None:
 
 头像。``display_name`` 显示姓名，``initials`` 直接指定首字母。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1171,7 +1171,7 @@ def PersonPicture(self, master: Any, display_name: str = '', **kwargs: Any):
 自绘表格控件（不依赖第三方 NuGet）。每个单元格是一个网格单元，带横竖网格线、
 圆角外框；列头可点击排序、拖拽调宽、漏斗过滤。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 示例：`examples/20_datagrid.py`
 
 **构造**
@@ -1246,7 +1246,7 @@ grid.clear_selection()
 
 网格列表。``selection_mode`` 支持 ``single`` / ``multiple`` / ``extended``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1258,7 +1258,7 @@ def GridView(self, master: Any, items: Iterable[Any] | None = None, **kwargs: An
 
 一次显示一项、可左右翻页的列表。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1270,7 +1270,7 @@ def FlipView(self, master: Any, items: Iterable[Any] | None = None, **kwargs: An
 
 顶部标签切换。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1282,7 +1282,7 @@ def Pivot(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
 
 标签页容器。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1306,7 +1306,7 @@ def add_pinned(self, text: str, **kwargs: Any) -> 'PinnedTab':
 
 固定选项卡：真正的标签页，只是不能关闭、不能拖动重排。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1328,7 +1328,7 @@ def select(self) -> None:
 
 普通标签页：可拖动重排、可关闭，并且能放子控件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1352,7 +1352,7 @@ def select(self) -> None:
 
 树。``items`` 里可以放 ``{"label": "父", "children": [...]}`` 表示层级。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1364,7 +1364,7 @@ def TreeView(self, master: Any, items: Iterable[Any] | None = None, **kwargs: An
 
 WinUI 原生导航侧栏（和用 ListBox 模拟的自动收缩侧栏不是一回事）。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1376,7 +1376,7 @@ def NavigationView(self, master: Any, items: Iterable[Any] | None = None, **kwar
 
 顶部菜单栏，点击项回 ``click`` 事件，``e.data["index"]`` 是下标。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1388,7 +1388,7 @@ def MenuBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any
 
 命令栏，点击回 ``click`` 事件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1401,7 +1401,7 @@ def CommandBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: 
 内置工具栏。条目可为字符串或 `{label, key, glyph/icon, toggle, checked, disabled, separator}`；
 点击发 `click`，切换项发 `change`，事件数据含 `index` / `key` / `label` / `checked`。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1418,7 +1418,7 @@ def ToolBar(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any
 
 面包屑导航，点击回 ``itemClick`` 事件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1430,7 +1430,7 @@ def BreadcrumbBar(self, master: Any, items: Iterable[Any] | None = None, **kwarg
 
 WinUI 1.8 的现代化集合视图（列表/网格统一控件）。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1442,13 +1442,13 @@ def ItemsView(self, master: Any, items: Iterable[Any] | None = None, **kwargs: A
 
 成组单选按钮。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `SelectorBar`
 
 WinUI 1.8 的选择条。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ## 信息与容器扩展
 
@@ -1456,7 +1456,7 @@ WinUI 1.8 的选择条。
 
 应用内提示条。``severity`` 可取 ``info`` / ``success`` / ``warning`` / ``error``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1475,7 +1475,7 @@ def hide(self) -> None:
 
 可折叠容器，子控件放在 Content 里。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1499,19 +1499,19 @@ def hide(self) -> None:
 
 带背景/边框的通用容器，可以放子控件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `Viewbox`
 
 把子内容等比缩放填满可用空间。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `Viewport3D`
 
 D3D11 三维视口：真 GPU 管线，可切换着色模型、材质与纹理。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1537,7 +1537,7 @@ a = ui.Label(panel, "左上角", align_left_with_panel=True, align_top_with_pane
 ui.Label(panel, "A 下方", below=a, align_left_with=a)
 ```
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1549,7 +1549,7 @@ def RelativePanel(self, master: Any, **kwargs: Any):
 
 双栏容器，子控件进 Pane1；``pane_priority`` 可切到 Pane2。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1561,7 +1561,7 @@ def TwoPaneView(self, master: Any, **kwargs: Any):
 
 下拉刷新容器，触发 ``refreshRequested`` 事件。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1573,7 +1573,7 @@ def RefreshContainer(self, master: Any, **kwargs: Any):
 
 绝对定位画布：子控件用 ``left`` / ``top`` 定位，超出边界不裁切。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1585,7 +1585,7 @@ def Canvas(self, master: Any, *, view: dict[str, Any] | None = None, **kwargs: A
 
 Win2D 立即模式画布：图元数组一次下发，宿主在 GPU 上重绘。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1609,7 +1609,7 @@ def update_shapes(self, updates: list[dict[str, Any]]) -> None:
 支持 viewBox、路径/形状、线性/径向渐变、clipPath、mask、filter、文本与 textPath。
 `source` 可以是文件路径、data URI 或原始 XML；`text` 直接传 XML 文本。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1634,13 +1634,13 @@ def Svg(
 
 椭圆，尺寸由 ``width`` / ``height`` 决定。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `Line`
 
 直线：``x1, y1`` → ``x2, y2``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1652,7 +1652,7 @@ def Line(self, master: Any, x1: float = 0, y1: float = 0, x2: float = 0, y2: flo
 
 路径，``d`` 用 SVG 路径语法（M / L / C / Q / A / Z …）。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1664,7 +1664,7 @@ def Path(self, master: Any, d: str = '', **kwargs: Any):
 
 闭合多边形，``points`` 用 ``[[x, y], ...]``。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 **构造**
 
@@ -1676,19 +1676,19 @@ def Polygon(self, master: Any, points: list[list[float]] | None = None, **kwargs
 
 折线（不闭合），与 Polygon 同构。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ### `Rect`
 
 矩形。``left`` / ``top`` 定位，``radius_x`` / ``radius_y`` 圆角。
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ## 变量与事件
 
 ### `StringVar`
 
-定义位置：`python/pywinui3/variables.py`
+定义位置：`python/uniiewinui3/variables.py`
 
 **方法**
 
@@ -1698,7 +1698,7 @@ def get(self) -> str:
 
 ### `IntVar`
 
-定义位置：`python/pywinui3/variables.py`
+定义位置：`python/uniiewinui3/variables.py`
 
 **方法**
 
@@ -1708,7 +1708,7 @@ def get(self) -> int:
 
 ### `DoubleVar`
 
-定义位置：`python/pywinui3/variables.py`
+定义位置：`python/uniiewinui3/variables.py`
 
 **方法**
 
@@ -1718,7 +1718,7 @@ def get(self) -> float:
 
 ### `BooleanVar`
 
-定义位置：`python/pywinui3/variables.py`
+定义位置：`python/uniiewinui3/variables.py`
 
 **方法**
 
@@ -1731,7 +1731,7 @@ def toggle(self) -> None:
 
 一次控件事件。
 
-定义位置：`python/pywinui3/event.py`
+定义位置：`python/uniiewinui3/event.py`
 
 **属性**
 
@@ -1746,7 +1746,7 @@ def toggle(self) -> None:
 
 弹出模态对话框。会阻塞窗口交互，适合调试与演示。
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def dialog(title: str, body: str, kind: str = 'info', session: str = 'main') -> dict[str, Any]:
@@ -1756,7 +1756,7 @@ def dialog(title: str, body: str, kind: str = 'info', session: str = 'main') -> 
 
 打开系统字体对话框（Win32 ChooseFont）。返回 `{"family","size","bold","italic"}`；取消返回 `None`。
 
-定义位置：`python/pywinui3/__init__.py`
+定义位置：`python/uniiewinui3/__init__.py`
 
 ```python
 def font_dialog(*, family: str | None = None, size: float | None = None, bold: bool | None = None, italic: bool | None = None, timeout: float | None = 300.0) -> dict[str, Any] | None:
@@ -1766,7 +1766,7 @@ def font_dialog(*, family: str | None = None, size: float | None = None, bold: b
 
 自绘输入对话框，外观与消息框一致，内容区换成输入框。返回输入字符串；取消返回 `None`。
 
-定义位置：`python/pywinui3/__init__.py`
+定义位置：`python/uniiewinui3/__init__.py`
 
 ```python
 def input_dialog(title: str, text: str = '', *, buttons: str = 'okcancel', timeout: float | None = 300.0) -> str | None:
@@ -1776,7 +1776,7 @@ def input_dialog(title: str, text: str = '', *, buttons: str = 'okcancel', timeo
 
 系统剪贴板文本读写。`set_clipboard` 失败抛异常，`get_clipboard` 在无文本时返回空串。
 
-定义位置：`python/pywinui3/__init__.py`
+定义位置：`python/uniiewinui3/__init__.py`
 
 ```python
 def set_clipboard(text: str, *, timeout: float | None = 5.0) -> None:
@@ -1790,7 +1790,7 @@ def get_clipboard(*, timeout: float | None = 5.0) -> str:
 ``mode`` 取 ``open`` / ``openMultiple`` / ``save`` / ``folder``。
 宿主回一条 ``t="fileDialogResult"`` 的消息，用 ``id`` 配对。
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def file_dialog(request_id: str, mode: str, *, title: str | None = None, initial_dir: str | None = None, filter: str | None = None, default_name: str | None = None, session: str = 'main') -> dict[str, Any]:
@@ -1799,16 +1799,16 @@ def file_dialog(request_id: str, mode: str, *, title: str | None = None, initial
 ## 异常
 
 ```python
-class PyWinUIError(Exception):
-class ProtocolError(PyWinUIError):
+class UniieWinUIError(Exception):
+class ProtocolError(UniieWinUIError):
 class ProtocolVersionError(ProtocolError):
-class HostStartError(PyWinUIError):
-class HostExited(PyWinUIError):
-class HostTimeout(PyWinUIError):
-class UiError(PyWinUIError):
+class HostStartError(UniieWinUIError):
+class HostExited(UniieWinUIError):
+class HostTimeout(UniieWinUIError):
+class UiError(UniieWinUIError):
 ```
 
-- `PyWinUIError`：所有 pywinui3 异常的基类。
+- `UniieWinUIError`：所有 uniiewinui3 异常的基类。
 - `ProtocolError`：消息不符合协议。通常意味着两端版本不匹配或序列化有 bug。
 - `ProtocolVersionError`：握手时发现协议版本不兼容。
 - `HostStartError`：宿主进程启动失败：可执行文件缺失、握手超时、进程立刻退出等。
@@ -1818,14 +1818,14 @@ class UiError(PyWinUIError):
 
 ## 模块级辅助函数（非 `__all__` 导出）
 
-> 以下名称在模块里不以 `_` 开头，但**未出现在 `pywinui3.__all__`**，
+> 以下名称在模块里不以 `_` 开头，但**未出现在 `uniiewinui3.__all__`**，
 > 属于内部辅助或协议编解码工具，仅供二次开发参考，普通应用代码不应依赖。
 
 ### `HostProcess`
 
 一个宿主进程实例，提供线程安全的消息收发。
 
-定义位置：`python/pywinui3/transport.py`
+定义位置：`python/uniiewinui3/transport.py`
 
 **构造**
 
@@ -1858,7 +1858,7 @@ def close(self, timeout: float = 3.0) -> None:
 
 所有变量类型的基类。
 
-定义位置：`python/pywinui3/variables.py`
+定义位置：`python/uniiewinui3/variables.py`
 
 **构造**
 
@@ -1882,7 +1882,7 @@ def trace_add(self, _mode: str, callback: Callable[..., None]) -> None:
 
 ### `build_props`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 ```python
 def build_props(kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -1890,7 +1890,7 @@ def build_props(kwargs: dict[str, Any]) -> dict[str, Any]:
 
 ### `camelize`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 ```python
 def camelize(name: str) -> str:
@@ -1900,7 +1900,7 @@ def camelize(name: str) -> str:
 
 ### `checker_texture`
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ```python
 def checker_texture(width: int = 128, height: int = 128, cell: int = 16, color_a: str = '#FFFFFF', color_b: str = '#C8D8E8') -> dict[str, Any]:
@@ -1916,7 +1916,7 @@ def checker_texture(width: int = 128, height: int = 128, cell: int = 16, color_a
 
 ### `close`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def close(code: int = 0) -> dict[str, Any]:
@@ -1924,7 +1924,7 @@ def close(code: int = 0) -> dict[str, Any]:
 
 ### `decode`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def decode(line: str | bytes) -> dict[str, Any]:
@@ -1934,7 +1934,7 @@ def decode(line: str | bytes) -> dict[str, Any]:
 
 ### `encode`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def encode(message: dict[str, Any]) -> bytes:
@@ -1944,7 +1944,7 @@ def encode(message: dict[str, Any]) -> bytes:
 
 ### `hello`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def hello(pid: int, client: str = CLIENT_ID) -> dict[str, Any]:
@@ -1952,7 +1952,7 @@ def hello(pid: int, client: str = CLIENT_ID) -> dict[str, Any]:
 
 ### `invoke`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def invoke(node_id: str, method: str, args: dict[str, Any] | None = None, session: str = 'main') -> dict[str, Any]:
@@ -1960,7 +1960,7 @@ def invoke(node_id: str, method: str, args: dict[str, Any] | None = None, sessio
 
 ### `locate_host`
 
-定义位置：`python/pywinui3/transport.py`
+定义位置：`python/uniiewinui3/transport.py`
 
 ```python
 def locate_host() -> Path:
@@ -1969,13 +1969,13 @@ def locate_host() -> Path:
 定位宿主可执行文件。
 
 查找顺序：
-  1. 环境变量 ``PYWINUI3_HOST``
-  2. 包内自带的 ``runtime/PyWinUI.Host/``（发布形态）
-  3. 源码树里 ``host/PyWinUI.Host/bin/**``（开发形态，取最新构建）
+  1. 环境变量 ``UNIIEWINUI3_HOST``
+  2. 包内自带的 ``runtime/UniieWinUI3.Host/``（发布形态）
+  3. 源码树里 ``host/UniieWinUI3.Host/bin/**``（开发形态，取最新构建）
 
 ### `message_type`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def message_type(message: dict[str, Any]) -> str:
@@ -1985,7 +1985,7 @@ def message_type(message: dict[str, Any]) -> str:
 
 ### `micro`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def micro(request_id: str, node_id: str, program: Iterable[dict[str, Any]], *, notify: bool = False, session: str = 'main') -> dict[str, Any]:
@@ -2002,7 +2002,7 @@ def micro(request_id: str, node_id: str, program: Iterable[dict[str, Any]], *, n
 
 ### `node`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def node(node_id: str, type_: str, props: dict[str, Any] | None = None, children: list[str] | None = None, events: dict[str, str] | None = None) -> dict[str, Any]:
@@ -2012,7 +2012,7 @@ def node(node_id: str, type_: str, props: dict[str, Any] | None = None, children
 
 ### `normalize_value`
 
-定义位置：`python/pywinui3/widgets.py`
+定义位置：`python/uniiewinui3/widgets.py`
 
 ```python
 def normalize_value(value: Any) -> Any:
@@ -2025,7 +2025,7 @@ def normalize_value(value: Any) -> Any:
 
 ### `op_insert`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def op_insert(parent: str, index: int, node: dict[str, Any]) -> dict[str, Any]:
@@ -2033,7 +2033,7 @@ def op_insert(parent: str, index: int, node: dict[str, Any]) -> dict[str, Any]:
 
 ### `op_move`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def op_move(node_id: str, parent: str, index: int) -> dict[str, Any]:
@@ -2041,7 +2041,7 @@ def op_move(node_id: str, parent: str, index: int) -> dict[str, Any]:
 
 ### `op_remove`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def op_remove(node_id: str) -> dict[str, Any]:
@@ -2049,7 +2049,7 @@ def op_remove(node_id: str) -> dict[str, Any]:
 
 ### `op_set`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def op_set(node_id: str, props: dict[str, Any] | None = None, events: dict[str, str] | None = None) -> dict[str, Any]:
@@ -2059,7 +2059,7 @@ def op_set(node_id: str, props: dict[str, Any] | None = None, events: dict[str, 
 
 ### `op_window`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def op_window(props: dict[str, Any], session: str = 'main') -> dict[str, Any]:
@@ -2073,7 +2073,7 @@ def op_window(props: dict[str, Any], session: str = 'main') -> dict[str, Any]:
 
 ### `patch`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def patch(rev: int, ops: Iterable[dict[str, Any]], session: str = 'main') -> dict[str, Any]:
@@ -2081,7 +2081,7 @@ def patch(rev: int, ops: Iterable[dict[str, Any]], session: str = 'main') -> dic
 
 ### `png_texture`
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ```python
 def png_texture(path: str | Path) -> dict[str, Any]:
@@ -2094,7 +2094,7 @@ def png_texture(path: str | Path) -> dict[str, Any]:
 
 ### `query`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def query(request_id: str, node_id: str, key: str, args: dict[str, Any] | None = None, session: str = 'main') -> dict[str, Any]:
@@ -2107,7 +2107,7 @@ def query(request_id: str, node_id: str, key: str, args: dict[str, Any] | None =
 
 ### `render`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def render(rev: int, window: dict[str, Any], root: str, nodes: Iterable[dict[str, Any]], session: str = 'main') -> dict[str, Any]:
@@ -2115,7 +2115,7 @@ def render(rev: int, window: dict[str, Any], root: str, nodes: Iterable[dict[str
 
 ### `solid_texture`
 
-定义位置：`python/pywinui3/extended.py`
+定义位置：`python/uniiewinui3/extended.py`
 
 ```python
 def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]:
@@ -2125,7 +2125,7 @@ def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]
 
 ### `tray`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def tray(action: str, icon_id: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -2135,7 +2135,7 @@ def tray(action: str, icon_id: str, spec: dict[str, Any] | None = None) -> dict[
 
 ### `window_action`
 
-定义位置：`python/pywinui3/protocol.py`
+定义位置：`python/uniiewinui3/protocol.py`
 
 ```python
 def window_action(session: str, action: str) -> dict[str, Any]:

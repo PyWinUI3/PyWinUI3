@@ -6,7 +6,7 @@
 
 强制验证降级页（不动系统、也不用卸载运行时）::
 
-    set PYWINUI3_WEBVIEW2_FALLBACK=1 && python examples/09_webview2.py
+    set UNIIEWINUI3_WEBVIEW2_FALLBACK=1 && python examples/09_webview2.py
 
 降级时网页区域会变成灰色矩形：居中「加载失败」，下方一行
 「该控件无法正常加载：Webview2 Runtime未找到。」，
@@ -22,11 +22,11 @@ from pathlib import Path
 # 允许从任意目录直接跑这个示例，不依赖事先 pip install
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 
 def main() -> None:
-    forced = os.environ.get("PYWINUI3_WEBVIEW2_FALLBACK") == "1"
+    forced = os.environ.get("UNIIEWINUI3_WEBVIEW2_FALLBACK") == "1"
 
     win = ui.Window(
         title="WebView2 演示（强制降级）" if forced else "WebView2 演示",
@@ -42,7 +42,7 @@ def main() -> None:
     if forced:
         ui.Label(
             col,
-            "已通过 PYWINUI3_WEBVIEW2_FALLBACK=1 强制判定运行时缺失，下面应显示灰色降级页。",
+            "已通过 UNIIEWINUI3_WEBVIEW2_FALLBACK=1 强制判定运行时缺失，下面应显示灰色降级页。",
             wrap=True,
             opacity=0.75,
         )

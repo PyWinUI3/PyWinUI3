@@ -7,7 +7,7 @@
 路径、多边形、整体缩放，以及带坐标的指针事件能支撑拖动。
 """
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 win = ui.Window(title="画布能力演示", width=900, height=700)
 

@@ -1,4 +1,4 @@
-# PyWinUI3 v1.0.2 修改说明
+# UniieWinUI3 v1.0.2 修改说明
 
 本版本新增 DataGrid / ToolBar / Svg / ScrollBar / 消息框 / QSS 样式表，重做标题栏「...」菜单与侧栏动画，修复 SVG 解析与列表焦点抖动。宿主编译 0 错误 0 警告。
 
@@ -22,7 +22,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.2/pywinui3-1.0.2-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.2/uniiewinui3-1.0.2-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

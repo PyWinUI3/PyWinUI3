@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import time
 
-import pywinui3 as ui
-from pywinui3 import protocol
+import uniiewinui3 as ui
+from uniiewinui3 import protocol
 
 
 def main() -> None:

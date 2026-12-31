@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from smoke_render import Host, default_exe, list_windows, query_value  # noqa: E402
-from pywinui3 import protocol  # noqa: E402
+from uniiewinui3 import protocol  # noqa: E402
 
 
 def main() -> int:

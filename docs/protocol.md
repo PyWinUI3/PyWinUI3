@@ -1,4 +1,4 @@
-# PyWinUI3 协议定义
+# UniieWinUI3 协议定义
 
 协议版本：`1`
 
@@ -79,8 +79,8 @@ Python                          Host
 | `HostLog.Write` | 关键日志：异常、进程生命周期、`warning` 告警 | 有，使用长驻 `StreamWriter`（不逐条开关文件） |
 | `HostLog.Trace` | 逐条报文 `<<` / `>>` | 无 |
 
-逐条报文走 `HostLog.Trace`，默认零磁盘 IO；设环境变量 `PYWINUI3_TRACE=1` 才把它们落盘。
-日志路径是 `%TEMP%/pywinui3-host-<pid>.log`——按进程分开，同时开多个 App 不会互相清空。
+逐条报文走 `HostLog.Trace`，默认零磁盘 IO；设环境变量 `UNIIEWINUI3_TRACE=1` 才把它们落盘。
+日志路径是 `%TEMP%/uniiewinui3-host-<pid>.log`——按进程分开，同时开多个 App 不会互相清空。
 
 ---
 
@@ -94,7 +94,7 @@ Python                          Host
 #### `hello` — 握手
 
 ```json
-{ "op": "hello", "protocol": 1, "client": "pywinui3/1.0.1", "pid": 12345 }
+{ "op": "hello", "protocol": 1, "client": "uniiewinui3/1.0.1", "pid": 12345 }
 ```
 
 | 字段 | 类型 | 必填 | 说明 |
@@ -512,7 +512,7 @@ Python 侧 `bind_pui(name, fn)` 按名挂接回调，并与 `callbacks` 双向�
 {
   "t": "ready",
   "protocol": 1,
-  "host": "PyWinUI.Host/1.0.1",
+  "host": "UniieWinUI3.Host/1.0.1",
   "os": { "version": "10.0.19044", "build": 19044 },
   "capabilities": {
     "mica": false,
@@ -697,7 +697,7 @@ Python 侧据此抑制双向绑定回环。
 
 | 字段 | 类型 | 默认 | 说明 |
 |---|---|---|---|
-| `title` | string | `"PyWinUI3"` | 窗口标题 |
+| `title` | string | `"UniieWinUI3"` | 窗口标题 |
 | `width` | number | 800 | 逻辑像素 |
 | `height` | number | 600 | 逻辑像素 |
 | `minWidth` | number | 320 | |
@@ -1326,7 +1326,7 @@ UI，解码失败回 `imageFailed`。
        （固定版本 Fixed Version 运行时，不写注册表）
 ```
 
-探测结果在整个宿主进程里缓存；设环境变量 `PYWINUI3_WEBVIEW2_FALLBACK=1` 可强制判为
+探测结果在整个宿主进程里缓存；设环境变量 `UNIIEWINUI3_WEBVIEW2_FALLBACK=1` 可强制判为
 「缺失」，用于演示和自动化验证。
 
 - **探测到运行时** → 建 `WebView2` 控件，`source` 写进 `WebView2.Source`。
@@ -1702,7 +1702,7 @@ Python: 收到 echo 事件 → 同步变量 → 不调用 on_change
 宿主回 `error` 后继续读下一行，会话不断。**唯一的终止条件是 `version-mismatch`**——两端对
 协议的理解根本不同，继续跑只会产生更难查的错。
 
-C# 侧的 `Protocol/` 目录有 xUnit 单测（`host/PyWinUI.Host.Tests/`）锁住上述错误分级、JSON
+C# 侧的 `Protocol/` 目录有 xUnit 单测（`host/UniieWinUI3.Host.Tests/`）锁住上述错误分级、JSON
 口径（camelCase / 忽略 null / 中文不转义）、`NaN` / `Infinity` 清洗与坏行不致命的语义。测试
 项目是纯 net8.0，直接链接宿主的 `Protocol/*.cs`，不需要桌面会话；CI 会运行它。
 
@@ -1723,8 +1723,8 @@ win.mainloop()
 对应线上流量：
 
 ```
-→ {"op":"hello","protocol":1,"client":"pywinui3/1.0.1","pid":8123}
-← {"t":"ready","protocol":1,"host":"PyWinUI.Host/1.0.1","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
+→ {"op":"hello","protocol":1,"client":"uniiewinui3/1.0.1","pid":8123}
+← {"t":"ready","protocol":1,"host":"UniieWinUI3.Host/1.0.1","os":{"version":"10.0.19044","build":19044},"capabilities":{"mica":false,"acrylic":true,"roundedCorners":false,"backdrop":"acrylic"}}
 → {"op":"render","rev":1,"window":{"title":"Demo","width":640,"height":480,"backdrop":"auto"},"root":"n0","nodes":[{"id":"n0","type":"Column","props":{"padding":24,"spacing":12},"children":["n1","n2"]},{"id":"n1","type":"Label","props":{"text":"你好","fontSize":28}},{"id":"n2","type":"Button","props":{"text":"点我"},"events":{"click":"h1"}}]}
 ← {"t":"ack","rev":1}
 ← {"t":"event","id":"n2","event":"click","rev":1,"data":{}}

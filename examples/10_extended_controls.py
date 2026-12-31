@@ -6,7 +6,7 @@
 
 自动化冒烟/截图时可以设环境变量让窗口自己关::
 
-    set PYWINUI3_DEMO_AUTOQUIT=6000 && python examples/10_extended_controls.py
+    set UNIIEWINUI3_DEMO_AUTOQUIT=6000 && python examples/10_extended_controls.py
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 
 def main() -> None:
@@ -170,7 +170,7 @@ def main() -> None:
     win.on_state_changed(lambda e: note(f"窗口状态变化 → {e.data.get('state')}"))
     win.on_activate(lambda e: note(f"窗口焦点 → {e.data.get('active')}"))
 
-    auto_quit = os.environ.get("PYWINUI3_DEMO_AUTOQUIT")
+    auto_quit = os.environ.get("UNIIEWINUI3_DEMO_AUTOQUIT")
     if auto_quit:
         win.after(int(auto_quit), win.quit)
 

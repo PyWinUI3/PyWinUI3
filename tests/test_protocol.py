@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-from pywinui3 import protocol  # noqa: E402
-from pywinui3.errors import ProtocolError  # noqa: E402
+from uniiewinui3 import protocol  # noqa: E402
+from uniiewinui3.errors import ProtocolError  # noqa: E402
 
 
 class TestEncode(unittest.TestCase):
@@ -76,7 +76,7 @@ class TestMessages(unittest.TestCase):
         self.assertEqual(msg["op"], "hello")
         self.assertEqual(msg["protocol"], protocol.PROTOCOL_VERSION)
         self.assertEqual(msg["pid"], 1234)
-        self.assertIn("pywinui3", msg["client"])
+        self.assertIn("uniiewinui3", msg["client"])
 
     def test_render(self):
         node = protocol.node("n1", "Label", {"text": "hi"})
@@ -170,7 +170,7 @@ class TestMessageType(unittest.TestCase):
 class TestImportPui(unittest.TestCase):
     def test_only_converts_path_to_absolute(self):
         import os
-        import pywinui3 as ui
+        import uniiewinui3 as ui
 
         msg = protocol.import_pui("examples/hello.pui")
         self.assertEqual(msg, {"op": "importPui", "path": os.path.abspath("examples/hello.pui")})
@@ -180,8 +180,8 @@ class TestImportPui(unittest.TestCase):
     def test_caches_before_host_start(self):
         import os
         from unittest import mock
-        import pywinui3 as ui
-        from pywinui3.app import App
+        import uniiewinui3 as ui
+        from uniiewinui3.app import App
 
         with mock.patch.object(App, "_default", None):
             app = App()
@@ -189,8 +189,8 @@ class TestImportPui(unittest.TestCase):
             self.assertEqual(app._pui_imports, [os.path.abspath("examples/hello.pui")])
 
     def test_dispatch_pui_imported_syncs_tree_and_warns_both_directions(self):
-        from pywinui3.app import App
-        from pywinui3.window import Window
+        from uniiewinui3.app import App
+        from uniiewinui3.window import Window
 
         with mock.patch.object(App, "_default", None):
             app = App()

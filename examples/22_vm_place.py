@@ -95,7 +95,7 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
 
 
 def main() -> None:
-    import pywinui3 as ui
+    import uniiewinui3 as ui
 
     win = ui.Window(title="VMPlace 绝对定位", width=900, height=560)
 

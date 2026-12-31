@@ -2,8 +2,8 @@
 
 import unittest
 
-import pywinui3 as ui
-from pywinui3 import protocol
+import uniiewinui3 as ui
+from uniiewinui3 import protocol
 
 
 class TestSessionProtocol(unittest.TestCase):

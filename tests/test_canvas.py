@@ -6,7 +6,7 @@
 
 import unittest
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 
 class TestCanvasExports(unittest.TestCase):
@@ -41,7 +41,7 @@ class TestCamelizeProps(unittest.TestCase):
     """图元参数名到协议 key 的映射。"""
 
     def test_snake_to_camel(self):
-        from pywinui3.widgets import camelize
+        from uniiewinui3.widgets import camelize
 
         self.assertEqual(camelize("stroke_width"), "strokeWidth")
         self.assertEqual(camelize("radius_x"), "radiusX")

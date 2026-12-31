@@ -13,7 +13,7 @@
 
 import math
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 win = ui.Window(title="D3D11 三维视口", width=920, height=720)
 col = ui.Column(win, padding=16, spacing=10)

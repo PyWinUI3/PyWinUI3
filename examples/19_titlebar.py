@@ -102,7 +102,7 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
 
 
 def main() -> None:
-    import pywinui3 as ui
+    import uniiewinui3 as ui
 
     app = ui.App()
 

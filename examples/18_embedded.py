@@ -16,7 +16,7 @@
 - 父窗口关闭时子窗口一并关闭
 """
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 app = ui.App()
 

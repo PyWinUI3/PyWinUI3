@@ -6,7 +6,7 @@ name: Build Wheels
 #   - 推 main/master/snapshot 或开 PR：两个架构都构建并上传 artifact，
 #     用来提前发现「ARM64 编译不过」「标签与 exe 架构不符」这类回归。
 #   - 推 v* tag：在上面基础上，把两个 wheel 发布到同名 GitHub Release，
-#     README 里那条 releases/download/vX/pywinui3-...-win_amd64.whl 就能用。
+#     README 里那条 releases/download/vX/uniiewinui3-...-win_amd64.whl 就能用。
 #   - 手动触发：同普通 push，仅构建 + artifact。
 on:
   push:
@@ -49,7 +49,7 @@ jobs:
         run: python -m pip install --upgrade pip build
 
       # build_wheel.ps1 内部：dotnet publish(-r win-x64/win-arm64) →
-      # 把产物复制进 python/pywinui3/runtime/ → python -m build --wheel →
+      # 把产物复制进 python/uniiewinui3/runtime/ → python -m build --wheel →
       # retag_wheel.py 把 py3-none-any 改成 win_amd64/win_arm64。
       - name: 构建 ${{ matrix.platform }} wheel
         shell: pwsh
@@ -62,7 +62,7 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: |
-          $wheel = Get-ChildItem "dist\pywinui3-*-${{ matrix.wheel_tag }}.whl" |
+          $wheel = Get-ChildItem "dist\uniiewinui3-*-${{ matrix.wheel_tag }}.whl" |
                    Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if (-not $wheel) { throw "找不到 ${{ matrix.wheel_tag }} wheel" }
           python tools/verify_wheel.py $wheel.FullName --platform ${{ matrix.wheel_tag }}
@@ -72,7 +72,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: wheel-${{ matrix.wheel_tag }}
-          path: dist/pywinui3-*-${{ matrix.wheel_tag }}.whl
+          path: dist/uniiewinui3-*-${{ matrix.wheel_tag }}.whl
           if-no-files-found: error
 
   release:

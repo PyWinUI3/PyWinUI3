@@ -1,4 +1,4 @@
-# PyWinUI3 v1.0.3 修改说明
+# UniieWinUI3 v1.0.3 修改说明
 
 本版本新增 `VMPlace` 绝对定位容器与 tkinter 风格 `place()`，补齐系统字体对话框、自绘输入对话框与系统剪贴板 API，修正 `query("bounds")` 返回真实坐标。宿主编译 0 错误 0 警告。
 
@@ -24,7 +24,7 @@
 ## 安装
 
 ```powershell
-pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.3/pywinui3-1.0.3-py3-none-win_amd64.whl
+pip install https://github.com/PyWinUI3/PyWinUI3/releases/download/v1.0.3/uniiewinui3-1.0.3-py3-none-win_amd64.whl
 ```
 
 ARM64 设备把 `win_amd64` 换成 `win_arm64`。

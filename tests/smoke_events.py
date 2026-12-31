@@ -20,7 +20,7 @@ from ctypes import wintypes
 from pathlib import Path
 
 PROTOCOL_VERSION = 1
-HOST_EXE = "PyWinUI.Host.exe"
+HOST_EXE = "UniieWinUI3.Host.exe"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
@@ -28,7 +28,7 @@ user32 = ctypes.WinDLL("user32", use_last_error=True)
 def default_exe() -> Path:
     root = Path(__file__).resolve().parents[1]
     candidates = sorted(
-        root.glob(f"host/PyWinUI.Host/bin/**/{HOST_EXE}"),
+        root.glob(f"host/UniieWinUI3.Host/bin/**/{HOST_EXE}"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -139,7 +139,7 @@ def main() -> int:
         # 按钮放在客户区左上角，位置可预测，方便算点击坐标
         host.send({
             "op": "render", "rev": 1,
-            "window": {"title": "PyWinUI3 事件测试", "width": 480, "height": 320},
+            "window": {"title": "UniieWinUI3 事件测试", "width": 480, "height": 320},
             "root": "n0",
             "nodes": [
                 {"id": "n0", "type": "Column", "props": {"padding": 24, "spacing": 16},

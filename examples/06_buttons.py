@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import sys
 
-import pywinui3 as ui
+import uniiewinui3 as ui
 
 
 def main() -> None:

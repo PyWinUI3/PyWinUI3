@@ -12,9 +12,9 @@ class TestVersionConsistency(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.readme = (ROOT / "README.md").read_text(encoding="utf-8")
         cls.pyproject = (ROOT / "python" / "pyproject.toml").read_text(encoding="utf-8")
-        cls.protocol = (ROOT / "python" / "pywinui3" / "protocol.py").read_text(encoding="utf-8")
-        cls.wire = (ROOT / "host" / "PyWinUI.Host" / "Protocol" / "Wire.cs").read_text(encoding="utf-8")
-        cls.init = (ROOT / "python" / "pywinui3" / "__init__.py").read_text(encoding="utf-8")
+        cls.protocol = (ROOT / "python" / "uniiewinui3" / "protocol.py").read_text(encoding="utf-8")
+        cls.wire = (ROOT / "host" / "UniieWinUI3.Host" / "Protocol" / "Wire.cs").read_text(encoding="utf-8")
+        cls.init = (ROOT / "python" / "uniiewinui3" / "__init__.py").read_text(encoding="utf-8")
 
     def test_pyproject_version(self) -> None:
         m = re.search(r'^version = "([^"]+)"', self.pyproject, re.M)
@@ -30,16 +30,16 @@ class TestVersionConsistency(unittest.TestCase):
 
         # README 顶部版本徽章 + 安装链接
         self.assertIn(f"version-{version}-", self.readme)
-        self.assertIn(f"releases/download/v{version}/pywinui3-{version}-py3-none-win_amd64.whl", self.readme)
+        self.assertIn(f"releases/download/v{version}/uniiewinui3-{version}-py3-none-win_amd64.whl", self.readme)
 
         # 协议标识
         self.assertIn(f'__version__ = "{version}"', self.init)
-        self.assertIn(f'CLIENT_ID = "pywinui3/{version}"', self.protocol)
-        self.assertIn(f'HostId = "PyWinUI.Host/{version}"', self.wire)
+        self.assertIn(f'CLIENT_ID = "uniiewinui3/{version}"', self.protocol)
+        self.assertIn(f'HostId = "UniieWinUI3.Host/{version}"', self.wire)
 
     def test_no_stale_version_in_readme(self) -> None:
-        # README 里不应再出现与当前版本不同的 pywinui3-<ver> wheel 名
-        found = set(re.findall(r"pywinui3-(\d+\.\d+\.\d+(?:rc\d+)?)-py3-none", self.readme))
+        # README 里不应再出现与当前版本不同的 uniiewinui3-<ver> wheel 名
+        found = set(re.findall(r"uniiewinui3-(\d+\.\d+\.\d+(?:rc\d+)?)-py3-none", self.readme))
         m = re.search(r'^version = "([^"]+)"', self.pyproject, re.M)
         assert m is not None
         self.assertEqual(found, {m.group(1)})

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # METADATA 里的 Requires-Dist 只能约束依赖，约束不了包自身；classifiers 写
 # "仅 Windows" 只是提示，pip 不会据此拒绝安装。真正让非 Windows 装不上的是标签。
 [project]
-name = "pywinui3"
+name = "uniiewinui3"
 version = "1.0.5"
 description = "Tkinter-style Python UI library backed by a real WinUI 3 renderer"
 readme = { text = "用 tkinter 的写法，渲染真正的 WinUI 3 界面。详见仓库根目录 README.md。", content-type = "text/markdown" }
@@ -39,10 +39,10 @@ include-package-data = true
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["pywinui3*"]
+include = ["uniiewinui3*"]
 
 [tool.setuptools.package-data]
 # 宿主构建产物随包分发，安装后无需额外构建。
 # 这里只声明顶层文件；runtime/ 下的多级子目录（各语言资源、runtimes/）
 # 由 MANIFEST.in 的 recursive-include 负责收进来。
-pywinui3 = ["runtime/*"]
+uniiewinui3 = ["runtime/*"]

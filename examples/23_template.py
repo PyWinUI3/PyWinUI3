@@ -94,7 +94,7 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
 
 
 def main() -> None:
-    import pywinui3 as ui
+    import uniiewinui3 as ui
 
     win = ui.Window(title="控件模板", width=560, height=420)
     col = ui.Column(win, padding=16, spacing=10)
