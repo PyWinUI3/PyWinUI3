@@ -88,6 +88,29 @@ public static class Outbound
             value,
         });
 
+    /// <summary>
+    /// .pui 导入成功后的节点清单，供 Python 侧同步控件树、建立代理并校验回调挂接。
+    /// events 里的值是 .pui 中声明的回调名，不是 Python 侧 handler id。
+    /// </summary>
+    public static string PuiImported(
+        string path, string session, string root, IEnumerable<NodeSpec> nodes,
+        IEnumerable<string> callbacks) =>
+        Serialize(new
+        {
+            t = "puiImported",
+            session = Normalize(session),
+            path,
+            root,
+            callbacks,
+            nodes = nodes.Select(n => new
+            {
+                id = n.Id,
+                type = n.Type,
+                children = n.Children,
+                events = n.Events,
+            }),
+        });
+
     /// <summary>模板实例化应答。ok=false 时 error 给出原因（模板不存在 / 父节点无效等）。</summary>
     public static string TemplateInstanceResult(
         string id, bool ok, string? error = null, string? session = null) =>

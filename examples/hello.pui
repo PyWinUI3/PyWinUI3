@@ -1,0 +1,36 @@
+{
+  "window": {
+    "title": "PUI 导入示例",
+    "width": 640,
+    "height": 420,
+    "center": true
+  },
+  "callbacks": ["on_hello"],
+  "root": "n0",
+  "nodes": [
+    {
+      "id": "n0",
+      "type": "Column",
+      "props": {"padding": 24, "spacing": 12},
+      "children": ["n1", "n2", "n3", "n7"]
+    },
+    {"id": "n1", "type": "Label",
+     "props": {"text": "从 .pui 文件导入的 WinUI 界面", "fontSize": 24, "weight": "semibold"}},
+    {"id": "n2", "type": "Label",
+     "props": {"text": "Python 只传绝对路径，宿主自己读文件并渲染。", "fontSize": 14, "foreground": "#5A5A5A"}},
+    {
+      "id": "n3",
+      "type": "RelativePanel",
+      "props": {"height": 120, "background": "#EEF4FA"},
+      "children": ["n4", "n5", "n6"]
+    },
+    {"id": "n4", "type": "Label",
+     "props": {"text": "锚点", "alignLeftWithPanel": true, "alignTopWithPanel": true}},
+    {"id": "n5", "type": "Label",
+     "props": {"text": "锚点下方", "below": "n4", "alignLeftWith": "n4"}},
+    {"id": "n6", "type": "Label",
+     "props": {"text": "右下角", "alignRightWithPanel": true, "alignBottomWithPanel": true}},
+    {"id": "n7", "type": "Button",
+     "props": {"text": "点我"}, "events": {"click": "on_hello"}}
+  ]
+}

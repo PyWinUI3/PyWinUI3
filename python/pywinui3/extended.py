@@ -371,6 +371,35 @@ class DataGrid(Widget):
         """设置选中单元格，``cells`` 为 ``[(行号, 列号), ...]``。"""
         self.configure(selectedCells=[list(pair) for pair in cells])
 
+    def on_cell_edit(self, handler: Callable[..., Any]) -> str:
+        """单元格编辑提交回调（需 ``editable=True``）。
+
+        双击单元格进入透明编辑框，Enter 或失焦提交、Esc 取消。回调前会先同步
+        更新内部行缓存；``e.data`` 含 ``row``（源行号）/ ``col`` / ``key`` /
+        ``value``（新值）/ ``oldValue``。
+        """
+        def wrapped(e: Any) -> Any:
+            data = getattr(e, "data", None) or {}
+            try:
+                r = int(data["row"])
+                k = str(data["key"])
+                if 0 <= r < len(self._rows) and isinstance(self._rows[r], dict):
+                    self._rows[r][k] = str(data["value"])
+            except Exception:
+                pass
+            return handler(e)
+
+        return self.bind("cellEdit", wrapped)
+
+    @property
+    def editable(self) -> bool:
+        """是否处于可编辑模式（双击单元格编辑）。"""
+        return bool(self._props.get("editable", False))
+
+    @editable.setter
+    def editable(self, value: bool) -> None:
+        self.configure(editable=bool(value))
+
     def select_all(self) -> None:
         """选中全部单元格。"""
         if not self._rows:
@@ -700,7 +729,24 @@ class Viewbox(Widget):
 
 
 class RelativePanel(Widget):
-    """相对布局面板。当前协议只开放其容器能力，未暴露附加对齐属性。"""
+    """相对布局面板，按子控件之间的关系定位。
+
+    附加属性直接写在**子控件**上，引用兄弟节点时传 Widget 对象或节点 id：
+
+    - 与面板对齐（bool）：``align_left_with_panel``、``align_right_with_panel``、
+      ``align_top_with_panel``、``align_bottom_with_panel``、
+      ``align_horizontal_center_with_panel``、``align_vertical_center_with_panel``
+    - 相对兄弟节点（Widget 或 id）：``above``、``below``、``left_of``、``right_of``、
+      ``align_left_with``、``align_right_with``、``align_top_with``、
+      ``align_bottom_with``、``align_horizontal_center_with``、
+      ``align_vertical_center_with``
+
+    ::
+
+        panel = ui.RelativePanel(win, height=160)
+        a = ui.Label(panel, "左上角", align_left_with_panel=True, align_top_with_panel=True)
+        ui.Label(panel, "A 下方", below=a, align_left_with=a)
+    """
 
     _type = "RelativePanel"
 

@@ -116,6 +116,11 @@ class App:
         self._templates: list[Any] = []  # 已登记模板，mainloop 前统一下发 define
         # 宿主启动前声明的模板实例：(请求记录, TemplateInstance)。render 后统一展开。
         self._deferred_templates: list[tuple[dict[str, Any], Any]] = []
+        # .pui 回调名 → Python 函数，由 bind_pui 注册；导入时与 .pui 声明双向校验
+        self._pui_callbacks: dict[str, Callable[..., Any]] = {}
+        # mainloop 前调用 import_pui 时缓存绝对路径，宿主启动后统一发送
+        self._pui_imports: list[str] = []
+        self._pui_pending_paths: set[str] = set()
 
         self._nodes: dict[str, Any] = {}
         #: 原始 QSS 样式表文本。解析、选择器匹配、层叠全在宿主 C# 端完成。
@@ -298,6 +303,9 @@ class App:
             # 模板实例是在宿主启动前声明的，父容器现已 render 完成，统一展开。
             self._flush_deferred_templates()
 
+            # mainloop 前缓存的 .pui 导入在宿主就绪后统一发出
+            self._flush_pui_imports()
+
             self._loop()
         finally:
             _restore_timer_resolution(high_resolution)
@@ -347,6 +355,8 @@ class App:
             self._dispatch_window_closed(message)
         elif kind == "trayEvent":
             self._dispatch_tray_event(message)
+        elif kind == "puiImported":
+            self._dispatch_pui_imported(message)
         elif kind == "bye":
             self._graceful = True
             self._running = False
@@ -1147,6 +1157,89 @@ class App:
         self._stylesheet_text = text or ""
         if self._host is not None:
             self._host.send(protocol.set_stylesheet(self._stylesheet_text))
+
+    def bind_pui(self, name: str, func: Callable[..., Any]) -> None:
+        """按名挂接 .pui 顶层 ``callbacks`` 声明的回调。"""
+        self._pui_callbacks[name] = func
+
+    def import_pui(self, path: str) -> None:
+        """把 .pui 绝对路径交给宿主导入；宿主启动前调用会缓存到 mainloop。"""
+        abs_path = os.path.abspath(path)
+        if self._host is None:
+            self._pui_imports.append(abs_path)
+            return
+        self._pui_pending_paths.add(abs_path)
+        self._host_send(protocol.import_pui(abs_path))
+
+    def _flush_pui_imports(self) -> None:
+        pending = self._pui_imports
+        self._pui_imports = []
+        for path in pending:
+            self._pui_pending_paths.add(path)
+            self._host_send(protocol.import_pui(path))
+
+    def _unregister_subtree(self, widget: Any) -> None:
+        for child in getattr(widget, "_children", ()):
+            self._unregister_subtree(child)
+        self._unregister_node(widget._id)
+
+    def _dispatch_pui_imported(self, message: dict[str, Any]) -> None:
+        """宿主回报 .pui 节点清单：同步 Python 控件树、挂接回调、双向校验回调名。"""
+        path = str(message.get("path", ""))
+        self._pui_pending_paths.discard(path)
+        session = str(message.get("session", "main"))
+        root_id = str(message.get("root", ""))
+        nodes = message.get("nodes") or []
+        declared = list(message.get("callbacks") or [])
+        bound = self._pui_callbacks
+
+        # 少挂、多挂都报 warn：.pui 声明的回调名与 bind_pui 的键必须一致
+        missing = [n for n in declared if n not in bound]
+        extra = [n for n in bound if n not in declared]
+        if missing:
+            self._dispatch_warning({
+                "message": f".pui 回调未挂接: {', '.join(missing)}（请用 bind_pui 挂接）"})
+        if extra:
+            self._dispatch_warning({
+                "message": f"bind_pui 挂接了 .pui 未声明的回调: {', '.join(extra)}"})
+
+        master = self._windows.get(session) or self._window
+        if master is None:
+            return
+
+        # 导入替换整棵 UI：先清掉上一次导入建的代理
+        for child in list(master._children):
+            self._unregister_subtree(child)
+        master._children.clear()
+
+        from .widgets import Widget
+
+        proxies: dict[str, Any] = {}
+        for spec in nodes:
+            nid = str(spec.get("id", ""))
+            if not nid:
+                continue
+            proxy = Widget._proxy(self, nid, str(spec.get("type", "")), session)
+            proxies[nid] = proxy
+            for event_name, callback_name in (spec.get("events") or {}).items():
+                fn = bound.get(str(callback_name))
+                if fn is not None:
+                    proxy._handler_ids[str(event_name)] = self._register_handler(fn)
+
+        for spec in nodes:
+            proxy = proxies.get(str(spec.get("id", "")))
+            if proxy is None:
+                continue
+            for cid in spec.get("children") or []:
+                child = proxies.get(str(cid))
+                if child is not None:
+                    child._parent = proxy
+                    proxy._children.append(child)
+
+        root_proxy = proxies.get(root_id)
+        if root_proxy is not None:
+            root_proxy._parent = master
+            master._children.append(root_proxy)
 
     def _on_node_added(self, parent: Any, child: Any) -> None:
         """控件树变化时同步给宿主。首次渲染前只改本地状态，不发消息。"""

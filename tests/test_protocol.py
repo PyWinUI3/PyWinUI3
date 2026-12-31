@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
@@ -164,6 +165,63 @@ class TestMessageType(unittest.TestCase):
     def test_missing_t(self):
         with self.assertRaises(ValueError):
             protocol.message_type({"op": "close"})
+
+
+class TestImportPui(unittest.TestCase):
+    def test_only_converts_path_to_absolute(self):
+        import os
+        import pywinui3 as ui
+
+        msg = protocol.import_pui("examples/hello.pui")
+        self.assertEqual(msg, {"op": "importPui", "path": os.path.abspath("examples/hello.pui")})
+        self.assertIn("bind_pui", ui.__all__)
+        self.assertIn("import_pui", ui.__all__)
+
+    def test_caches_before_host_start(self):
+        import os
+        from unittest import mock
+        import pywinui3 as ui
+        from pywinui3.app import App
+
+        with mock.patch.object(App, "_default", None):
+            app = App()
+            ui.import_pui("examples/hello.pui")
+            self.assertEqual(app._pui_imports, [os.path.abspath("examples/hello.pui")])
+
+    def test_dispatch_pui_imported_syncs_tree_and_warns_both_directions(self):
+        from pywinui3.app import App
+        from pywinui3.window import Window
+
+        with mock.patch.object(App, "_default", None):
+            app = App()
+            warnings: list[str] = []
+            app._on_warning = lambda text, _id=None: warnings.append(text)
+            win = Window(app, title="t")
+
+            on_ok = lambda e: None
+            app.bind_pui("on_ok", on_ok)
+            app.bind_pui("on_extra", lambda e: None)
+
+            app._dispatch_pui_imported({
+                "t": "puiImported", "path": "C:/a.pui", "session": "main", "root": "n0",
+                "callbacks": ["on_ok", "on_missing"],
+                "nodes": [
+                    {"id": "n0", "type": "Column", "children": ["n1"], "events": None},
+                    {"id": "n1", "type": "Button", "children": None,
+                     "events": {"click": "on_ok"}},
+                ],
+            })
+
+            self.assertEqual(len(win._children), 1)
+            root = win._children[0]
+            self.assertEqual(root._id, "n0")
+            self.assertEqual(root._children[0]._id, "n1")
+            self.assertEqual(root._children[0]._parent, root)
+            hid = root._children[0]._handler_ids["click"]
+            self.assertIs(app._handlers[hid], on_ok)
+
+            self.assertTrue(any("on_missing" in w and "未挂接" in w for w in warnings))
+            self.assertTrue(any("on_extra" in w and "未声明" in w for w in warnings))
 
 
 if __name__ == "__main__":

@@ -10,10 +10,11 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Iterable
 
 PROTOCOL_VERSION = 1
-CLIENT_ID = "pywinui3/1.0.4"
+CLIENT_ID = "pywinui3/1.0.5"
 
 #: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024
@@ -279,6 +280,11 @@ def template_instance(
 def set_stylesheet(text: str | None) -> dict[str, Any]:
     """把原始 QSS 文本交给宿主解析。Python 端不做任何样式语法解释。"""
     return {"op": "setStylesheet", "text": text or ""}
+
+
+def import_pui(path: str) -> dict[str, Any]:
+    """把 .pui 文件的绝对路径交给宿主导入；Python 端不解析文件内容。"""
+    return {"op": "importPui", "path": os.path.abspath(path)}
 
 
 def file_dialog(

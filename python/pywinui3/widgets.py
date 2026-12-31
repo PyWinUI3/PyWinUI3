@@ -46,6 +46,10 @@ def normalize_value(value: Any) -> Any:
         return {k: normalize_value(v) for k, v in value.items()}
     if isinstance(value, bool):
         return value
+    # 节点引用型属性（如 RelativePanel 的 above / below）可直接传 Widget 对象，
+    # 协议里统一用节点 id 表达。
+    if isinstance(value, Widget):
+        return value._id
     return value
 
 

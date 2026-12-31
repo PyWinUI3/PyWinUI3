@@ -79,8 +79,17 @@ internal sealed class CustomTableView : UserControl
     private readonly Brush _accentBrush;
     private string? _sortKey;
     private bool _sortDesc;
+    private int _lastTapRow = -1;
+    private int _lastTapCol = -1;
+    private DateTime _lastTapAt = DateTime.MinValue;
 
     private readonly Microsoft.UI.Xaml.Media.Animation.Storyboard _fadeStoryboard = new();
+
+    /// <summary>可编辑模式：开启后双击单元格进入透明编辑框。</summary>
+    public bool Editable { get; set; }
+
+    /// <summary>单元格编辑提交：(源行号, 列号, 列键, 新值, 旧值)。</summary>
+    public event Action<int, int, string, string, string>? CellEdit;
 
     public CustomTableView()
     {
@@ -574,6 +583,21 @@ internal sealed class CustomTableView : UserControl
 
             cell.PointerPressed += (_, e) =>
             {
+                // 自己判双击：PointerPressed 设了 Handled，系统 DoubleTapped 不会触发。
+                var now = DateTime.UtcNow;
+                if (Editable
+                    && _lastTapRow == capturedRow && _lastTapCol == capturedCol
+                    && (now - _lastTapAt).TotalMilliseconds <= 450)
+                {
+                    _lastTapRow = -1;
+                    e.Handled = true;
+                    BeginCellEdit(cell, text, row, capturedCol, col);
+                    return;
+                }
+                _lastTapRow = capturedRow;
+                _lastTapCol = capturedCol;
+                _lastTapAt = now;
+
                 var shift = (e.KeyModifiers & Windows.System.VirtualKeyModifiers.Shift) != 0;
                 if (!shift)
                 {
@@ -613,6 +637,96 @@ internal sealed class CustomTableView : UserControl
         }
 
         return grid;
+    }
+
+    /// <summary>
+    /// 在单元格内放一个透明 TextBox 编辑文本：Enter 或失焦提交并变回 TextBlock，
+    /// Esc 取消；提交后更新行数据并通过 CellEdit 事件把新值回传。
+    /// </summary>
+    private void BeginCellEdit(
+        Border cell, TextBlock text, Dictionary<string, object?> row, int colIndex, Column col)
+    {
+        if (cell.Child is TextBox)
+        {
+            return;
+        }
+
+        // 双击进入编辑：清空选中
+        _selectedCells.Clear();
+        _dragAnchor = null;
+        RefreshSelection();
+
+        var oldValue = CellText(row, col.Key);
+        var sourceRow = _allRows.IndexOf(row);
+        // 和标题栏搜索框同一套对齐算法：文字占的是行高（pt → px 约 ×1.334），
+        // 上下按「行高 - 字号行高」平分，左侧与 TextBlock 的 8px margin 对齐，
+        // 并显式指定 TextAlignment/HorizontalContentAlignment/VerticalContentAlignment，
+        // 否则 TextBox 默认样式的文字/光标会和原文本错位。
+        const double ptToPx = 1.334;
+        var fontSize = text.FontSize;
+        var vpad = Math.Max(0, (RowHeight - fontSize * ptToPx) / 2.0);
+        var editor = new TextBox
+        {
+            Text = oldValue,
+            FontSize = fontSize,
+            FontWeight = text.FontWeight,
+            Height = RowHeight - 1,
+            MinHeight = 0,
+            Margin = new Thickness(0),
+            Padding = new Thickness(8, vpad, 4, vpad),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            TextAlignment = TextAlignment.Left,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsSpellCheckEnabled = false,
+        };
+
+        var done = false;
+        void Finish(bool commit)
+        {
+            if (done)
+            {
+                return;
+            }
+            done = true;
+            cell.Child = text;
+            if (!commit)
+            {
+                return;
+            }
+
+            var newValue = editor.Text;
+            if (newValue == oldValue)
+            {
+                return; // 文本没变：不改数据也不发事件
+            }
+            row[col.Key] = newValue;
+            text.Text = newValue;
+            CellEdit?.Invoke(sourceRow, colIndex, col.Key, newValue, oldValue);
+        }
+
+        editor.KeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Enter)
+            {
+                e.Handled = true;
+                Finish(true);
+            }
+            else if (e.Key == Windows.System.VirtualKey.Escape)
+            {
+                e.Handled = true;
+                Finish(false);
+            }
+        };
+        editor.LostFocus += (_, _) => Finish(true);
+
+        cell.Child = editor;
+        editor.Focus(FocusState.Programmatic);
+        editor.SelectAll();
     }
 
     /// <summary>四角内凹弧的承载 Path：6×6，贴对应角，默认无内容。</summary>

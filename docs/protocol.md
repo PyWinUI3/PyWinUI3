@@ -337,6 +337,27 @@ Python 端只传原始样式文本，不做任何解析。宿主 C# 样式引擎
 样式应用顺序是「C# 样式默认值 → Python 显式属性」，所以显式 `kwargs` 永远优先。
 在 `hello` 完成、`render` 之前发出的样式表会对首帧生效；运行期发出会重刷所有窗口。
 
+#### `importPui` — 从文件导入界面
+
+Python 端只把路径转成绝对路径下发，不读取也不解析文件内容；宿主自己读文件、
+按 `render` 的结构解析并渲染成 UI。`.pui` 文件就是一份 `render` 的 JSON 主体
+（`window` / `root` / `nodes`），其中 `rev` 与 `session` 可省略（缺省 `1` / `main`），
+另有顶层 `callbacks` 声明该文件用到的回调名，节点 `events` 的值按回调名填写。
+
+```json
+{ "op": "importPui", "path": "C:\\path\\to\\main.pui" }
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `path` | string | 是 | `.pui` 文件的绝对路径 |
+
+解析出的界面直接走 `render` 的渲染分支：成功回 `ack` 并接着回一条 `puiImported`
+（带节点清单与 `callbacks`），失败回 `error`（`code="pui-import-failed"`），会话不终止。
+Python 侧 `bind_pui(name, fn)` 按名挂接回调，并与 `callbacks` 双向核对：少挂或多挂都会报
+`warning`。宿主回报后 Python 建代理同步控件树，后续可用 `patch` 对导入的界面做增量更新。
+示例文件见 `examples/hello.pui`。
+
 #### `windowAction` — 单扇窗口的控制
 
 只影响一个会话窗口；和 `close` 不同，它不结束整个宿主。
@@ -475,7 +496,7 @@ Python 端只传原始样式文本，不做任何解析。宿主 C# 样式引擎
 
 `op` 不在已知集合（`hello` / `render` / `patch` / `invoke` / `query` / `dialog` /
 `messageBox` / `fontDialog` / `inputDialog` / `clipboard` / `fileDialog` /
-`templateDefine` / `templateInstance` / `setStylesheet` / `windowAction` / `tray` /
+`templateDefine` / `templateInstance` / `setStylesheet` / `importPui` / `windowAction` / `tray` /
 `close` / `micro`）里时，宿主解析成
 `UnknownMessage`，回一条 `warning` 后**忽略，不终止会话**——
 新版本 Python 往旧宿主发新 `op` 不会把连接打断。字段缺失 / 类型错误回 `bad-protocol`，但
@@ -567,6 +588,22 @@ Python 侧据此抑制双向绑定回环。
 ```
 
 `ok=true` 时模板节点树已挂到父容器；`ok=false` 时不产生任何节点，Python 侧据此抛异常。
+
+#### `puiImported` — `.pui` 导入后的节点清单
+
+```json
+{
+  "t": "puiImported", "session": "main", "path": "C:\\...\\main.pui", "root": "n0",
+  "callbacks": ["on_hello"],
+  "nodes": [
+    {"id": "n0", "type": "Column", "children": ["n1"], "events": null},
+    {"id": "n1", "type": "Button", "children": null, "events": {"click": "on_hello"}}
+  ]
+}
+```
+
+紧跟在 `importPui` 的 `ack` 之后发出。`events` 里的值是 `.pui` 中写的回调名，
+供 Python 侧按 `bind_pui` 的注册表挂接，并检查 `callbacks` 与已挂接名字是否完全一致。
 
 #### `fileDialogResult` — 文件对话框应答
 
@@ -826,7 +863,7 @@ Python 侧要求**启用即挂回调**：`returnButton=True` 必须注册 `on_re
 | `Expander` | `Expander` | 是 |
 | `BorderBox` | `Border` + 内层 `StackPanel` | 是 |
 | `Viewbox` | `Viewbox` + 内层 `StackPanel` | 是 |
-| `RelativePanel` | `RelativePanel`（未开放附加对齐属性） | 是 |
+| `RelativePanel` | `RelativePanel`（子控件支持 16 个附加定位属性，见 3.5） | 是 |
 | `TwoPaneView` | `TwoPaneView`（子控件进 Pane1） | 是 |
 | `RefreshContainer` | `RefreshContainer` + 内层 `StackPanel` | 是 |
 | `PinnedTab` | `TabViewItem`（`IsClosable=false`，Content 预置 `StackPanel`） | 是 |
@@ -1172,6 +1209,15 @@ UIElement，命中测试要自己在 Python 侧算；`view` 对这条路径同�
 | `panePriority` | `pane1`/`pane2` | `TwoPaneView` |
 | `isMoreButtonVisible` | bool | `ColorPicker` |
 | `header` | string | `Expander` / `NumberBox` / 日期时间控件 / 输入框 / `ComboBox` |
+| `alignLeftWithPanel` / `alignRightWithPanel` / `alignTopWithPanel` / `alignBottomWithPanel` / `alignHorizontalCenterWithPanel` / `alignVerticalCenterWithPanel` | bool | `RelativePanel` 的子控件 |
+| `above` / `below` / `leftOf` / `rightOf` | 目标节点 id（字符串） | `RelativePanel` 的子控件 |
+| `alignLeftWith` / `alignRightWith` / `alignTopWith` / `alignBottomWith` / `alignHorizontalCenterWith` / `alignVerticalCenterWith` | 目标节点 id（字符串） | `RelativePanel` 的子控件 |
+
+`RelativePanel` 的 16 个附加属性写在**子控件**上，对应 WinUI 的同名附加属性：
+6 个 `Align*WithPanel` 布尔开关在应用属性时立即设置；10 个兄弟节点引用在整棵树
+（render / patch / 模板实例化）组装完成后统一解析，因此允许前向引用，运行期改引用
+会触发重新布局。引用的目标必须和当前节点同属一个 `RelativePanel`，否则告警并跳过。
+Python 侧传 Widget 对象即可，协议里统一转成节点 id。
 
 `TreeView` 的 `items` 支持嵌套：
 `{"label": "父节点", "children": ["子1", {"label": "子2", "children": [...]}]}`。

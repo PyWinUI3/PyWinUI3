@@ -141,7 +141,8 @@ def build_nodes() -> tuple[str, list[dict]]:
         {
             "id": "n0", "type": "Column",
             "props": {"padding": 32, "spacing": 14, "background": "#F3F3F3"},
-            "children": ["n1", "n2", "n3", "n4", "n7", "n9"],
+            "children": ["n1", "n2", "n3", "n4", "n7", "n9", "n11"],
+            "events": {"moreMenuClick": "h1"},
         },
         {"id": "n1", "type": "Label",
          "props": {"text": "PyWinUI3", "fontSize": 34, "weight": "semibold"}},
@@ -165,6 +166,16 @@ def build_nodes() -> tuple[str, list[dict]]:
          "children": ["n10"]},
         {"id": "n10", "type": "Label",
          "props": {"text": "绝对定位", "x": 40, "y": 30, "width": 120, "height": 40}},
+        # relative panel：布尔对齐 + 兄弟引用，验证 16 个附加属性链路
+        {"id": "n11", "type": "RelativePanel",
+         "props": {"width": 420, "height": 120, "background": "#E6EFF8"},
+         "children": ["n12", "n13", "n14"]},
+        {"id": "n12", "type": "Label",
+         "props": {"text": "锚点", "alignLeftWithPanel": True, "alignTopWithPanel": True}},
+        {"id": "n13", "type": "Label",
+         "props": {"text": "锚点下方", "below": "n12", "alignLeftWith": "n12"}},
+        {"id": "n14", "type": "Label",
+         "props": {"text": "右下角", "alignRightWithPanel": True, "alignBottomWithPanel": True}},
     ]
     return "n0", nodes
 
@@ -197,6 +208,7 @@ def main() -> int:
     print(f"host: {exe}")
 
     failures: list[str] = []
+    warnings: list[str] = []
 
     def check(label: str, ok: bool, detail: str = "") -> None:
         print(f"  {'PASS' if ok else 'FAIL'}  {label}{'  ' + detail if detail else ''}")
@@ -222,13 +234,27 @@ def main() -> int:
         host.send({
             "op": "render", "rev": 1,
             "window": {"title": "PyWinUI3 渲染测试", "width": 720, "height": 460,
-                       "center": True, "backdrop": "auto"},
+                       "center": True, "backdrop": "auto",
+                       "moreButton": True,
+                       "moreMenu": [{"label": "菜单项", "value": "m1"}]},
             "root": root,
             "nodes": nodes,
         })
-        ack = host.recv()
+        # 渲染期间的非致命告警会先于 ack 到达，逐条打印出来便于发现属性问题
+        ack = None
+        while True:
+            msg = host.recv()
+            if msg.get("t") == "warning":
+                text = str(msg.get("message"))
+                warnings.append(text)
+                print(f"        [warn] {text}")
+                continue
+            ack = msg
+            break
         check("收到 ack", ack.get("t") == "ack", str(ack.get("t")))
         check("rev 匹配", ack.get("rev") == 1, str(ack.get("rev")))
+        check("绑定 moreMenuClick 无未知事件告警",
+              not any("未知事件" in w for w in warnings), str(warnings))
 
         time.sleep(1.5)
         windows = list_windows(host.proc.pid)
@@ -246,6 +272,8 @@ def main() -> int:
                 {"t": "set", "id": "n1", "props": {"text": "补丁生效了"}},
                 {"t": "set", "id": "n7", "props": {"value": 88}},
                 {"t": "set", "id": "n3", "props": {"text": "程序设置的值"}},
+                {"t": "window", "props": {
+                    "moreMenu": [{"label": "补丁菜单", "value": "m2"}]}},
             ],
         })
 
@@ -276,6 +304,32 @@ def main() -> int:
         check("relx/rely 触发重新布局",
               b1.get("x") != b0.get("x") or b1.get("y") != b0.get("y"),
               f"{b0} -> {b1}")
+
+        # --- RelativePanel 附加属性 ---
+        print("\n[3c] relative panel")
+        b_anchor = query_value(host, "n12", "bounds").get("value") or {}
+        b_below = query_value(host, "n13", "bounds").get("value") or {}
+        b_corner = query_value(host, "n14", "bounds").get("value") or {}
+        check("below 把子节点排到锚点下方",
+              b_below.get("y", 0) > b_anchor.get("y", 0),
+              f"anchor={b_anchor} below={b_below}")
+        check("alignLeftWith 与锚点左对齐",
+              abs(b_below.get("x", 0) - b_anchor.get("x", 0)) < 2,
+              f"anchor={b_anchor.get('x')} below={b_below.get('x')}")
+        check("alignRightWithPanel / alignBottomWithPanel 生效",
+              b_corner.get("x", 0) > b_anchor.get("x", 0)
+              and b_corner.get("y", 0) > b_anchor.get("y", 0),
+              f"corner={b_corner}")
+        # 运行期改引用属性：below -> above，坐标应跟着变
+        host.send({
+            "op": "patch", "rev": 4,
+            "ops": [{"t": "set", "id": "n13", "props": {"below": None, "above": "n12"}}],
+        })
+        time.sleep(0.2)
+        b_above = query_value(host, "n13", "bounds").get("value") or {}
+        check("运行期改附加属性触发重排",
+              b_above.get("y", 0) != b_below.get("y", 0),
+              f"below={b_below} -> above={b_above}")
 
         # --- 插入节点 ---
         print("\n[4] insert")

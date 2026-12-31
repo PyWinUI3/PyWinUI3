@@ -1202,8 +1202,24 @@ grid = ui.DataGrid(
 - 按住鼠标从 A 拖到 B：选中 A 到 B 的矩形区域（行 min~max、列 min~max）。
 - 选中区共边隐藏、外角圆角；L 形等内凹处用圆弧补角，使连通选区看起来是一整块。
 
+**可编辑模式**
+
+构造或运行期传 `editable=True`（或 `grid.editable = True`）开启：
+
+- 双击单元格：清空选中并在原格内放一个透明编辑框，文本为原值，自动全选。
+- 按 Enter 或点别处（失焦）：提交，编辑框变回文本，行数据更新。
+- 按 Esc：取消，恢复原文。
+- 提交后触发 `cellEdit` 事件，`e.data` 含 `row`（源行号）、`col`、`key`、
+  `value`（新值）、`oldValue`；绑定时会先同步 Python 侧 `_rows` 缓存。
+
+```python
+grid = ui.DataGrid(win, columns=["姓名", "城市"], rows=rows, editable=True)
+grid.on_cell_edit(lambda e: print("改了", e.data["row"], e.data["key"], e.data["value"]))
+```
+
 **属性**
 
+- `editable`：`bool`，可编辑模式开关（默认关闭）。
 - `selected_cells`：`list[tuple[int, int]]`，当前选中单元格的 `(行号, 列号)`，
   向宿主读实时状态。
 - `selected_items`：`list[Any]`，选中单元格所在行的数据（去重、按行号排序）。
@@ -1505,7 +1521,21 @@ def Viewport3D(self, master: Any, mesh: dict[str, Any] | None = None, camera: di
 
 ### `RelativePanel`
 
-相对布局面板。当前协议只开放其容器能力，未暴露附加对齐属性。
+相对布局面板，按子控件与面板 / 兄弟节点的关系定位。附加属性写在子控件上，
+引用兄弟节点时直接传 Widget 对象（或节点 id）：
+
+- 与面板对齐（bool）：`align_left_with_panel`、`align_right_with_panel`、
+  `align_top_with_panel`、`align_bottom_with_panel`、
+  `align_horizontal_center_with_panel`、`align_vertical_center_with_panel`
+- 相对兄弟节点（Widget 或 id）：`above`、`below`、`left_of`、`right_of`、
+  `align_left_with`、`align_right_with`、`align_top_with`、`align_bottom_with`、
+  `align_horizontal_center_with`、`align_vertical_center_with`
+
+```python
+panel = ui.RelativePanel(win, height=160)
+a = ui.Label(panel, "左上角", align_left_with_panel=True, align_top_with_panel=True)
+ui.Label(panel, "A 下方", below=a, align_left_with=a)
+```
 
 定义位置：`python/pywinui3/extended.py`
 

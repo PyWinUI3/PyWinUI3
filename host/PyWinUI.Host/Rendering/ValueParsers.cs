@@ -119,6 +119,28 @@ internal static class ValueParsers
             case JsonValue value when value.TryGetValue<double>(out var uniform):
                 return new Thickness(uniform, uniform, uniform, uniform);
 
+            // 允许 "12" / "12,8" / "12,8,4,8" 这种字符串写法（设计器/属性表都传字符串）
+            case JsonValue value when value.TryGetValue<string>(out var text):
+            {
+                var parts = text.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                var values = new double[parts.Length];
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+                    {
+                        return null;
+                    }
+                }
+
+                return values.Length switch
+                {
+                    1 => new Thickness(values[0]),
+                    2 => new Thickness(values[0], values[1], values[0], values[1]),
+                    4 => new Thickness(values[0], values[1], values[2], values[3]),
+                    _ => null,
+                };
+            }
+
             case JsonArray array:
             {
                 var values = new double[array.Count];
@@ -169,6 +191,26 @@ internal static class ValueParsers
 
             case JsonValue value when value.TryGetValue<double>(out var uniform):
                 return new CornerRadius(uniform);
+
+            case JsonValue value when value.TryGetValue<string>(out var text):
+            {
+                var parts = text.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+                var values = new double[parts.Length];
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    if (!double.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i]))
+                    {
+                        return null;
+                    }
+                }
+
+                return values.Length switch
+                {
+                    1 => new CornerRadius(values[0]),
+                    4 => new CornerRadius(values[0], values[1], values[2], values[3]),
+                    _ => null,
+                };
+            }
 
             case JsonArray array:
             {

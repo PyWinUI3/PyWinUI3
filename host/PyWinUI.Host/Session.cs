@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json.Nodes;
 using WinRT.Interop;
 using Microsoft.UI.Dispatching;
@@ -643,6 +644,10 @@ internal sealed class Session
 
         switch (message)
         {
+            case ImportPuiMessage importPui:
+                ApplyImportPui(importPui);
+                break;
+
             case RenderMessage render:
             {
                 // 新 session 的 render 就是「开一扇新窗口」；main 复用启动时那扇
@@ -795,6 +800,34 @@ internal sealed class Session
             case HelloMessage:
                 Send(Outbound.Error("bad-protocol", "重复的 hello 消息", null));
                 break;
+        }
+    }
+
+    /// <summary>
+    /// 从 stdin 收到的 .pui 路径导入界面：宿主自己读文件、解析、渲染。
+    /// 解析出的 RenderMessage 直接走现有 render 分支，不另起一套管线。
+    /// </summary>
+    private void ApplyImportPui(ImportPuiMessage message)
+    {
+        try
+        {
+            var json = File.ReadAllText(message.Path, Encoding.UTF8);
+            var render = Inbound.ParsePui(json);
+            HostLog.Write($"[pui] import {message.Path} nodes={render.Nodes.Count} root={render.Root}");
+            Handle(render);
+            // 只有根节点真的落地了才回报清单；render 失败时它自己已经发了 error
+            if (_contexts.TryGetValue(render.Session, out var ctx)
+                && ctx.Renderer.TryGetElement(render.Root, out _))
+            {
+                Send(Outbound.PuiImported(
+                    message.Path, render.Session, render.Root, render.Nodes,
+                    render.Callbacks ?? new List<string>()));
+            }
+        }
+        catch (Exception ex)
+        {
+            HostLog.Write(ex, $"[pui] 导入失败: {message.Path}");
+            Send(Outbound.Error("pui-import-failed", $"导入 .pui 失败: {ex.Message}", null));
         }
     }
 

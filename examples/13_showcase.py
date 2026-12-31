@@ -270,14 +270,16 @@ def page_layout(parent: ui.Widget) -> None:
     ui.Viewbox(parent, max_width=320)
     ui.Label(parent, "（Viewbox 已创建，可包内容做等比缩放）")
 
-    ui.Label(parent, "TwoPaneView / RelativePanel / RefreshContainer", font_size=16, weight="semibold")
-    ui.Label(parent, "以下三个容器只验证可创建、可挂子控件：", font_size=12, foreground="#8A8A8A")
+    ui.Label(parent, "TwoPaneView / RefreshContainer / RelativePanel", font_size=16, weight="semibold")
+    ui.Label(parent, "RelativePanel 演示面板对齐与兄弟引用：", font_size=12, foreground="#8A8A8A")
     two = ui.TwoPaneView(parent)
     ui.Label(two, "TwoPaneView（子控件进 Pane1）")
-    rel = ui.RelativePanel(parent)
-    ui.Label(rel, "RelativePanel（附加属性未开放，按默认叠放）")
     refresh = ui.RefreshContainer(parent)
     ui.Label(refresh, "RefreshContainer 内的内容")
+    rel = ui.RelativePanel(parent, height=110, background="#EEF4FA")
+    anchor = ui.Label(rel, "锚点", align_left_with_panel=True, align_top_with_panel=True)
+    ui.Label(rel, "锚点下方并左对齐", below=anchor, align_left_with=anchor)
+    ui.Label(rel, "右下角", align_right_with_panel=True, align_bottom_with_panel=True)
 
 
 def page_binding(parent: ui.Widget) -> None:

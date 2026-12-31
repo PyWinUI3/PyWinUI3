@@ -41,6 +41,14 @@ internal sealed class FormRenderer
     private readonly Dictionary<string, NodeSpec> _specs = new();
     private readonly Dictionary<string, string> _parentOf = new();
 
+    /// <summary>
+    /// RelativePanel 引用型附加属性的待解析表：子节点 id → {属性名 → 目标节点 id}。
+    /// 属性应用时目标节点可能还没创建，整棵树组装完后才解析成 FrameworkElement。
+    /// </summary>
+    private readonly Dictionary<string, Dictionary<string, string>> _relativeRefs =
+        new(StringComparer.Ordinal);
+    private readonly HashSet<string> _warnedRelativeRefs = new(StringComparer.Ordinal);
+
     // QSS 状态与上一次落地的样式属性。用于伪状态切换和样式表热更新时清掉旧规则。
     private readonly HashSet<string> _hoveredNodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pressedNodes = new(StringComparer.Ordinal);
@@ -333,6 +341,9 @@ internal sealed class FormRenderer
         }
 
         HostLog.Write("[render] tree ok");
+
+        // 整棵树已就位，此时才能解析 RelativePanel 的兄弟节点引用
+        ResolveRelativeRefs();
 
         // 第四步：挂事件。放在最后，避免组装过程中的中间状态触发回调。
         foreach (var spec in message.Nodes)
@@ -1404,6 +1415,8 @@ internal sealed class FormRenderer
         _pressedNodes.Clear();
         _styleWatchedNodes.Clear();
         _lastStyleProps.Clear();
+        _relativeRefs.Clear();
+        _warnedRelativeRefs.Clear();
 
         // 刻意不清空 Content：旧内容（加载圈，或上一版界面）留到新树建好再整体替换。
         // 提前清空的话，建树那几百毫秒里窗口会是一片空白，比割裂感更难受。
@@ -1505,6 +1518,9 @@ internal sealed class FormRenderer
                 _error("internal", $"patch 操作 {op.Kind} 失败: {ex.Message}", op.Id);
             }
         }
+
+        // 新增节点或改了引用属性后，补解析之前悬空的 RelativePanel 引用
+        ResolveRelativeRefs();
     }
 
     private void ApplySet(PatchOp op)
@@ -1724,6 +1740,7 @@ internal sealed class FormRenderer
             }
         }
 
+        ResolveRelativeRefs();
         return true;
     }
 
@@ -1764,6 +1781,17 @@ internal sealed class FormRenderer
             _nodes.Remove(id);
             _specs.Remove(id);
             _parentOf.Remove(id);
+            _relativeRefs.Remove(id);
+        }
+
+        // 如果有别的节点引用了被删掉的节点，清掉悬空记录，避免重建后误挂到新节点上
+        foreach (var refs in _relativeRefs.Values)
+        {
+            foreach (var key in refs.Where(kv => doomed.Contains(kv.Value))
+                         .Select(kv => kv.Key).ToList())
+            {
+                refs.Remove(key);
+            }
         }
     }
 
@@ -2046,6 +2074,42 @@ internal sealed class FormRenderer
             }
 
             _applier.Apply(nodeId, element, effective);
+
+            // RelativePanel 的 16 个附加属性：布尔型立即落地；引用型登记到
+            // _relativeRefs，等整棵树组装完后统一解析（目标可能还没创建）。
+            foreach (var pair in effective)
+            {
+                if (!RelativePanelSupport.IsKey(pair.Key))
+                {
+                    continue;
+                }
+
+                if (RelativePanelSupport.IsRefKey(pair.Key))
+                {
+                    var targetId = ValueParsers.AsString(pair.Value);
+                    if (string.IsNullOrEmpty(targetId))
+                    {
+                        RelativePanelSupport.ResetOne(element, pair.Key);
+                        if (_relativeRefs.TryGetValue(nodeId, out var oldRefs))
+                        {
+                            oldRefs.Remove(pair.Key);
+                        }
+                    }
+                    else
+                    {
+                        if (!_relativeRefs.TryGetValue(nodeId, out var refs))
+                        {
+                            refs = new Dictionary<string, string>(StringComparer.Ordinal);
+                            _relativeRefs[nodeId] = refs;
+                        }
+                        refs[pair.Key] = targetId;
+                    }
+                }
+                else
+                {
+                    RelativePanelSupport.ApplyBool(element, pair.Key, pair.Value, _warn);
+                }
+            }
         }
         finally
         {
@@ -2053,6 +2117,64 @@ internal sealed class FormRenderer
         }
 
         _lastStyleProps[nodeId] = styleProps;
+    }
+
+    /// <summary>
+    /// 把待解析的 RelativePanel 引用型附加属性落到真实元素上。
+    /// 在 render / patch / 模板实例化的整棵树组装完成后调用；解析成功的条目会移除，
+    /// 目标尚不存在的留到后续 patch 补上（告警去重，不刷屏）。
+    /// </summary>
+    private void ResolveRelativeRefs()
+    {
+        if (_relativeRefs.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var (nodeId, refs) in _relativeRefs.ToList())
+        {
+            if (!_nodes.TryGetValue(nodeId, out var element))
+            {
+                continue;
+            }
+
+            foreach (var (key, targetId) in refs.ToList())
+            {
+                if (!_nodes.TryGetValue(targetId, out var target))
+                {
+                    var warnKey = $"{nodeId}|{key}|{targetId}";
+                    if (_warnedRelativeRefs.Add(warnKey))
+                    {
+                        _warn($"RelativePanel 属性 \"{key}\" 引用的节点 {targetId} 不存在");
+                    }
+                    continue;
+                }
+
+                if (!_parentOf.TryGetValue(nodeId, out var parentId)
+                    || !_parentOf.TryGetValue(targetId, out var targetParentId)
+                    || parentId != targetParentId
+                    || !_nodes.TryGetValue(parentId, out var parentElement)
+                    || parentElement is not RelativePanel)
+                {
+                    var warnKey = $"{nodeId}|{key}|{targetId}";
+                    if (_warnedRelativeRefs.Add(warnKey))
+                    {
+                        _warn($"RelativePanel 属性 \"{key}\" 的目标必须和当前节点同属一个 RelativePanel");
+                    }
+                    continue;
+                }
+
+                RelativePanelSupport.ApplyRef(element, key, target);
+                _warnedRelativeRefs.Remove($"{nodeId}|{key}|{targetId}");
+                refs.Remove(key);
+                _warnedRelativeRefs.Remove($"{nodeId}|{key}|{targetId}");
+            }
+
+            if (refs.Count == 0)
+            {
+                _relativeRefs.Remove(nodeId);
+            }
+        }
     }
 
     private JsonObject ComputeStyleProps(string nodeId)

@@ -148,6 +148,34 @@ class TestExtendedProps(unittest.TestCase):
         box._collect_specs(specs)
         self.assertEqual(specs[0]["type"], "BorderBox")
 
+    def test_relative_panel_attached_props(self):
+        """16 个附加属性都按 camelCase 下发，Widget 引用转成节点 id。"""
+        panel = ui.RelativePanel(self.win, height=160)
+        anchor = ui.Label(
+            panel, "锚点",
+            align_left_with_panel=True, align_top_with_panel=True,
+        )
+        child = ui.Label(
+            panel, "下方", below=anchor, align_left_with=anchor,
+            align_horizontal_center_with_panel=False,
+            align_vertical_center_with_panel=False,
+            align_right_with_panel=False, align_bottom_with_panel=False,
+            above=None, left_of=None, right_of=None,
+            align_right_with=None, align_top_with=None, align_bottom_with=None,
+            align_horizontal_center_with=None, align_vertical_center_with=None,
+        )
+        self.assertEqual(child._props["below"], anchor._id)
+        self.assertEqual(child._props["alignLeftWith"], anchor._id)
+        self.assertIs(anchor._props["alignLeftWithPanel"], True)
+        self.assertIs(anchor._props["alignTopWithPanel"], True)
+        self.assertIs(child._props["alignBottomWithPanel"], False)
+        self.assertIsNone(child._props["above"])
+        specs: list[dict] = []
+        panel._collect_specs(specs)
+        by_id = {s["id"]: s for s in specs}
+        self.assertEqual(by_id[child._id]["props"]["below"], anchor._id)
+        self.assertEqual(by_id[anchor._id]["props"]["alignLeftWithPanel"], True)
+
 
 class TestNewConveniences(unittest.TestCase):
     def setUp(self):

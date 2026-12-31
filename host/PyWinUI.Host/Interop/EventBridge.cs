@@ -351,6 +351,18 @@ internal sealed class EventBridge
             case "openChanged":
                 break;
 
+            // 标题栏事件由 Session / FormRenderer 直接发给根节点，不经过这里的订阅。
+            // on_more_menu_click() 等方法会把事件名写进根节点 events，认下名字，
+            // 免得刷一条误导性的「未知事件」告警。
+            case "closeRequested":
+            case "maximizeRequested":
+            case "returnRequested":
+            case "moreRequested":
+            case "moreMenuClick":
+            case "textInputChanged":
+            case "textInputSubmitted":
+                break;
+
             default:
                 if (!ExtendedEvents.TryBind(element, nodeId, eventName, Raise, _resolveId, _resolveOwner))
                 {

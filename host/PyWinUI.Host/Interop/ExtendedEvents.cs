@@ -176,6 +176,22 @@ internal static class ExtendedEvents
 
                 return false;
 
+            case "cellEdit":
+                if (element is CustomTableView editTable)
+                {
+                    editTable.CellEdit += (row, col, key, value, oldValue) => Post(new JsonObject
+                    {
+                        ["row"] = row,
+                        ["col"] = col,
+                        ["key"] = key,
+                        ["value"] = value,
+                        ["oldValue"] = oldValue,
+                    });
+                    return true;
+                }
+
+                return false;
+
             case "selectedDatesChanged":
                 if (element is CalendarView calendarView)
                 {

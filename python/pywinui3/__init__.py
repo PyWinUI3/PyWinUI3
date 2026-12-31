@@ -113,7 +113,7 @@ from .widgets import (
 from .window import Window
 from .templates import TNode, Template, TemplateInstance
 
-__version__ = "1.0.4"
+__version__ = "1.0.5"
 
 
 def set_stylesheet(text: str | None) -> None:
@@ -131,6 +131,31 @@ def set_stylesheet(text: str | None) -> None:
     传 ``None`` 或空串清空。显式传给控件的属性优先于样式表。
     """
     App.default().set_stylesheet(text)
+
+
+def bind_pui(name: str, func: Callable[..., Any]) -> None:
+    """按名挂接 ``.pui`` 顶层 ``callbacks`` 声明的回调。
+
+    ::
+
+        ui.bind_pui("on_save", lambda e: print("saved"))
+        ui.import_pui("main.pui")
+
+    导入后回调名与 ``callbacks`` 双向核对，少挂或多挂都会报 warning。
+    """
+    App.default().bind_pui(name, func)
+
+
+def import_pui(path: str) -> None:
+    """把 ``.pui`` 文件作为界面导入宿主。
+
+    Python 端只把路径转成绝对路径传给宿主，不解析文件内容；文件读取、
+    结构解析与渲染全在 C# 宿主完成。``mainloop()`` 之前调用会缓存，
+    等宿主启动后发出::
+
+        ui.import_pui("ui/main.pui")
+    """
+    App.default().import_pui(path)
 
 
 def dialog(title: str, message: str, kind: str = "info") -> None:
@@ -340,6 +365,8 @@ __all__ = [
     # 其他
     "Event",
     "set_stylesheet",
+    "bind_pui",
+    "import_pui",
     "dialog",
     "messagebox",
     "input_dialog",

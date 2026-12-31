@@ -387,4 +387,47 @@ public sealed class InboundTests
         Assert.Equal("later", (string?)args["added"]);
         Assert.Equal(7, (int?)args["nested"]!["v"]);
     }
+
+    [Fact]
+    public void Parse_ImportPui_KeepsAbsolutePath()
+    {
+        var msg = Assert.IsType<ImportPuiMessage>(Inbound.Parse(
+            """{"op":"importPui","path":"C:\\ui\\main.pui"}"""));
+        Assert.Equal(@"C:\ui\main.pui", msg.Path);
+    }
+
+    [Fact]
+    public void ParsePui_DefaultsRevAndSession()
+    {
+        var render = Inbound.ParsePui("""
+            {
+              "window": {"title": "PUI", "width": 640, "height": 420},
+              "root": "n0",
+              "nodes": [{"id": "n0", "type": "Column", "children": ["n1"]},
+                        {"id": "n1", "type": "Label", "props": {"text": "hi"}}]
+            }
+            """);
+        Assert.Equal(1, render.Rev);
+        Assert.Equal("main", render.Session);
+        Assert.Equal("n0", render.Root);
+        Assert.Equal(2, render.Nodes.Count);
+        Assert.Equal("PUI", render.Window.Title);
+        Assert.Equal("hi", (string?)render.Nodes[1].Props?["text"]);
+        Assert.Empty(render.Callbacks!);
+    }
+
+    [Fact]
+    public void ParsePui_ParsesCallbacksAndNodeEvents()
+    {
+        var render = Inbound.ParsePui("""
+            {
+              "window": {"title": "PUI"},
+              "callbacks": ["on_hello", "on_exit"],
+              "root": "n0",
+              "nodes": [{"id": "n0", "type": "Button", "events": {"click": "on_hello"}}]
+            }
+            """);
+        Assert.Equal(new[] { "on_hello", "on_exit" }, render.Callbacks);
+        Assert.Equal("on_hello", render.Nodes[0].Events!["click"]);
+    }
 }

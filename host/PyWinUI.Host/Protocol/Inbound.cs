@@ -24,6 +24,15 @@ public sealed record RenderMessage : InboundMessage
 
     /// <summary>扁平节点列表，父子关系由 NodeSpec.Children 表达。</summary>
     public required List<NodeSpec> Nodes { get; init; }
+
+    /// <summary>.pui 顶层声明的回调名清单；仅静态文件导入时使用。</summary>
+    public List<string>? Callbacks { get; init; }
+}
+
+/// <summary>从 stdin 导入 .pui 文件作为界面。path 由 Python 端转成绝对路径，宿主直接读文件。</summary>
+public sealed record ImportPuiMessage : InboundMessage
+{
+    public required string Path { get; init; }
 }
 
 public sealed record PatchMessage : InboundMessage
@@ -248,6 +257,7 @@ public static class Inbound
             {
                 "hello" => ParseHello(root),
                 "render" => ParseRender(root),
+                "importPui" => ParseImportPui(root),
                 "patch" => ParsePatch(root),
                 "invoke" => ParseInvoke(root),
                 "query" => ParseQuery(root),
@@ -278,6 +288,49 @@ public static class Inbound
         Protocol = (int)RequireLong(e, "protocol"),
         Client = RequireString(e, "client"),
         Pid = (int?)TryLong(e, "pid"),
+    };
+
+    /// <summary>
+    /// 解析 .pui 文件里的静态界面描述。格式与 render 消息一致，
+    /// 但 rev / session 可省略（静态文件不需要版本号和会话路由）。
+    /// </summary>
+    public static RenderMessage ParsePui(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var e = doc.RootElement;
+        if (e.ValueKind != JsonValueKind.Object)
+        {
+            throw new ProtocolException("bad-protocol", ".pui 根节点必须是 JSON 对象", null);
+        }
+
+        var nodesElement = RequireArray(e, "nodes");
+        var nodes = new List<NodeSpec>(nodesElement.GetArrayLength());
+        foreach (var n in nodesElement.EnumerateArray())
+            nodes.Add(ParseNode(n));
+
+        return new RenderMessage
+        {
+            Session = e.TryGetProperty("session", out var s)
+                && s.ValueKind == JsonValueKind.String
+                ? s.GetString() ?? "main"
+                : "main",
+            Rev = e.TryGetProperty("rev", out var r)
+                && r.ValueKind == JsonValueKind.Number
+                ? r.GetInt64()
+                : 1,
+            Window = ParseWindow(RequireElement(e, "window")),
+            Root = RequireString(e, "root"),
+            Nodes = nodes,
+            Callbacks = e.TryGetProperty("callbacks", out var c)
+                && c.ValueKind == JsonValueKind.Array
+                ? c.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList()
+                : new List<string>(),
+        };
+    }
+
+    private static ImportPuiMessage ParseImportPui(JsonElement e) => new()
+    {
+        Path = RequireString(e, "path"),
     };
 
     private static RenderMessage ParseRender(JsonElement e)

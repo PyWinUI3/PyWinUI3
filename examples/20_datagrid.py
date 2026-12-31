@@ -9,6 +9,8 @@
 - ``rows`` 是字典列表，键名对应列的 key；值转成字符串显示。
 - ``grid.set_rows(...)`` 可在运行期替换全部行。
 - 表格自带排序 / 列宽拖拽 / 单元格选择（宿主自绘能力）。
+- ``editable=True`` 开启可编辑模式：双击单元格进入透明编辑框，Enter/失焦提交、
+  Esc 取消，提交通过 ``on_cell_edit`` 回传行号/列键/新值。
 """
 
 from __future__ import annotations
@@ -108,7 +110,7 @@ def main() -> None:
     ui.Label(col, "DataGrid（宿主自绘）", font_size=20, weight="semibold")
     ui.Label(
         col,
-        "表头可拖拽调宽、点击排序；单元格可选中复制。下面按钮替换全部行。",
+        "表头可拖拽调宽、点击排序；单元格可选中，双击可编辑（Enter 提交 / Esc 取消）。下面按钮替换全部行。",
         font_size=12,
         foreground="#8A8A8A",
     )
@@ -128,7 +130,13 @@ def main() -> None:
         {"姓名": "钱七", "city": "杭州", "age": "30"},
     ]
 
-    grid = ui.DataGrid(col, columns=columns, rows=rows_a, height=240)
+    grid = ui.DataGrid(col, columns=columns, rows=rows_a, height=240, editable=True)
+    edit_label = ui.Label(col, "编辑事件：双击单元格试试", font_size=12, foreground="#0078D4")
+
+    def on_cell_edit(e) -> None:
+        d = e.data
+        edit_label.configure(
+            text=f"第 {d['row']} 行 {d['key']}：{d['oldValue']} → {d['value']}")
 
     state = {"a": True}
 
@@ -152,6 +160,7 @@ def main() -> None:
     row = ui.Row(col, spacing=8)
     ui.Button(row, "显示选中", command=show_selection, width=110)
     ui.Button(row, "选中首行", command=select_first_row, width=110)
+    grid.on_cell_edit(on_cell_edit)
     ui.Button(row, "清空选中", command=grid.clear_selection, width=110)
 
     win.mainloop()

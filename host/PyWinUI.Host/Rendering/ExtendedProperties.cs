@@ -699,6 +699,13 @@ internal static class ExtendedProperties
                     return true;
                 }
                 return false;
+            case "editable":
+                if (e is CustomTableView editView && ValueParsers.AsBool(v) is { } allowEdit)
+                {
+                    editView.Editable = allowEdit;
+                    return true;
+                }
+                return false;
             case "selectedIndex":
                 return ApplyExtendedSelectedIndex(e, v);
             case "min":

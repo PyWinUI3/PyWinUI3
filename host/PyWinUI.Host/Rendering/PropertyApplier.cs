@@ -83,6 +83,21 @@ internal sealed class PropertyApplier
         {
             try
             {
+                // null 表示「把这个属性清回默认值」（patch 里删属性时设计器会发 null）。
+                // ResetOne 只管自己认识的依赖属性；text 这类由原应用链处理（null -> 空串）。
+                if (pair.Value is null && CanReset(pair.Key))
+                {
+                    ResetOne(element, pair.Key);
+                    continue;
+                }
+
+                // RelativePanel 的附加属性由 FormRenderer 统一处理：
+                // 引用型属性要等整棵树组装完才能解析，避免前向引用和中途挂载出错。
+                if (RelativePanelSupport.IsKey(pair.Key))
+                {
+                    continue;
+                }
+
                 // 扩展控件/新增属性优先；返回 false 的交回下面原有的 switch
                 if (ExtendedProperties.TryApply(element, pair.Key, pair.Value, _warn))
                 {
@@ -129,8 +144,22 @@ internal sealed class PropertyApplier
         }
     }
 
+    private static bool CanReset(string key) => key is
+        "width" or "height" or "minWidth" or "minHeight" or "maxWidth" or "maxHeight" or
+        "margin" or "hAlign" or "vAlign" or "visible" or "opacity" or
+        "background" or "foreground" or "borderColor" or "borderWidth" or
+        "cornerRadius" or "padding" or "fontSize" or "fontFamily" or
+        "weight" or "italic" or "textAlign" or "enabled" ||
+        RelativePanelSupport.IsKey(key);
+
     private static void ResetOne(FrameworkElement element, string key)
     {
+        if (RelativePanelSupport.IsKey(key))
+        {
+            RelativePanelSupport.ResetOne(element, key);
+            return;
+        }
+
         void Clear(DependencyProperty property)
         {
             try { element.ClearValue(property); }
