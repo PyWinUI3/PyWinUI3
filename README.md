@@ -109,16 +109,24 @@ win.mainloop()
 
 ### 安装
 
-从 Release 安装（推荐）：
+从 PyPI 安装（推荐）：
+
+```powershell
+pip install uniiewinui3
+```
+
+pip 会按当前架构自动选择 `win_amd64` / `win_arm64` 的 wheel。
+
+从 GitHub Release 安装（备用 / 离线）：
 
 ```powershell
 pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
 ```
 
-> 如果您的网络环境难以访问 Github，我们建议您进入我们的加速站
+> 如果您的网络环境难以访问 PyPI 或 GitHub，可以进入我们的加速站
 > [pywinui3.cc.cd](https://pywinui3.cc.cd) 手动下载 `.whl` 预编译包安装。
 
-ARM64 设备把 `win_amd64` 换成 `win_arm64`。包**尚未发布到 PyPI**，PyPI 发行名定为 `uniiewinui3`（原 `pywinui3` 已被他人占用）。wheel 的平台标签在 CI
+ARM64 设备把 Release 链接里的 `win_amd64` 换成 `win_arm64`。wheel 的平台标签在 CI
 里会用 `tools/verify_wheel.py` 校验内部宿主 exe 的 PE 架构，杜绝贴错标签。
 
 > Python 包名是 **`uniiewinui3`**（带 3），导入写作 `import uniiewinui3 as ui`；
