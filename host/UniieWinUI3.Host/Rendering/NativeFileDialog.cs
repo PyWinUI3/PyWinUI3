@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniieWinUI3.Host;
 using System.Text;
 
 namespace UniieWinUI3.Host.Rendering;
@@ -201,7 +202,7 @@ internal static class NativeFileDialog
                 {
                     return FileDialogOutcome.Cancelled;
                 }
-                throw new IOException($"comdlg32 文件对话框失败: 0x{err:X8}");
+                throw new IOException(L.Fmt("comdlg32 文件对话框失败: 0x{0:X8}", err));
             }
 
             var parts = new List<string>();
@@ -256,7 +257,7 @@ internal static class NativeFileDialog
         var specs = ParseFilter(filter);
         if (specs.Length == 0)
         {
-            return "所有文件\0*.*\0\0";
+            return L.Get("所有文件\0*.*\0\0");
         }
 
         var sb = new StringBuilder();

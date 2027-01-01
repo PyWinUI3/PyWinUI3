@@ -1,4 +1,5 @@
 using System.IO;
+using UniieWinUI3.Host;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml.Media;
@@ -122,7 +123,7 @@ internal static class WindowIcon
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[icon] 取 imageres.dll 默认图标失败: {ex.Message}");
+            HostLog.Write(L.Fmt("[icon] 取 imageres.dll 默认图标失败: {0}", ex.Message));
             return IntPtr.Zero;
         }
     }
@@ -228,7 +229,7 @@ internal static class WindowIcon
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[icon] 读取窗口图标失败: {ex.Message}");
+            HostLog.Write(L.Fmt("[icon] 读取窗口图标失败: {0}", ex.Message));
             return null;
         }
         finally
@@ -390,7 +391,7 @@ internal static class WindowIcon
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[icon] 取系统图标 \"{icon}\" 失败: {ex.Message}");
+            HostLog.Write(L.Fmt("[icon] 取系统图标 \"{0}\" 失败: {1}", icon, ex.Message));
             return null;
         }
         finally

@@ -1,4 +1,5 @@
 using System.IO;
+using UniieWinUI3.Host;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using Microsoft.UI.Windowing;
@@ -59,7 +60,7 @@ internal sealed class ColorDialogWindow
         _original = initial;
         _onConfirm = onConfirm;
 
-        _window = new Window { Title = "编辑颜色" };
+        _window = new Window { Title = L.Get("编辑颜色") };
         _window.Closed += (_, _) => Closed?.Invoke();
 
         var appWindow = _window.AppWindow;
@@ -141,7 +142,7 @@ internal sealed class ColorDialogWindow
     {
         var canvas = new Canvas { Width = 527, Height = 402 };
 
-        AddText(canvas, "基本颜色(B):", 8, 16, 12);
+        AddText(canvas, L.Get("基本颜色(B):"), 8, 16, 12);
         for (var i = 0; i < BasicColors.Length; i++)
         {
             var cell = MakeSwatch(ParseHex(BasicColors[i]), isCustom: false, index: -1);
@@ -150,7 +151,7 @@ internal sealed class ColorDialogWindow
             canvas.Children.Add(cell);
         }
 
-        AddText(canvas, "自定义颜色(C):", 8, 232, 12);
+        AddText(canvas, L.Get("自定义颜色(C):"), 8, 232, 12);
         for (var i = 0; i < CustomSlots; i++)
         {
             var cell = MakeSwatch(Microsoft.UI.Colors.White, isCustom: true, index: i);
@@ -162,7 +163,7 @@ internal sealed class ColorDialogWindow
 
         var specButton = new Button
         {
-            Content = "规定自定义颜色(D) >>",
+            Content = L.Get("规定自定义颜色(D) >>"),
             IsEnabled = false,
             Width = 231,
             Height = 22,
@@ -189,7 +190,7 @@ internal sealed class ColorDialogWindow
         Canvas.SetTop(_preview, 275);
         canvas.Children.Add(_preview);
 
-        AddText(canvas, "颜色|纯色(O)", 271, 340, 9);
+        AddText(canvas, L.Get("颜色|纯色(O)"), 271, 340, 9);
 
         _hueBox = MakeNumberBox();
         _satBox = MakeNumberBox();
@@ -199,12 +200,12 @@ internal sealed class ColorDialogWindow
         _blueBox = MakeNumberBox();
 
         // 标签右对齐到框左缘：左列 399、右列 476
-        AddLabeledBox(canvas, "色调(E):", _hueBox, 399, 275);
-        AddLabeledBox(canvas, "红(R):", _redBox, 476, 275);
-        AddLabeledBox(canvas, "饱和度(S):", _satBox, 399, 304);
-        AddLabeledBox(canvas, "绿(G):", _greenBox, 476, 304);
-        AddLabeledBox(canvas, "亮度(L):", _lumBox, 399, 334);
-        AddLabeledBox(canvas, "蓝(U):", _blueBox, 476, 334);
+        AddLabeledBox(canvas, L.Get("色调(E):"), _hueBox, 399, 275);
+        AddLabeledBox(canvas, L.Get("红(R):"), _redBox, 476, 275);
+        AddLabeledBox(canvas, L.Get("饱和度(S):"), _satBox, 399, 304);
+        AddLabeledBox(canvas, L.Get("绿(G):"), _greenBox, 476, 304);
+        AddLabeledBox(canvas, L.Get("亮度(L):"), _lumBox, 399, 334);
+        AddLabeledBox(canvas, L.Get("蓝(U):"), _blueBox, 476, 334);
 
         _hueBox.TextChanged += (_, _) => ApplyFromNumbers(changed: "h");
         _satBox.TextChanged += (_, _) => ApplyFromNumbers(changed: "s");
@@ -215,7 +216,7 @@ internal sealed class ColorDialogWindow
 
         var addCustom = new Button
         {
-            Content = "添加到自定义颜色(A)",
+            Content = L.Get("添加到自定义颜色(A)"),
             Width = 246,
             Height = 26,
             FontSize = 12,
@@ -229,7 +230,7 @@ internal sealed class ColorDialogWindow
 
         var okButton = new Button
         {
-            Content = "确定",
+            Content = L.Get("确定"),
             Width = 74,
             Height = 24,
             FontSize = 12,
@@ -248,7 +249,7 @@ internal sealed class ColorDialogWindow
 
         var cancelButton = new Button
         {
-            Content = "取消",
+            Content = L.Get("取消"),
             Width = 74,
             Height = 24,
             FontSize = 12,

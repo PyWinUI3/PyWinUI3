@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -65,7 +66,7 @@ internal sealed class EventBridge
             }
             catch (Exception ex)
             {
-                _warn($"节点 {nodeId}: 事件 \"{eventName}\" 绑定失败: {ex.Message}");
+                _warn(L.Fmt("节点 {0}: 事件 \"{1}\" 绑定失败: {2}", nodeId, eventName, ex.Message));
             }
         }
     }
@@ -123,13 +124,13 @@ internal sealed class EventBridge
                     break;
 
                 default:
-                    _warn($"节点 {nodeId}: 窗口没有事件 \"{eventName}\"");
+                    _warn(L.Fmt("节点 {0}: 窗口没有事件 \"{1}\"", nodeId, eventName));
                     break;
             }
         }
         catch (Exception ex)
         {
-            _warn($"节点 {nodeId}: 窗口事件 \"{eventName}\" 绑定失败: {ex.Message}");
+            _warn(L.Fmt("节点 {0}: 窗口事件 \"{1}\" 绑定失败: {2}", nodeId, eventName, ex.Message));
         }
     }
 
@@ -180,7 +181,7 @@ internal sealed class EventBridge
                     default:
                         if (!ExtendedEvents.TryBindClick(element, Raise))
                         {
-                            _warn($"节点 {nodeId}: {element.GetType().Name} 没有 click 事件");
+                            _warn(L.Fmt("节点 {0}: {1} 没有 click 事件", nodeId, element.GetType().Name));
                         }
                         break;
                 }
@@ -222,7 +223,7 @@ internal sealed class EventBridge
                         break;
 
                     default:
-                        _warn($"节点 {nodeId}: {element.GetType().Name} 没有 submit 事件");
+                        _warn(L.Fmt("节点 {0}: {1} 没有 submit 事件", nodeId, element.GetType().Name));
                         break;
                 }
 
@@ -304,7 +305,7 @@ internal sealed class EventBridge
             default:
                 if (!ExtendedEvents.TryBind(element, nodeId, eventName, Raise, _resolveId, _resolveOwner))
                 {
-                    _warn($"节点 {nodeId}: 未知事件 \"{eventName}\"");
+                    _warn(L.Fmt("节点 {0}: 未知事件 \"{1}\"", nodeId, eventName));
                 }
                 break;
         }
@@ -385,7 +386,7 @@ internal sealed class EventBridge
             default:
                 if (!ExtendedEvents.TryBindChange(element, raise))
                 {
-                    _warn($"节点 {nodeId}: {element.GetType().Name} 没有 change 事件");
+                    _warn(L.Fmt("节点 {0}: {1} 没有 change 事件", nodeId, element.GetType().Name));
                 }
                 break;
         }
@@ -409,7 +410,7 @@ internal sealed class EventBridge
             default:
                 if (!ExtendedEvents.TryBindSelectionChanged(element, raise))
                 {
-                    _warn($"节点 {nodeId}: {element.GetType().Name} 没有 selectionChanged 事件");
+                    _warn(L.Fmt("节点 {0}: {1} 没有 selectionChanged 事件", nodeId, element.GetType().Name));
                 }
                 break;
         }
@@ -479,7 +480,7 @@ internal sealed class EventBridge
                 break;
 
             default:
-                _warn($"节点 {nodeId}: 未知指针事件 \"{eventName}\"");
+                _warn(L.Fmt("节点 {0}: 未知指针事件 \"{1}\"", nodeId, eventName));
                 break;
         }
     }
@@ -506,7 +507,7 @@ internal sealed class EventBridge
     {
         if (element is not MediaPlayerElement media)
         {
-            _warn($"节点 {nodeId}: {element.GetType().Name} 没有 {eventName} 事件");
+            _warn(L.Fmt("节点 {0}: {1} 没有 {2} 事件", nodeId, element.GetType().Name, eventName));
             return;
         }
 

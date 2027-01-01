@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using UniieWinUI3.Host;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Xml.Linq;
@@ -66,7 +67,7 @@ internal static class SvgSupport
         {
             holder.Error = ex.Message;
             holder.PendingXml = null;
-            warn($"SVG 解析失败: {ex.Message}");
+            warn(L.Fmt("SVG 解析失败: {0}", ex.Message));
         }
     }
 
@@ -128,7 +129,7 @@ internal static class SvgSupport
             var comma = text.IndexOf(',');
             if (comma < 0)
             {
-                throw new FormatException("data URI 缺少逗号");
+                throw new FormatException(L.Get("data URI 缺少逗号"));
             }
             var meta = text[..comma];
             var payload = text[(comma + 1)..];
@@ -144,7 +145,7 @@ internal static class SvgSupport
             : System.IO.Path.GetFullPath(text);
         if (!System.IO.File.Exists(full))
         {
-            throw new System.IO.FileNotFoundException("SVG 文件不存在", full);
+            throw new System.IO.FileNotFoundException(L.Get("SVG 文件不存在"), full);
         }
         return System.IO.File.ReadAllText(full, Encoding.UTF8);
     }
@@ -199,7 +200,7 @@ internal static class SvgSupport
                 if (holder.FailedXml != pending)
                 {
                     holder.FailedXml = pending;
-                    holder.Warn?.Invoke($"SVG 解析失败: {ex.Message}");
+                    holder.Warn?.Invoke(L.Fmt("SVG 解析失败: {0}", ex.Message));
                 }
             }
         }

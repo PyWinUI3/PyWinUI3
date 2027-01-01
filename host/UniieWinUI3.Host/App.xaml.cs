@@ -48,7 +48,7 @@ public sealed partial class HostApp : Application
 
         _window = new Window
         {
-            Title = _silent ? "应用" : "正在加载",
+            Title = _silent ? L.Get("应用") : L.Get("正在加载"),
         };
 
         if (_silent)
@@ -114,7 +114,7 @@ public sealed partial class HostApp : Application
             }
 
             HostLog.Write("[silent] watchdog timeout, showing failure view");
-            ShowStartupFailure(L10n.Get("宿主在预期时间内没有收到界面描述。"));
+            ShowStartupFailure(L10n.Get(L.Get("宿主在预期时间内没有收到界面描述。")));
         };
         _silentTimer.Start();
     }
@@ -134,11 +134,11 @@ public sealed partial class HostApp : Application
         }
 
         _windowShown = true;
-        _window.Title = L10n.Get("启动失败");
+        _window.Title = L10n.Get(L.Get("启动失败"));
         _window.Content = BuildErrorView(
-            L10n.Get("加载失败"),
+            L10n.Get(L.Get("加载失败")),
             string.IsNullOrWhiteSpace(detail)
-                ? L10n.Get("宿主与 Python 侧的连接在界面渲染前就断开了。")
+                ? L10n.Get(L.Get("宿主与 Python 侧的连接在界面渲染前就断开了。"))
                 : detail!);
         CenterWindow();
         _window.Activate();
@@ -254,7 +254,7 @@ public sealed partial class HostApp : Application
 
         var caption = new TextBlock
         {
-            Text = L10n.Get("正在加载环境..."),
+            Text = L10n.Get(L.Get("正在加载环境...")),
             FontSize = 14,
             HorizontalAlignment = HorizontalAlignment.Center,
             Opacity = 0.72,

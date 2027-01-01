@@ -18,113 +18,14 @@ from typing import Any
 LOCALES = ("zh-CN", "zh-HK", "zh-TW", "en-US", "en-GB")
 LANG_ENV = "UNIIEWINUI3_LANG"
 
-CATALOG: dict[str, dict[str, str]] = {
-    "正在加载环境...": {
-        "zh-CN": "正在加载环境...",
-        "zh-HK": "正在載入環境...",
-        "zh-TW": "正在載入環境...",
-        "en-US": "Loading environment...",
-        "en-GB": "Loading environment...",
-    },
-    "正在加载": {
-        "zh-CN": "正在加载",
-        "zh-HK": "正在載入",
-        "zh-TW": "正在載入",
-        "en-US": "Loading",
-        "en-GB": "Loading",
-    },
-    "加载失败": {
-        "zh-CN": "加载失败",
-        "zh-HK": "載入失敗",
-        "zh-TW": "載入失敗",
-        "en-US": "Failed to load",
-        "en-GB": "Failed to load",
-    },
-    "启动失败": {
-        "zh-CN": "启动失败",
-        "zh-HK": "啟動失敗",
-        "zh-TW": "啟動失敗",
-        "en-US": "Startup failed",
-        "en-GB": "Startup failed",
-    },
-    "应用": {
-        "zh-CN": "应用",
-        "zh-HK": "應用程式",
-        "zh-TW": "應用程式",
-        "en-US": "Application",
-        "en-GB": "Application",
-    },
-    "确定": {
-        "zh-CN": "确定",
-        "zh-HK": "確定",
-        "zh-TW": "確定",
-        "en-US": "OK",
-        "en-GB": "OK",
-    },
-    "取消": {
-        "zh-CN": "取消",
-        "zh-HK": "取消",
-        "zh-TW": "取消",
-        "en-US": "Cancel",
-        "en-GB": "Cancel",
-    },
-    "确认": {
-        "zh-CN": "确认",
-        "zh-HK": "確認",
-        "zh-TW": "確認",
-        "en-US": "Confirm",
-        "en-GB": "Confirm",
-    },
-    "提示": {
-        "zh-CN": "提示",
-        "zh-HK": "提示",
-        "zh-TW": "提示",
-        "en-US": "Notice",
-        "en-GB": "Notice",
-    },
-    "输入": {
-        "zh-CN": "输入",
-        "zh-HK": "輸入",
-        "zh-TW": "輸入",
-        "en-US": "Input",
-        "en-GB": "Input",
-    },
-    "用户取消": {
-        "zh-CN": "用户取消",
-        "zh-HK": "使用者取消",
-        "zh-TW": "使用者取消",
-        "en-US": "Cancelled by user",
-        "en-GB": "Cancelled by user",
-    },
-    "未知原因": {
-        "zh-CN": "未知原因",
-        "zh-HK": "未知原因",
-        "zh-TW": "未知原因",
-        "en-US": "Unknown reason",
-        "en-GB": "Unknown reason",
-    },
-    "未知错误": {
-        "zh-CN": "未知错误",
-        "zh-HK": "未知錯誤",
-        "zh-TW": "未知錯誤",
-        "en-US": "Unknown error",
-        "en-GB": "Unknown error",
-    },
-    "[uniiewinui3] 尚未安装宿主（UniieWinUI3.Host.exe）。\n  请运行以下命令从 GitHub Release 下载并安装宿主：\n  {cmd}": {
-        "zh-CN": "[uniiewinui3] 尚未安装宿主（UniieWinUI3.Host.exe）。\n  请运行以下命令从 GitHub Release 下载并安装宿主：\n  {cmd}",
-        "zh-HK": "[uniiewinui3] 尚未安裝宿主（UniieWinUI3.Host.exe）。\n  請執行以下命令從 GitHub Release 下載並安裝宿主：\n  {cmd}",
-        "zh-TW": "[uniiewinui3] 尚未安裝宿主（UniieWinUI3.Host.exe）。\n  請執行以下命令從 GitHub Release 下載並安裝宿主：\n  {cmd}",
-        "en-US": "[uniiewinui3] The host (UniieWinUI3.Host.exe) is not installed.\n  Run the following command to download and install it from GitHub Release:\n  {cmd}",
-        "en-GB": "[uniiewinui3] The host (UniieWinUI3.Host.exe) is not installed.\n  Run the following command to download and install it from GitHub Release:\n  {cmd}",
-    },
-}
+from .l10n_catalog import CATALOG
 
-_current = "zh-CN"
+_current = "en-US"
 
 def normalize_lang(raw: str | None) -> str:
     """把区域设置字符串归一到 LOCALES 之一。"""
     if not raw:
-        return "zh-CN"
+        return "en-US"
     tag = str(raw).strip().replace("_", "-")
     low = tag.lower()
     if low in ("zh-hk", "zh-mo", "zh-hant-hk"):
@@ -165,10 +66,7 @@ def tr(text: str, **kwargs: Any) -> str:
     result = entry.get(_current) if entry else None
     if not result:
         if entry:
-            if _current.startswith("zh"):
-                result = entry.get("zh-CN")
-            elif _current.startswith("en"):
-                result = entry.get("en-US") or entry.get("en-GB")
+            result = entry.get("en-US") or entry.get("en-GB") or entry.get("zh-CN")
         if not result:
             result = text
     if kwargs:

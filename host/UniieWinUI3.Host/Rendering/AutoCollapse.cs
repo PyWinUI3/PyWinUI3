@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using UniieWinUI3.Host;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
@@ -51,7 +52,7 @@ internal static class AutoCollapse
 
         if (expanded <= collapsed)
         {
-            warn($"autoCollapse 的展开宽度 {expanded} 必须大于收起宽度 {collapsed}");
+            warn(L.Fmt("autoCollapse 的展开宽度 {0} 必须大于收起宽度 {1}", expanded, collapsed));
             return;
         }
 

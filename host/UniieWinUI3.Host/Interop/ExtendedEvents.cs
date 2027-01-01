@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -631,7 +632,7 @@ internal static class ExtendedEvents
                     }
                     catch (Exception ex)
                     {
-                        HostLog.Write("[drop] 解析拖放内容失败: " + ex.Message);
+                        HostLog.Write(L.Get("[drop] 解析拖放内容失败: ") + ex.Message);
                     }
 
                     post(new JsonObject

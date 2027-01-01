@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using UniieWinUI3.Host;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -287,10 +288,10 @@ internal sealed class InputDialogWindow : Window
 
     private static (string Label, string Value)[] ButtonsFor(string buttons, string cancel)
     {
-        var ok = ("确定", "ok");
+        var ok = (L.Get("确定"), "ok");
         return buttons switch
         {
-            "okcancel" => new[] { ok, ("取消", cancel) },
+            "okcancel" => new[] { ok, (L.Get("取消"), cancel) },
             _ => new[] { ok },
         };
     }

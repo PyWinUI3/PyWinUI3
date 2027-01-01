@@ -20,6 +20,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 from typing import Any
 
@@ -40,19 +41,19 @@ class TNode:
         **kwargs: Any,
     ) -> None:
         if not id or not isinstance(id, str):
-            raise ValueError("模板节点 id 必须是非空字符串")
+            raise ValueError(tr("模板节点 id 必须是非空字符串"))
         self.id = id
         if isinstance(widget, str):
             self.type = widget
         else:
             self.type = getattr(widget, "_type", None)
             if self.type is None:
-                raise TypeError(f"{widget!r} 不是控件类或类型名")
+                raise TypeError(tr("{v0!r} 不是控件类或类型名", v0=widget))
         self.children = list(children) if children else None
         merged: dict[str, Any] = {}
         for p in props:
             if not isinstance(p, dict):
-                raise TypeError("TNode 的位置参数属性必须是 dict")
+                raise TypeError(tr("TNode 的位置参数属性必须是 dict"))
             merged.update(p)
         merged.update(kwargs)
         from .widgets import build_props
@@ -78,35 +79,35 @@ class Template:
         session: str = "main",
     ) -> None:
         if not name or not isinstance(name, str):
-            raise ValueError("模板名必须是非空字符串")
+            raise ValueError(tr("模板名必须是非空字符串"))
         if not nodes:
-            raise ValueError("模板至少要有一个节点")
+            raise ValueError(tr("模板至少要有一个节点"))
         self.name = name
         self.nodes: list[TNode] = list(nodes)
         self.session = session
 
         ids = [n.id for n in nodes]
         if len(ids) != len(set(ids)):
-            raise ValueError(f"模板 \"{name}\" 里有重复的局部 id")
+            raise ValueError(tr("模板 \"{v0}\" 里有重复的局部 id", v0=name))
 
         child_ids = {c for n in nodes for c in (n.children or [])}
         roots = [n.id for n in nodes if n.id not in child_ids]
         if root is None:
             if len(roots) != 1:
                 raise ValueError(
-                    f"模板 \"{name}\" 的根节点不唯一（{roots}），请显式指定 root="
+                    tr("模板 \"{v0}\" 的根节点不唯一（{v1}），请显式指定 root=", v0=name, v1=roots)
                 )
             self.root = roots[0]
         else:
             if root not in ids:
-                raise ValueError(f"模板 \"{name}\" 的 root={root!r} 不在节点列表里")
+                raise ValueError(tr("模板 \"{v0}\" 的 root={v1!r} 不在节点列表里", v0=name, v1=root))
             self.root = root
 
         # 校验 children 引用都存在
         for n in nodes:
             for c in n.children or []:
                 if c not in ids:
-                    raise ValueError(f"模板 \"{name}\" 的 {n.id} 引用了不存在的子节点 {c}")
+                    raise ValueError(tr("模板 \"{v0}\" 的 {v1} 引用了不存在的子节点 {v2}", v0=name, v1=n.id, v2=c))
 
         from .app import App
 
@@ -184,7 +185,7 @@ class Template:
         while True:
             remaining = None if deadline is None else deadline - time.monotonic()
             if remaining is not None and remaining <= 0:
-                raise TimeoutError(f"模板 \"{self.name}\" 实例化超时（{timeout}s）")
+                raise TimeoutError(tr("模板 \"{v0}\" 实例化超时（{v1}s）", v0=self.name, v1=timeout))
             try:
                 message = host.recv(
                     timeout=min(remaining, 0.1) if remaining is not None else 0.1)
@@ -194,12 +195,12 @@ class Template:
                     and message.get("id") == request_id):
                 if not message.get("ok", False):
                     raise RuntimeError(
-                        f"模板 \"{self.name}\" 实例化失败: {message.get('error', '未知错误')}")
+                        tr("模板 \"{v0}\" 实例化失败: {v1}", v0=self.name, v1=message.get('error', '未知错误')))
                 break
             if message.get("t") == "bye":
                 app._graceful = True
                 app._running = False
-                raise RuntimeError("宿主在模板实例化期间退出")
+                raise RuntimeError(tr("宿主在模板实例化期间退出"))
             app._inbox.append(message)
 
         return self._make_proxies(app, session, id_map)
@@ -254,7 +255,7 @@ class TemplateInstance:
         """按模板局部 id 取对应的控件代理。"""
         if local_id not in self._proxies:
             raise KeyError(
-                f"模板 \"{self._template.name}\" 没有局部 id {local_id!r}")
+                tr("模板 \"{v0}\" 没有局部 id {v1!r}", v0=self._template.name, v1=local_id))
         return self._proxies[local_id]
 
     def configure(self, local_id: str, **kwargs: Any) -> None:

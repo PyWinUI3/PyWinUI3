@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -62,7 +63,7 @@ internal static class NodeFactory
             return element;
         }
 
-        warn($"节点 {nodeId}: 未知控件类型 \"{type}\"");
+        warn(L.Fmt("节点 {0}: 未知控件类型 \"{1}\"", nodeId, type));
         return CreatePlaceholder(type);
     }
 
@@ -73,7 +74,7 @@ internal static class NodeFactory
     {
         if (!WebView2Runtime.IsAvailable)
         {
-            warn($"节点 {nodeId}: 未找到 WebView2 Runtime，已显示降级占位");
+            warn(L.Fmt("节点 {0}: 未找到 WebView2 Runtime，已显示降级占位", nodeId));
             return CreateWebView2Fallback();
         }
 
@@ -99,7 +100,7 @@ internal static class NodeFactory
 
         var title = new TextBlock
         {
-            Text = "加载失败",
+            Text = L.Get("加载失败"),
             FontSize = 16,
             Foreground = white,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -107,7 +108,7 @@ internal static class NodeFactory
 
         var detail = new TextBlock
         {
-            Text = "该控件无法正常加载：Webview2 Runtime未找到。",
+            Text = L.Get("该控件无法正常加载：Webview2 Runtime未找到。"),
             FontSize = 12,
             Foreground = softWhite,
             TextWrapping = TextWrapping.Wrap,
@@ -158,7 +159,7 @@ internal static class NodeFactory
 
     private static FrameworkElement CreatePlaceholder(string type) => new TextBlock
     {
-        Text = $"[未知控件: {type}]",
+        Text = L.Fmt("[未知控件: {0}]", type),
         Foreground = new SolidColorBrush(Colors.OrangeRed),
         FontStyle = Windows.UI.Text.FontStyle.Italic,
     };

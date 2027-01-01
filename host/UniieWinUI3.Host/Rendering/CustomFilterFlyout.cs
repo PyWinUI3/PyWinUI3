@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using UniieWinUI3.Host;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
@@ -10,13 +11,13 @@ internal static class CustomFilterFlyout
     {
         var search = new TextBox
         {
-            PlaceholderText = "搜索筛选值",
+            PlaceholderText = L.Get("搜索筛选值"),
             Margin = new Thickness(8, 8, 8, 4),
         };
 
         var selectAll = new CheckBox
         {
-            Content = "全选",
+            Content = L.Get("全选"),
             Margin = new Thickness(8, 0, 8, 4),
         };
 
@@ -31,8 +32,8 @@ internal static class CustomFilterFlyout
             Margin = new Thickness(8, 0, 8, 4),
         };
 
-        var ok = new Button { Content = "确定", Width = 72, Margin = new Thickness(0, 0, 8, 0) };
-        var cancel = new Button { Content = "取消", Width = 72 };
+        var ok = new Button { Content = L.Get("确定"), Width = 72, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = L.Get("取消"), Width = 72 };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -66,7 +67,7 @@ internal static class CustomFilterFlyout
             {
                 var box = new CheckBox
                 {
-                    Content = string.IsNullOrEmpty(value) ? "(空)" : value,
+                    Content = string.IsNullOrEmpty(value) ? L.Get("(空)") : value,
                     IsChecked = allowed is null || allowed.Contains(value),
                     Tag = value,
                     Margin = new Thickness(8, 0, 0, 0),

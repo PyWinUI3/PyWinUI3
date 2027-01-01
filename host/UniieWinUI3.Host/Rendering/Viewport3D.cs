@@ -1,4 +1,5 @@
 using System.Numerics;
+using UniieWinUI3.Host;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -350,14 +351,14 @@ internal static class Viewport3DSupport
             out FeatureLevel _);
         if (d3d is null)
         {
-            throw new InvalidOperationException("D3D11CreateDevice 失败：设备为空");
+            throw new InvalidOperationException(L.Get("D3D11CreateDevice 失败：设备为空"));
         }
 
         var d3dDevice = d3d;
         var context = d3dDevice.ImmediateContext;
         if (context is null)
         {
-            throw new InvalidOperationException("D3D11 设备没有可用上下文");
+            throw new InvalidOperationException(L.Get("D3D11 设备没有可用上下文"));
         }
 
         using var dxgiDevice = d3d.QueryInterface<IDXGIDevice>();
@@ -540,7 +541,7 @@ internal static class Viewport3DSupport
                 ? Marshal.PtrToStringAnsi(errorPtr) ?? $"HRESULT 0x{hr:X8}"
                 : $"HRESULT 0x{hr:X8}";
 
-            throw new InvalidOperationException($"着色器 {entryPoint} 编译失败: {message}");
+            throw new InvalidOperationException(L.Fmt("着色器 {0} 编译失败: {1}", entryPoint, message));
         }
 
         try
@@ -973,21 +974,21 @@ internal static class Viewport3DSupport
             texture["height"] is not JsonValue hValue ||
             texture["data"] is not JsonArray data)
         {
-            HostLog.Write("Viewport3D.UploadTexture: 纹理需要 width / height / data");
+            HostLog.Write(L.Get("Viewport3D.UploadTexture: 纹理需要 width / height / data"));
             return;
         }
 
         if (!wValue.TryGetValue<int>(out var width) || !hValue.TryGetValue<int>(out var height) ||
             width <= 0 || height <= 0 || width > 4096 || height > 4096)
         {
-            HostLog.Write("Viewport3D.UploadTexture: 纹理尺寸非法");
+            HostLog.Write(L.Get("Viewport3D.UploadTexture: 纹理尺寸非法"));
             return;
         }
 
         var expected = (long)width * height * 4;
         if (data.Count != expected)
         {
-            HostLog.Write($"Viewport3D.UploadTexture: 数据长度 {data.Count}，期望 {expected}");
+            HostLog.Write(L.Fmt("Viewport3D.UploadTexture: 数据长度 {0}，期望 {1}", data.Count, expected));
             return;
         }
 

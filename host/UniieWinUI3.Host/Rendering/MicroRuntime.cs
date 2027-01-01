@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using UniieWinUI3.Host;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using UniieWinUI3.Host.Protocol;
@@ -41,12 +42,12 @@ internal sealed class MicroRuntime
         {
             if (message.Program.Count is 0 or > MaxOps)
             {
-                throw new InvalidOperationException($"micro program 指令数必须在 1..{MaxOps}");
+                throw new InvalidOperationException(L.Fmt("micro program 指令数必须在 1..{0}", MaxOps));
             }
 
             if (!_renderer.TryGetElement(message.Node, out var element))
             {
-                throw new InvalidOperationException($"micro 的目标节点不存在: {message.Node}");
+                throw new InvalidOperationException(L.Fmt("micro 的目标节点不存在: {0}", message.Node));
             }
 
             CompactRegistry();
@@ -66,7 +67,7 @@ internal sealed class MicroRuntime
 
                 if (node is not JsonObject op)
                 {
-                    throw new InvalidOperationException("micro 指令必须是对象");
+                    throw new InvalidOperationException(L.Get("micro 指令必须是对象"));
                 }
 
                 switch ((string?)op["i"])
@@ -92,7 +93,7 @@ internal sealed class MicroRuntime
         catch (Exception ex)
         {
             error = ex.Message;
-            HostLog.Write("[micro] 执行失败: " + ex.Message);
+            HostLog.Write(L.Get("[micro] 执行失败: ") + ex.Message);
         }
         finally
         {
@@ -100,7 +101,7 @@ internal sealed class MicroRuntime
             {
                 if (superseded)
                 {
-                    error = "已被同一节点上的新 micro 程序取代";
+                    error = L.Get("已被同一节点上的新 micro 程序取代");
                 }
 
                 _send(Outbound.MicroDone(message.Id, error is null, error));
@@ -112,17 +113,17 @@ internal sealed class MicroRuntime
     {
         if (op["props"] is not JsonObject props || props.Count == 0)
         {
-            throw new InvalidOperationException("set 指令需要非空的 props 对象");
+            throw new InvalidOperationException(L.Get("set 指令需要非空的 props 对象"));
         }
 
         if (props.Count > MaxSetKeys)
         {
-            throw new InvalidOperationException($"set 指令最多 {MaxSetKeys} 个属性");
+            throw new InvalidOperationException(L.Fmt("set 指令最多 {0} 个属性", MaxSetKeys));
         }
 
         if (props.ContainsKey("events"))
         {
-            throw new InvalidOperationException("micro set 不允许修改 events");
+            throw new InvalidOperationException(L.Get("micro set 不允许修改 events"));
         }
 
         _renderer.ApplyMicroProps(nodeId, props);
@@ -133,7 +134,7 @@ internal sealed class MicroRuntime
         var name = (string?)op["event"] ?? "microStep";
         if (name.Length is 0 or > 64)
         {
-            throw new InvalidOperationException("emit 的 event 名长度必须在 1..64");
+            throw new InvalidOperationException(L.Get("emit 的 event 名长度必须在 1..64"));
         }
 
         _emit(nodeId, name, op["data"] as JsonObject, false);
@@ -149,7 +150,7 @@ internal sealed class MicroRuntime
         if (!AnimProps.Contains(prop))
         {
             throw new InvalidOperationException(
-                $"micro animate 只允许 {string.Join("/", AnimProps)}，收到 \"{prop}\"");
+                L.Fmt("micro animate 只允许 {0}，收到 \"{1}\"", string.Join("/", AnimProps), prop));
         }
 
         var to = Number(op, "to", 0);
@@ -222,12 +223,12 @@ internal sealed class MicroRuntime
 
         if (node is not JsonValue value || !value.TryGetValue<double>(out var number))
         {
-            throw new InvalidOperationException($"micro 字段 \"{key}\" 必须是数字");
+            throw new InvalidOperationException(L.Fmt("micro 字段 \"{0}\" 必须是数字", key));
         }
 
         if (double.IsNaN(number) || double.IsInfinity(number) || Math.Abs(number) > 1_000_000)
         {
-            throw new InvalidOperationException($"micro 字段 \"{key}\" 超出允许范围");
+            throw new InvalidOperationException(L.Fmt("micro 字段 \"{0}\" 超出允许范围", key));
         }
 
         return number;

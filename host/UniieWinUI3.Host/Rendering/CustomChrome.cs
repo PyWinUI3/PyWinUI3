@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniieWinUI3.Host;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
@@ -114,7 +115,7 @@ internal static class CustomChrome
         }
         catch (Exception ex)
         {
-            HostLog.Write("[chrome] SetBorderAndTitleBar 失败: " + ex.Message);
+            HostLog.Write(L.Get("[chrome] SetBorderAndTitleBar 失败: ") + ex.Message);
         }
 
         // 内容延伸到标题栏区，让自绘标题栏顶到窗口上沿。
@@ -128,10 +129,10 @@ internal static class CustomChrome
         }
         catch (Exception ex)
         {
-            HostLog.Write("[chrome] ExtendsContentIntoTitleBar 失败: " + ex.Message);
+            HostLog.Write(L.Get("[chrome] ExtendsContentIntoTitleBar 失败: ") + ex.Message);
         }
 
-        HostLog.Write("[chrome] 系统原生无边框已启用");
+        HostLog.Write(L.Get("[chrome] 系统原生无边框已启用"));
     }
 
     private delegate IntPtr SubclassProc(
@@ -165,7 +166,7 @@ internal static class CustomChrome
 
         if (!SetWindowSubclass(hwnd, EmbeddedProc, 3, UIntPtr.Zero))
         {
-            HostLog.Write("[chrome] 子窗口 SetWindowSubclass 失败");
+            HostLog.Write(L.Get("[chrome] 子窗口 SetWindowSubclass 失败"));
         }
     }
 

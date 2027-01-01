@@ -1,4 +1,5 @@
 using System.Globalization;
+using UniieWinUI3.Host;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Diagnostics.CodeAnalysis;
@@ -68,7 +69,7 @@ internal sealed class FormRenderer
         }
         catch (Exception ex)
         {
-            _warn($"订阅系统主题变化失败: {ex.Message}");
+            _warn(L.Fmt("订阅系统主题变化失败: {0}", ex.Message));
         }
         window.Activated += (_, _) => RefreshForSystemTheme();
         _applier = new PropertyApplier(warn, emit, CreateItemChild, ResetItemChildren);
@@ -84,13 +85,13 @@ internal sealed class FormRenderer
         var type = ValueParsers.AsString(spec["type"]);
         if (string.IsNullOrWhiteSpace(type))
         {
-            _warn($"items[{itemIndex}].children[{childIndex}] 缺少 type");
+            _warn(L.Fmt("items[{0}].children[{1}] 缺少 type", itemIndex, childIndex));
             return null;
         }
 
         if (string.IsNullOrEmpty(parentId))
         {
-            _warn("items.children 无法定位父节点 id，已跳过");
+            _warn(L.Get("items.children 无法定位父节点 id，已跳过"));
             return null;
         }
 
@@ -104,7 +105,7 @@ internal sealed class FormRenderer
         }
         catch (Exception ex)
         {
-            _warn($"items.children 创建 {type} 失败: {ex.Message}");
+            _warn(L.Fmt("items.children 创建 {0} 失败: {1}", type, ex.Message));
             return null;
         }
 
@@ -187,13 +188,13 @@ internal sealed class FormRenderer
         {
             if (string.IsNullOrEmpty(spec.Id))
             {
-                _error("bad-protocol", "节点缺少 id", null);
+                _error("bad-protocol", L.Get("节点缺少 id"), null);
                 continue;
             }
 
             if (_nodes.ContainsKey(spec.Id))
             {
-                _error("bad-protocol", $"节点 id 重复: {spec.Id}", spec.Id);
+                _error("bad-protocol", L.Fmt("节点 id 重复: {0}", spec.Id), spec.Id);
                 continue;
             }
 
@@ -237,7 +238,7 @@ internal sealed class FormRenderer
 
             if (!CanHaveChildren(parentElement))
             {
-                _error("bad-protocol", $"节点 {spec.Id}（{spec.Type}）不能包含子节点", spec.Id);
+                _error("bad-protocol", L.Fmt("节点 {0}（{1}）不能包含子节点", spec.Id, spec.Type), spec.Id);
                 continue;
             }
 
@@ -251,7 +252,7 @@ internal sealed class FormRenderer
             {
                 if (!_nodes.TryGetValue(childId, out var childElement))
                 {
-                    _error("unknown-node", $"子节点 {childId} 不存在", spec.Id);
+                    _error("unknown-node", L.Fmt("子节点 {0} 不存在", childId), spec.Id);
                     continue;
                 }
 
@@ -259,20 +260,20 @@ internal sealed class FormRenderer
                 {
                     _error(
                         "bad-protocol",
-                        $"子节点 {childId} 已挂在 {existingParent} 下，不能重复挂载",
+                        L.Fmt("子节点 {0} 已挂在 {1} 下，不能重复挂载", childId, existingParent),
                         childId);
                     continue;
                 }
 
                 if (childElement.Parent is not null)
                 {
-                    _error("bad-protocol", $"子节点 {childId} 已有父容器", childId);
+                    _error("bad-protocol", L.Fmt("子节点 {0} 已有父容器", childId), childId);
                     continue;
                 }
 
                 if (!AttachChild(parentElement, childElement, position++))
                 {
-                    _error("bad-protocol", $"节点 {childId} 不能作为 {spec.Id} 的子节点", childId);
+                    _error("bad-protocol", L.Fmt("节点 {0} 不能作为 {1} 的子节点", childId, spec.Id), childId);
                     continue;
                 }
 
@@ -302,15 +303,15 @@ internal sealed class FormRenderer
         // 第五步：挂到窗口上
         if (!_nodes.TryGetValue(message.Root, out var root))
         {
-            _error("unknown-node", $"根节点 {message.Root} 不存在", message.Root);
-            ShowErrorView($"根节点 {message.Root} 不存在");
+            _error("unknown-node", L.Fmt("根节点 {0} 不存在", message.Root), message.Root);
+            ShowErrorView(L.Fmt("根节点 {0} 不存在", message.Root));
             return false;
         }
 
         if (_parentOf.ContainsKey(message.Root))
         {
-            _error("bad-protocol", $"根节点 {message.Root} 不能有父节点", message.Root);
-            ShowErrorView("根节点不能有父节点");
+            _error("bad-protocol", L.Fmt("根节点 {0} 不能有父节点", message.Root), message.Root);
+            ShowErrorView(L.Get("根节点不能有父节点"));
             return false;
         }
 
@@ -1168,7 +1169,7 @@ internal sealed class FormRenderer
 
             var title = new TextBlock
             {
-                Text = "加载失败",
+                Text = L.Get("加载失败"),
                 FontSize = 16,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
@@ -1198,7 +1199,7 @@ internal sealed class FormRenderer
 
             _window.Content = stack;
 
-            _window.Title = "加载失败";
+            _window.Title = L.Get("加载失败");
 
             HostLog.Write("[render] error view shown: " + detail);
         }
@@ -1237,7 +1238,7 @@ internal sealed class FormRenderer
             }
             catch (Exception ex)
             {
-                _error("internal", $"patch 操作 {op.Kind} 失败: {ex.Message}", op.Id);
+                _error("internal", L.Fmt("patch 操作 {0} 失败: {1}", op.Kind, ex.Message), op.Id);
             }
         }
 
@@ -1248,7 +1249,7 @@ internal sealed class FormRenderer
     {
         if (op.Id is null || !_nodes.TryGetValue(op.Id, out var element))
         {
-            _error("unknown-node", $"set 的目标节点不存在: {op.Id}", op.Id);
+            _error("unknown-node", L.Fmt("set 的目标节点不存在: {0}", op.Id), op.Id);
             return;
         }
 
@@ -1272,26 +1273,26 @@ internal sealed class FormRenderer
     {
         if (op.Node is null || op.Parent is null)
         {
-            _error("bad-op", "insert 缺少 node 或 parent", null);
+            _error("bad-op", L.Get("insert 缺少 node 或 parent"), null);
             return;
         }
 
         var spec = op.Node;
         if (_nodes.ContainsKey(spec.Id))
         {
-            _error("bad-protocol", $"insert 的节点 id 已存在: {spec.Id}", spec.Id);
+            _error("bad-protocol", L.Fmt("insert 的节点 id 已存在: {0}", spec.Id), spec.Id);
             return;
         }
 
         if (!_nodes.TryGetValue(op.Parent, out var parentElement))
         {
-            _error("unknown-node", $"insert 的父节点不存在: {op.Parent}", op.Parent);
+            _error("unknown-node", L.Fmt("insert 的父节点不存在: {0}", op.Parent), op.Parent);
             return;
         }
 
         if (!CanHaveChildren(parentElement))
         {
-            _error("bad-protocol", $"节点 {op.Parent} 不是容器，无法插入子节点", op.Parent);
+            _error("bad-protocol", L.Fmt("节点 {0} 不是容器，无法插入子节点", op.Parent), op.Parent);
             return;
         }
 
@@ -1310,7 +1311,7 @@ internal sealed class FormRenderer
         {
             _nodes.Remove(spec.Id);
             _specs.Remove(spec.Id);
-            _error("bad-protocol", $"节点 {spec.Id} 不能作为 {op.Parent} 的子节点", spec.Id);
+            _error("bad-protocol", L.Fmt("节点 {0} 不能作为 {1} 的子节点", spec.Id, op.Parent), spec.Id);
             return;
         }
         _parentOf[spec.Id] = op.Parent;
@@ -1339,17 +1340,17 @@ internal sealed class FormRenderer
 
         if (!_nodes.TryGetValue(message.Parent, out var parentElement))
         {
-            error = $"父节点 {message.Parent} 不存在";
+            error = L.Fmt("父节点 {0} 不存在", message.Parent);
             return false;
         }
         if (!CanHaveChildren(parentElement))
         {
-            error = $"节点 {message.Parent} 不是容器，无法插入模板实例";
+            error = L.Fmt("节点 {0} 不是容器，无法插入模板实例", message.Parent);
             return false;
         }
         if (specs.Count == 0)
         {
-            error = $"模板 \"{message.Name}\" 没有节点";
+            error = L.Fmt("模板 \"{0}\" 没有节点", message.Name);
             return false;
         }
 
@@ -1359,7 +1360,7 @@ internal sealed class FormRenderer
         var roots = specs.Where(s => !childIds.Contains(s.Id)).ToList();
         if (roots.Count != 1)
         {
-            error = $"模板 \"{message.Name}\" 的根节点不唯一（{roots.Count} 个）";
+            error = L.Fmt("模板 \"{0}\" 的根节点不唯一（{1} 个）", message.Name, roots.Count);
             return false;
         }
         var rootId = roots[0].Id;
@@ -1368,7 +1369,7 @@ internal sealed class FormRenderer
         {
             if (_nodes.ContainsKey(spec.Id))
             {
-                error = $"模板实例节点 id 已存在: {spec.Id}";
+                error = L.Fmt("模板实例节点 id 已存在: {0}", spec.Id);
                 return false;
             }
         }
@@ -1405,7 +1406,7 @@ internal sealed class FormRenderer
             }
             if (!CanHaveChildren(parent))
             {
-                _warn($"模板节点 {spec.Id}（{spec.Type}）不能包含子节点");
+                _warn(L.Fmt("模板节点 {0}（{1}）不能包含子节点", spec.Id, spec.Type));
                 continue;
             }
             if (parent is not TabView && ChildHostOf(parent) is { } panel)
@@ -1418,12 +1419,12 @@ internal sealed class FormRenderer
             {
                 if (!_nodes.TryGetValue(childId, out var child))
                 {
-                    _warn($"模板节点 {spec.Id} 的子节点 {childId} 不存在");
+                    _warn(L.Fmt("模板节点 {0} 的子节点 {1} 不存在", spec.Id, childId));
                     continue;
                 }
                 if (!AttachChild(parent, child, position++))
                 {
-                    _warn($"模板节点 {childId} 不能作为 {spec.Id} 的子节点");
+                    _warn(L.Fmt("模板节点 {0} 不能作为 {1} 的子节点", childId, spec.Id));
                     continue;
                 }
                 _parentOf[childId] = spec.Id;
@@ -1439,7 +1440,7 @@ internal sealed class FormRenderer
                 _nodes.Remove(spec.Id);
                 _specs.Remove(spec.Id);
             }
-            error = $"模板根节点 {rootId} 不能作为 {message.Parent} 的子节点";
+            error = L.Fmt("模板根节点 {0} 不能作为 {1} 的子节点", rootId, message.Parent);
             return false;
         }
         _parentOf[rootId] = message.Parent;
@@ -1460,7 +1461,7 @@ internal sealed class FormRenderer
     {
         if (op.Id is null || !_nodes.TryGetValue(op.Id, out var element))
         {
-            _error("unknown-node", $"remove 的目标节点不存在: {op.Id}", op.Id);
+            _error("unknown-node", L.Fmt("remove 的目标节点不存在: {0}", op.Id), op.Id);
             return;
         }
 
@@ -1509,25 +1510,25 @@ internal sealed class FormRenderer
     {
         if (op.Id is null || op.Parent is null)
         {
-            _error("bad-op", "move 缺少 id 或 parent", null);
+            _error("bad-op", L.Get("move 缺少 id 或 parent"), null);
             return;
         }
 
         if (!_nodes.TryGetValue(op.Id, out var element))
         {
-            _error("unknown-node", $"move 的目标节点不存在: {op.Id}", op.Id);
+            _error("unknown-node", L.Fmt("move 的目标节点不存在: {0}", op.Id), op.Id);
             return;
         }
 
         if (!_nodes.TryGetValue(op.Parent, out var newParentElement))
         {
-            _error("unknown-node", $"move 的新父节点不存在: {op.Parent}", op.Parent);
+            _error("unknown-node", L.Fmt("move 的新父节点不存在: {0}", op.Parent), op.Parent);
             return;
         }
 
         if (!CanHaveChildren(newParentElement))
         {
-            _error("bad-protocol", $"节点 {op.Parent} 不是容器", op.Parent);
+            _error("bad-protocol", L.Fmt("节点 {0} 不是容器", op.Parent), op.Parent);
             return;
         }
 
@@ -1550,7 +1551,7 @@ internal sealed class FormRenderer
 
         if (!AttachChild(newParentElement, element, op.Index))
         {
-            _error("bad-protocol", $"节点 {op.Id} 不能移到 {op.Parent} 下", op.Id);
+            _error("bad-protocol", L.Fmt("节点 {0} 不能移到 {1} 下", op.Id, op.Parent), op.Id);
             return;
         }
         _parentOf[op.Id] = op.Parent;
@@ -1662,7 +1663,7 @@ internal sealed class FormRenderer
     {
         if (!_nodes.TryGetValue(nodeId, out var element))
         {
-            throw new InvalidOperationException($"micro set 的节点不存在: {nodeId}");
+            throw new InvalidOperationException(L.Fmt("micro set 的节点不存在: {0}", nodeId));
         }
 
         ApplyPropsSuppressed(nodeId, element, props);
@@ -1803,7 +1804,7 @@ internal sealed class FormRenderer
                     var warnKey = $"{nodeId}|{key}|{targetId}";
                     if (_warnedRelativeRefs.Add(warnKey))
                     {
-                        _warn($"RelativePanel 属性 \"{key}\" 引用的节点 {targetId} 不存在");
+                        _warn(L.Fmt("RelativePanel 属性 \"{0}\" 引用的节点 {1} 不存在", key, targetId));
                     }
                     continue;
                 }
@@ -1817,7 +1818,7 @@ internal sealed class FormRenderer
                     var warnKey = $"{nodeId}|{key}|{targetId}";
                     if (_warnedRelativeRefs.Add(warnKey))
                     {
-                        _warn($"RelativePanel 属性 \"{key}\" 的目标必须和当前节点同属一个 RelativePanel");
+                        _warn(L.Fmt("RelativePanel 属性 \"{0}\" 的目标必须和当前节点同属一个 RelativePanel", key));
                     }
                     continue;
                 }
@@ -2413,7 +2414,7 @@ internal sealed class FormRenderer
         }
         catch (Exception ex)
         {
-            _warn($"窗口属性应用失败: {ex.Message}");
+            _warn(L.Fmt("窗口属性应用失败: {0}", ex.Message));
         }
     }
 
@@ -2468,7 +2469,7 @@ internal sealed class FormRenderer
             var full = Path.IsPathRooted(iconPath) ? iconPath : Path.GetFullPath(iconPath);
             if (!File.Exists(full))
             {
-                _warn($"窗口图标不存在: {full}");
+                _warn(L.Fmt("窗口图标不存在: {0}", full));
                 return;
             }
 
@@ -2479,7 +2480,7 @@ internal sealed class FormRenderer
         }
         catch (Exception ex)
         {
-            _warn($"窗口图标设置失败: {ex.Message}");
+            _warn(L.Fmt("窗口图标设置失败: {0}", ex.Message));
         }
     }
 
@@ -2622,7 +2623,7 @@ internal sealed class FormRenderer
         }
         catch (Exception ex)
         {
-            _warn($"backdrop \"{kind}\" 应用失败: {ex.Message}");
+            _warn(L.Fmt("backdrop \"{0}\" 应用失败: {1}", kind, ex.Message));
         }
     }
 

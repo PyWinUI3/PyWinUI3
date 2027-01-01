@@ -87,7 +87,7 @@ def host_arch() -> str:
         return "arm64"
     if machine in ("amd64", "x86_64", "x64"):
         return "x64"
-    raise RuntimeError(f"不支持的 CPU 架构：{machine or '(未知)'}（仅支持 x64 / ARM64）")
+    raise RuntimeError(tr("不支持的 CPU 架构：{v0}（仅支持 x64 / ARM64）", v0=machine or '(未知)'))
 
 def host_cache_root(version: str | None = None) -> Path:
     base = os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
@@ -107,7 +107,7 @@ def host_release_url(version: str, arch: str) -> str:
     )
 
 def _download(url: str, dest: Path) -> None:
-    print(f"[uniiewinui3] 下载 {url}")
+    print(tr("[uniiewinui3] 下载 {v0}", v0=url))
     req = urllib.request.Request(url, headers={"User-Agent": "uniiewinui3-installer"})
     with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as fh:
         total = int(resp.headers.get("Content-Length") or 0)
@@ -124,7 +124,7 @@ def _download(url: str, dest: Path) -> None:
                 if pct != last_print and pct % 5 == 0:
                     print(f"[uniiewinui3] {pct}% ({done / (1024 * 1024):.1f}/{total / (1024 * 1024):.1f} MB)")
                     last_print = pct
-    print(f"[uniiewinui3] 下载完成：{dest.stat().st_size / (1024 * 1024):.1f} MB")
+    print(tr("[uniiewinui3] 下载完成：{v0:.1f} MB", v0=dest.stat().st_size / (1024 * 1024)))
 
 def _sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
@@ -170,13 +170,13 @@ def install_host(
     镜像失败会自动回退到 GitHub Release；也可传 ``url`` 直接指定 zip 地址。
     """
     if sys.platform != "win32":
-        raise RuntimeError("UniieWinUI3 宿主只支持 Windows")
+        raise RuntimeError(tr("UniieWinUI3 宿主只支持 Windows"))
 
     ver = version or _package_version()
     arch = host_arch()
     exe_path = cached_host(ver, arch)
     if exe_path.is_file() and not force:
-        print(f"[uniiewinui3] 宿主已存在：{exe_path}")
+        print(tr("[uniiewinui3] 宿主已存在：{v0}", v0=exe_path))
         return exe_path
 
     errors: list[str] = []
@@ -188,38 +188,34 @@ def install_host(
             expected = _fetch_expected_sha256(source)
             actual = _sha256_of(zip_path)
             if expected is None:
-                print("[uniiewinui3] 警告：未取到 .sha256 校验文件，跳过完整性校验")
+                print(tr("[uniiewinui3] 警告：未取到 .sha256 校验文件，跳过完整性校验"))
             elif expected != actual:
                 raise RuntimeError(
-                    f"sha256 校验失败：期望 {expected}，实际 {actual}"
+                    tr("sha256 校验失败：期望 {v0}，实际 {v1}", v0=expected, v1=actual)
                 )
             else:
-                print("[uniiewinui3] sha256 校验通过")
+                print(tr("[uniiewinui3] sha256 校验通过"))
 
             extract_dir = tmp_dir / "extract"
             with zipfile.ZipFile(zip_path) as archive:
                 archive.extractall(extract_dir)
             if not (extract_dir / HOST_EXE_NAME).is_file():
-                raise RuntimeError(f"压缩包里没有 {HOST_EXE_NAME}")
+                raise RuntimeError(tr("压缩包里没有 {v0}", v0=HOST_EXE_NAME))
 
             exe_path.parent.mkdir(parents=True, exist_ok=True)
             if exe_path.parent.exists():
                 shutil.rmtree(exe_path.parent, ignore_errors=True)
             shutil.move(str(extract_dir), str(exe_path.parent))
             _set_installed_flag(1)
-            print(f"[uniiewinui3] 宿主安装完成：{exe_path}")
+            print(tr("[uniiewinui3] 宿主安装完成：{v0}", v0=exe_path))
             return exe_path
         except Exception as exc:
             errors.append(f"{source}: {exc}")
-            print(f"[uniiewinui3] 该源失败，尝试下一个：{exc}")
+            print(tr("[uniiewinui3] 该源失败，尝试下一个：{v0}", v0=exc))
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
     detail = "\n  ".join(errors)
     raise RuntimeError(
-        "宿主下载失败。\n"
-        f"  {detail}\n"
-        "可手动从 GitHub Release 下载 "
-        f"{host_asset_name(ver, arch)}，解压到 {exe_path.parent}，"
-        f"或用环境变量 {MIRROR_ENV} 指向镜像目录。"
+        tr("宿主下载失败。\n  {v0}\n可手动从 GitHub Release 下载 {v1}，解压到 {v2}，或用环境变量 {v3} 指向镜像目录。", v0=detail, v1=host_asset_name(ver, arch), v2=exe_path.parent, v3=MIRROR_ENV)
     )

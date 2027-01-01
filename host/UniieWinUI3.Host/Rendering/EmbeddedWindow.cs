@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniieWinUI3.Host;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
@@ -417,7 +418,7 @@ internal static class EmbeddedWindow
 
         if (childHwnd == IntPtr.Zero || parentHwnd == IntPtr.Zero)
         {
-            warn("嵌入失败：拿不到窗口句柄");
+            warn(L.Get("嵌入失败：拿不到窗口句柄"));
             return false;
         }
 
@@ -439,7 +440,7 @@ internal static class EmbeddedWindow
         var error = Marshal.GetLastWin32Error();
         if (error != 0)
         {
-            warn($"嵌入失败：SetParent 返回错误 {error}");
+            warn(L.Fmt("嵌入失败：SetParent 返回错误 {0}", error));
             return false;
         }
 

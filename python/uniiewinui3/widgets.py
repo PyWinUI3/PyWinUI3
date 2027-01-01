@@ -13,6 +13,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 import re
 from typing import Any, Callable, ClassVar
@@ -126,8 +127,7 @@ class Widget:
     def _bind_variable(self, variable: Any) -> None:
         if self._var_prop is None:
             raise TypeError(
-                f"{type(self).__name__} 不支持变量绑定"
-                f"（只有 Entry / Checkbox / Switch / Slider 支持）"
+                tr("{v0} 不支持变量绑定（只有 Entry / Checkbox / Switch / Slider 支持）", v0=type(self).__name__)
             )
         self._variable = variable
         variable._attach(self)
@@ -233,7 +233,7 @@ class Widget:
         key = camelize(name)
         if key in props:
             return props[key]
-        raise AttributeError(f"{type(self).__name__} 没有属性 {name}")
+        raise AttributeError(tr("{v0} 没有属性 {v1}", v0=type(self).__name__, v1=name))
 
     def bind(self, event: str, handler: Callable[..., Any]) -> str:
         """绑定事件，返回 handler id。
@@ -331,10 +331,7 @@ class Widget:
 
         if not is_grid:
             raise TypeError(
-                f"{type(self).__name__}.grid() 需要父容器是 Grid，"
-                f"当前父容器是 {type(parent).__name__}。"
-                f"请改用 Column/Row，或先创建一个 Grid"
-                f"（也可以用 Window(layout=\"grid\") 让窗口根节点就是 Grid）。"
+                tr("{v0}.grid() 需要父容器是 Grid，当前父容器是 {v1}。请改用 Column/Row，或先创建一个 Grid（也可以用 Window(layout=\"grid\") 让窗口根节点就是 Grid）。", v0=type(self).__name__, v1=type(parent).__name__)
             )
         patch: dict[str, Any] = {"row": row, "column": column}
         if rowspan != 1:
@@ -382,9 +379,7 @@ class Widget:
         parent = self._parent
         if not isinstance(parent, VMPlace):
             raise TypeError(
-                f"{type(self).__name__}.place() 需要父容器是 VMPlace，"
-                f"当前父容器是 {type(parent).__name__}。"
-                f"请先创建 vm_place 容器，再把控件放进去。"
+                tr("{v0}.place() 需要父容器是 VMPlace，当前父容器是 {v1}。请先创建 vm_place 容器，再把控件放进去。", v0=type(self).__name__, v1=type(parent).__name__)
             )
 
         patch: dict[str, Any] = {
@@ -1165,8 +1160,7 @@ class ListBox(Widget):
 
         if self._expanded_width <= self._collapsed_width:
             raise ValueError(
-                "auto_collapse 需要构造时给一个大于 collapsed_width 的 width，"
-                f"当前 width={self._expanded_width}，collapsed_width={self._collapsed_width}"
+                tr("auto_collapse 需要构造时给一个大于 collapsed_width 的 width，当前 width={v0}，collapsed_width={v1}", v0=self._expanded_width, v1=self._collapsed_width)
             )
 
         self._opened = bool(opened)
@@ -1573,7 +1567,7 @@ class WebView2(Widget):
         （用 status/content_type/body 直接构造响应）。
         """
         if action not in ("continue", "cancel", "respond"):
-            raise ValueError("action 只能是 continue / cancel / respond")
+            raise ValueError(tr("action 只能是 continue / cancel / respond"))
         args: dict[str, Any] = {"requestId": str(request_id), "action": action}
         if status is not None:
             args["status"] = int(status)
@@ -1599,7 +1593,7 @@ class WebView2(Widget):
     def download_action(self, download_id: str, action: str) -> None:
         """控制下载：``cancel`` / ``pause`` / ``resume``。"""
         if action not in ("cancel", "pause", "resume"):
-            raise ValueError("action 只能是 cancel / pause / resume")
+            raise ValueError(tr("action 只能是 cancel / pause / resume"))
         self._app._send_invoke(
             self._id,
             "download_action",

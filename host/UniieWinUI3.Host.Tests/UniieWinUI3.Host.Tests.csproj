@@ -32,6 +32,8 @@
     <Compile Include="../UniieWinUI3.Host/Protocol/Outbound.cs" Link="Protocol/Outbound.cs" />
     <Compile Include="../UniieWinUI3.Host/Protocol/Inbound.cs" Link="Protocol/Inbound.cs" />
     <Compile Include="../UniieWinUI3.Host/Protocol/FormModel.cs" Link="Protocol/FormModel.cs" />
+    <Compile Include="../UniieWinUI3.Host/L10n.cs" Link="L10n.cs" />
+    <Compile Include="../UniieWinUI3.Host/L10n.Catalog.cs" Link="L10n.Catalog.cs" />
   </ItemGroup>
 
 </Project>

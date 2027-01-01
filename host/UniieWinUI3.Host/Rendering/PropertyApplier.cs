@@ -1,4 +1,5 @@
 using System.IO;
+using UniieWinUI3.Host;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -76,7 +77,7 @@ internal sealed class PropertyApplier
             }
             catch (Exception ex)
             {
-                _warn($"属性 \"{pair.Key}\" 应用失败: {ex.Message}");
+                _warn(L.Fmt("属性 \"{0}\" 应用失败: {1}", pair.Key, ex.Message));
             }
         }
 
@@ -404,7 +405,7 @@ internal sealed class PropertyApplier
             case "password":
                 if (element is TextBox && ValueParsers.AsBool(value) is true)
                 {
-                    _warn("password 只能在创建时指定，运行中修改请重建节点");
+                    _warn(L.Get("password 只能在创建时指定，运行中修改请重建节点"));
                 }
 
                 break;
@@ -494,7 +495,7 @@ internal sealed class PropertyApplier
                     }
                     else
                     {
-                        _warn($"WebView2 source 不是绝对 URL: {url}");
+                        _warn(L.Fmt("WebView2 source 不是绝对 URL: {0}", url));
                     }
                 }
 
@@ -508,7 +509,7 @@ internal sealed class PropertyApplier
                 else if (element is MediaPlayerElement media)
                     ApplyMediaSource(media, value);
                 else
-                    _warn($"src 不适用于 {element.GetType().Name}");
+                    _warn(L.Fmt("src 不适用于 {0}", element.GetType().Name));
                 break;
             case "svgText":
                 if (SvgSupport.IsSvg(element))
@@ -588,7 +589,7 @@ internal sealed class PropertyApplier
                 break;
 
             default:
-                _warn($"未知属性 \"{key}\"");
+                _warn(L.Fmt("未知属性 \"{0}\"", key));
                 break;
         }
     }
@@ -622,12 +623,12 @@ internal sealed class PropertyApplier
             }
             else
             {
-                _warn("找不到 AccentButtonStyle，variant=accent 未生效");
+                _warn(L.Get("找不到 AccentButtonStyle，variant=accent 未生效"));
             }
         }
         catch (Exception ex)
         {
-            _warn($"variant 应用失败: {ex.Message}");
+            _warn(L.Fmt("variant 应用失败: {0}", ex.Message));
         }
     }
 
@@ -780,7 +781,7 @@ internal sealed class PropertyApplier
                 control.FontSize = size;
                 break;
             default:
-                _warn($"fontSize 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("fontSize 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -802,7 +803,7 @@ internal sealed class PropertyApplier
                 control.FontFamily = fontFamily;
                 break;
             default:
-                _warn($"fontFamily 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("fontFamily 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -823,7 +824,7 @@ internal sealed class PropertyApplier
                 control.FontWeight = weight;
                 break;
             default:
-                _warn($"weight 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("weight 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -874,7 +875,7 @@ internal sealed class PropertyApplier
                 block.Padding = padding;
                 break;
             default:
-                _warn($"padding 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("padding 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -967,7 +968,7 @@ internal sealed class PropertyApplier
             return new GridLength(starWeight, GridUnitType.Star);
         }
 
-        _warn($"无法解析 Grid 尺寸 \"{text}\"，按 auto 处理");
+        _warn(L.Fmt("无法解析 Grid 尺寸 \"{0}\"，按 auto 处理", text));
         return GridLength.Auto;
     }
 
@@ -992,7 +993,7 @@ internal sealed class PropertyApplier
         // 但它同样靠 Content 显示内容
         if (element is not ContentControl)
         {
-            _warn($"icon 不适用于 {element.GetType().Name}");
+            _warn(L.Fmt("icon 不适用于 {0}", element.GetType().Name));
             return;
         }
 
@@ -1068,7 +1069,7 @@ internal sealed class PropertyApplier
     {
         if (element is not HyperlinkButton link)
         {
-            _warn($"navigateUri 不适用于 {element.GetType().Name}");
+            _warn(L.Fmt("navigateUri 不适用于 {0}", element.GetType().Name));
             return;
         }
 
@@ -1085,7 +1086,7 @@ internal sealed class PropertyApplier
         }
         catch (Exception ex)
         {
-            _warn($"navigateUri \"{uri}\" 无效: {ex.Message}");
+            _warn(L.Fmt("navigateUri \"{0}\" 无效: {1}", uri, ex.Message));
         }
     }
 
@@ -1114,7 +1115,7 @@ internal sealed class PropertyApplier
 
         if (flyout is not null)
         {
-            HostLog.Write($"[props] contextMenu {_nodeId}: {flyout.Items.Count} 项");
+            HostLog.Write(L.Fmt("[props] contextMenu {0}: {1} 项", _nodeId, flyout.Items.Count));
         }
     }
 
@@ -1122,7 +1123,7 @@ internal sealed class PropertyApplier
     {
         if (element is not SplitButton split)
         {
-            _warn($"menu 不适用于 {element.GetType().Name}（目前只有 SplitButton 支持）");
+            _warn(L.Fmt("menu 不适用于 {0}（目前只有 SplitButton 支持）", element.GetType().Name));
             return;
         }
 
@@ -1149,7 +1150,7 @@ internal sealed class PropertyApplier
 
             if (item is not JsonObject obj)
             {
-                _warn("菜单的元素必须是对象或 \"-\"");
+                _warn(L.Get("菜单的元素必须是对象或 \"-\""));
                 continue;
             }
 
@@ -1228,7 +1229,7 @@ internal sealed class PropertyApplier
                 ApplyButtonText(button, text);
                 break;
             default:
-                _warn($"text 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("text 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -1259,7 +1260,7 @@ internal sealed class PropertyApplier
                 ToolBarSupport.ApplyItems(toolBar, array, _warn);
                 break;
             default:
-                _warn($"items 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("items 不适用于 {0}", element.GetType().Name));
                 break;
         }
 
@@ -1312,7 +1313,7 @@ internal sealed class PropertyApplier
     {
         if (_createItemChild is null)
         {
-            _warn("当前宿主不支持 items.children（缺少节点注册回调）");
+            _warn(L.Get("当前宿主不支持 items.children（缺少节点注册回调）"));
             return new TextBlock { Text = string.Empty };
         }
 
@@ -1321,7 +1322,7 @@ internal sealed class PropertyApplier
         {
             if (children[childIndex] is not JsonObject spec)
             {
-                _warn($"items[{index}].children[{childIndex}] 不是对象，已跳过");
+                _warn(L.Fmt("items[{0}].children[{1}] 不是对象，已跳过", index, childIndex));
                 continue;
             }
 
@@ -1398,7 +1399,7 @@ internal sealed class PropertyApplier
                 list.SelectedIndex = index;
                 break;
             default:
-                _warn($"selectedIndex 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("selectedIndex 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -1425,7 +1426,7 @@ internal sealed class PropertyApplier
                 toggleButton.IsChecked = isChecked;
                 break;
             default:
-                _warn($"checked 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("checked 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -1449,7 +1450,7 @@ internal sealed class PropertyApplier
                 bar.Value = number;
                 break;
             default:
-                _warn($"value 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("value 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }
@@ -1504,7 +1505,7 @@ internal sealed class PropertyApplier
     {
         if (element is not Image image)
         {
-            _warn($"src 不适用于 {element.GetType().Name}");
+            _warn(L.Fmt("src 不适用于 {0}", element.GetType().Name));
             return;
         }
 
@@ -1536,7 +1537,7 @@ internal sealed class PropertyApplier
         }
         catch (Exception ex)
         {
-            _warn($"图片 \"{source}\" 加载失败: {ex.Message}");
+            _warn(L.Fmt("图片 \"{0}\" 加载失败: {1}", source, ex.Message));
             EmitTo(nodeId, "imageFailed", new JsonObject
             {
                 ["error"] = ex.Message,
@@ -1552,7 +1553,7 @@ internal sealed class PropertyApplier
             var comma = dataUri.IndexOf(',');
             if (comma < 0)
             {
-                throw new FormatException("data URI 缺少逗号分隔的正文");
+                throw new FormatException(L.Get("data URI 缺少逗号分隔的正文"));
             }
 
             var meta = dataUri[5..comma];
@@ -1581,7 +1582,7 @@ internal sealed class PropertyApplier
         }
         catch (Exception ex)
         {
-            _warn($"data URI 图片解码失败: {ex.Message}");
+            _warn(L.Fmt("data URI 图片解码失败: {0}", ex.Message));
             EmitTo(nodeId, "imageFailed", new JsonObject
             {
                 ["error"] = ex.Message,
@@ -1617,7 +1618,7 @@ internal sealed class PropertyApplier
         }
         catch (Exception ex)
         {
-            _warn($"媒体 \"{source}\" 加载失败: {ex.Message}");
+            _warn(L.Fmt("媒体 \"{0}\" 加载失败: {1}", source, ex.Message));
         }
     }
 
@@ -1637,7 +1638,7 @@ internal sealed class PropertyApplier
                 media.Stretch = stretch;
                 break;
             default:
-                _warn($"stretch 不适用于 {element.GetType().Name}");
+                _warn(L.Fmt("stretch 不适用于 {0}", element.GetType().Name));
                 break;
         }
     }

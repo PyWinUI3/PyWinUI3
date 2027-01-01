@@ -19,6 +19,12 @@
 - CI 的 `build_wheel.ps1` / `build_full_wheel.ps1` / `package_host.ps1` / `verify_wheel.py` 分别构建并校验三种产物：PyPI wheel 不得含 exe，完整 wheel 与宿主 zip 的 PE 架构必须与平台标签一致，宿主 zip 的 sha256 必须校验通过。
 - `publish-pypi` job 只上传 PyPI wheel（不含宿主 zip 与完整 wheel）。
 
+## 本地化（L10n）与注释清理
+
+- 统一词条表 `i18n/strings.json`（358 条）由 `tools/gen_l10n.py` 生成 Python 的 `l10n_catalog.py` 与 C# 的 `L10n.Catalog.cs`，支持简体中文 `zh-CN`、繁体中文（中国香港）`zh-HK`、繁体中文（中国台湾）`zh-TW`、美式英语 `en-US`、英式英语 `en-GB` 五种语言；语言通过 `hello.lang` 或环境变量 `UNIIEWINUI3_LANG` 切换，识别不到或词条缺失时回退 `en-US`（英文通用性更高）。
+- 宿主与 Python 包中所有面向用户的字符串（加载提示、错误与告警、对话框、安装提示）已接入 `L.Get` / `L.Fmt` / `tr`；保留 Python 零第三方依赖。
+- 删除全部 `<summary>` XML 折叠块、分隔块与元注释，只保留简短功能描述。
+
 ## 安装
 
 ```powershell

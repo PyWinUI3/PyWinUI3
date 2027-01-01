@@ -5,6 +5,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 import collections
 import os
@@ -40,7 +41,7 @@ def _locate_host() -> Path:
     if override:
         path = Path(override)
         if not path.is_file():
-            raise HostStartError(f"环境变量 {HOST_PATH_ENV} 指向的文件不存在: {path}")
+            raise HostStartError(tr("环境变量 {v0} 指向的文件不存在: {v1}", v0=HOST_PATH_ENV, v1=path))
         return path
 
     from .installer import cached_host
@@ -66,14 +67,7 @@ def _locate_host() -> Path:
         return candidates[0]
 
     raise HostStartError(
-        "找不到 UniieWinUI3.Host.exe。\n"
-        "请先下载宿主：\n"
-        f"  {INSTALL_HOST_COMMAND}\n"
-        f"  已查找: {cached}\n"
-        f"  已查找: {bundled}\n"
-        f"  已查找: {root / pattern}\n"
-        "（离线环境可手动下载 GitHub Release 的宿主 zip 解压到缓存目录，"
-        f"或设置环境变量 {HOST_PATH_ENV} 指向可执行文件。）"
+        tr("找不到 UniieWinUI3.Host.exe。\n请先下载宿主：\n  {v0}\n  已查找: {v1}\n  已查找: {v2}\n  已查找: {v3}\n（离线环境可手动下载 GitHub Release 的宿主 zip 解压到缓存目录，或设置环境变量 {v4} 指向可执行文件。）", v0=INSTALL_HOST_COMMAND, v1=cached, v2=bundled, v3=root / pattern, v4=HOST_PATH_ENV)
     )
 
 class HostProcess:
@@ -92,10 +86,10 @@ class HostProcess:
 
     def start(self) -> None:
         if self._proc is not None:
-            raise RuntimeError("宿主进程已经启动过了")
+            raise RuntimeError(tr("宿主进程已经启动过了"))
 
         if not self._exe.is_file():
-            raise HostStartError(f"宿主可执行文件不存在: {self._exe}")
+            raise HostStartError(tr("宿主可执行文件不存在: {v0}", v0=self._exe))
 
         creationflags = 0
         if sys.platform == "win32":
@@ -111,7 +105,7 @@ class HostProcess:
                 creationflags=creationflags,
             )
         except OSError as exc:
-            raise HostStartError(f"无法启动宿主进程 {self._exe}: {exc}") from exc
+            raise HostStartError(tr("无法启动宿主进程 {v0}: {v1}", v0=self._exe, v1=exc)) from exc
 
         self._reader = threading.Thread(
             target=self._read_loop, name="uniiewinui3-reader", daemon=True
@@ -137,9 +131,9 @@ class HostProcess:
                 try:
                     self._queue.put(decode(text))
                 except Exception:
-                    self._stderr_tail.append(f"[uniiewinui3] 无法解析的行: {text[:500]}")
+                    self._stderr_tail.append(tr("[uniiewinui3] 无法解析的行: {v0}", v0=text[:500]))
         except Exception as exc:
-            self._stderr_tail.append(f"[uniiewinui3] 读线程异常: {exc}")
+            self._stderr_tail.append(tr("[uniiewinui3] 读线程异常: {v0}", v0=exc))
         finally:
             self._queue.put(_CLOSED)
 
@@ -152,7 +146,7 @@ class HostProcess:
 
     def send(self, message: dict[str, Any]) -> None:
         if self._closed:
-            raise HostExited("宿主已关闭，无法发送消息")
+            raise HostExited(tr("宿主已关闭，无法发送消息"))
         assert self._proc is not None and self._proc.stdin is not None
         payload = encode(message)
         with self._write_lock:
@@ -161,7 +155,7 @@ class HostProcess:
                 self._proc.stdin.flush()
             except (BrokenPipeError, OSError) as exc:
                 raise HostExited(
-                    "写入宿主管道失败，进程可能已退出", self._exit_code, self.stderr_text
+                    tr("写入宿主管道失败，进程可能已退出"), self._exit_code, self.stderr_text
                 ) from exc
 
     def recv(self, timeout: float | None = None) -> dict[str, Any]:
@@ -169,13 +163,13 @@ class HostProcess:
         try:
             item = self._queue.get(timeout=timeout)
         except queue.Empty as exc:
-            raise HostTimeout(f"等待宿主消息超时（{timeout}s）") from exc
+            raise HostTimeout(tr("等待宿主消息超时（{v0}s）", v0=timeout)) from exc
 
         if item is _CLOSED:
             # 错报成「读取超时」。
             self._queue.put(_CLOSED)
             raise HostExited(
-                "宿主进程已退出",
+                tr("宿主进程已退出"),
                 self._exit_code,
                 self.stderr_text,
             )

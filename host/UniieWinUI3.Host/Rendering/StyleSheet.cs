@@ -1,4 +1,5 @@
 using System.Globalization;
+using UniieWinUI3.Host;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -115,7 +116,7 @@ internal sealed class StyleEngine
             {
                 if (!string.IsNullOrWhiteSpace(cleaned[position..]))
                 {
-                    AddIssue(cleaned, position, "样式表缺少 '{'，后面的内容已忽略");
+                    AddIssue(cleaned, position, L.Get("样式表缺少 '{'，后面的内容已忽略"));
                 }
                 break;
             }
@@ -123,7 +124,7 @@ internal sealed class StyleEngine
             var close = FindMatchingBrace(cleaned, brace);
             if (close < 0)
             {
-                AddIssue(cleaned, brace, "声明块缺少 '}'");
+                AddIssue(cleaned, brace, L.Get("声明块缺少 '}'"));
                 break;
             }
 
@@ -566,7 +567,7 @@ internal sealed class StyleEngine
             {
                 if (parts.Count == 0)
                 {
-                    issues.Add("选择器以 '>' 开头");
+                    issues.Add(L.Get("选择器以 '>' 开头"));
                     return null;
                 }
                 combinators.Add(true);
@@ -634,7 +635,7 @@ internal sealed class StyleEngine
                 part.Id = ReadIdentifier(text, ref index);
                 if (string.IsNullOrEmpty(part.Id))
                 {
-                    issues.Add("'#' 后面缺少 id");
+                    issues.Add(L.Get("'#' 后面缺少 id"));
                     return false;
                 }
                 sawAnything = true;
@@ -647,7 +648,7 @@ internal sealed class StyleEngine
                 var cls = ReadIdentifier(text, ref index);
                 if (string.IsNullOrEmpty(cls))
                 {
-                    issues.Add("'.' 后面缺少 class");
+                    issues.Add(L.Get("'.' 后面缺少 class"));
                     return false;
                 }
                 part.Classes.Add(cls);
@@ -661,13 +662,13 @@ internal sealed class StyleEngine
                 var attribute = ReadUntilOutsideQuotes(text, ref index, ']');
                 if (attribute is null)
                 {
-                    issues.Add("属性选择器缺少 ']'");
+                    issues.Add(L.Get("属性选择器缺少 ']'"));
                     return false;
                 }
                 var parsed = ParseAttribute(attribute);
                 if (parsed is null)
                 {
-                    issues.Add($"无法解析属性选择器 [{attribute}]");
+                    issues.Add(L.Fmt("无法解析属性选择器 [{0}]", attribute));
                     return false;
                 }
                 part.Attributes.Add(parsed);
@@ -682,7 +683,7 @@ internal sealed class StyleEngine
                 var name = ReadIdentifier(text, ref index);
                 if (string.IsNullOrEmpty(name))
                 {
-                    issues.Add("伪选择器缺少名称");
+                    issues.Add(L.Get("伪选择器缺少名称"));
                     return false;
                 }
 
@@ -692,7 +693,7 @@ internal sealed class StyleEngine
                     argument = ReadParenthesized(text, ref index);
                     if (argument is null)
                     {
-                        issues.Add($"伪选择器 :{name} 缺少 ')'");
+                        issues.Add(L.Fmt("伪选择器 :{0} 缺少 ')'", name));
                         return false;
                     }
                 }
@@ -724,12 +725,12 @@ internal sealed class StyleEngine
             var type = ReadIdentifier(text, ref index);
             if (type.Length == 0)
             {
-                issues.Add($"选择器里有无法识别的字符 '{c}'");
+                issues.Add(L.Fmt("选择器里有无法识别的字符 '{0}'", c));
                 return false;
             }
             if (part.Type is not null)
             {
-                issues.Add("一个复合选择器只能有一个类型名");
+                issues.Add(L.Get("一个复合选择器只能有一个类型名"));
                 return false;
             }
             part.Type = type;
@@ -779,7 +780,7 @@ internal sealed class StyleEngine
             var colon = IndexOfOutsideQuotes(text, ':', 0);
             if (colon < 0)
             {
-                issues.Add($"声明 '{text}' 缺少 ':'");
+                issues.Add(L.Fmt("声明 '{0}' 缺少 ':'", text));
                 continue;
             }
 
@@ -927,7 +928,7 @@ internal sealed class StyleEngine
                 }
                 else if (property.StartsWith("-qt-", StringComparison.OrdinalIgnoreCase))
                 {
-                    issues.Add($"样式属性 '{property}' 在 UniieWinUI3 中没有对应实现，已忽略");
+                    issues.Add(L.Fmt("样式属性 '{0}' 在 UniieWinUI3 中没有对应实现，已忽略", property));
                 }
                 else
                 {
@@ -1085,7 +1086,7 @@ internal sealed class StyleEngine
         }
         if (stops.Count < 2)
         {
-            issues.Add($"渐变 '{value}' 至少需要两个颜色停靠点");
+            issues.Add(L.Fmt("渐变 '{0}' 至少需要两个颜色停靠点", value));
             return null;
         }
         gradient["stops"] = stops;

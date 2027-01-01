@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniieWinUI3.Host;
 using System.Text;
 
 namespace UniieWinUI3.Host.Rendering;
@@ -135,7 +136,7 @@ internal static class SystemDialogs
         for (var attempt = 0; attempt < 8; attempt++)
         {
             if (OpenClipboard(IntPtr.Zero)) break;
-            if (attempt == 7) return $"打开剪贴板失败: Win32 {Marshal.GetLastWin32Error()}";
+            if (attempt == 7) return L.Fmt("打开剪贴板失败: Win32 {0}", Marshal.GetLastWin32Error());
             System.Threading.Thread.Sleep(30);
         }
 
@@ -143,20 +144,20 @@ internal static class SystemDialogs
         {
             if (!EmptyClipboard())
             {
-                return $"清空剪贴板失败: Win32 {Marshal.GetLastWin32Error()}";
+                return L.Fmt("清空剪贴板失败: Win32 {0}", Marshal.GetLastWin32Error());
             }
 
             var chars = (text ?? "").Length + 1;
             var hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)(chars * 2));
             if (hMem == IntPtr.Zero)
             {
-                return $"分配剪贴板内存失败: Win32 {Marshal.GetLastWin32Error()}";
+                return L.Fmt("分配剪贴板内存失败: Win32 {0}", Marshal.GetLastWin32Error());
             }
 
             var ptr = GlobalLock(hMem);
             if (ptr == IntPtr.Zero)
             {
-                return $"锁定剪贴板内存失败: Win32 {Marshal.GetLastWin32Error()}";
+                return L.Fmt("锁定剪贴板内存失败: Win32 {0}", Marshal.GetLastWin32Error());
             }
             try
             {
@@ -170,7 +171,7 @@ internal static class SystemDialogs
 
             if (SetClipboardData(CF_UNICODETEXT, hMem) == IntPtr.Zero)
             {
-                return $"写入剪贴板失败: Win32 {Marshal.GetLastWin32Error()}";
+                return L.Fmt("写入剪贴板失败: Win32 {0}", Marshal.GetLastWin32Error());
             }
             return null;
         }
@@ -186,7 +187,7 @@ internal static class SystemDialogs
         for (var attempt = 0; attempt < 8; attempt++)
         {
             if (OpenClipboard(IntPtr.Zero)) break;
-            if (attempt == 7) return $"打开剪贴板失败: Win32 {Marshal.GetLastWin32Error()}";
+            if (attempt == 7) return L.Fmt("打开剪贴板失败: Win32 {0}", Marshal.GetLastWin32Error());
             System.Threading.Thread.Sleep(30);
         }
 
@@ -200,7 +201,7 @@ internal static class SystemDialogs
             var ptr = GlobalLock(hMem);
             if (ptr == IntPtr.Zero)
             {
-                return $"锁定剪贴板内存失败: Win32 {Marshal.GetLastWin32Error()}";
+                return L.Fmt("锁定剪贴板内存失败: Win32 {0}", Marshal.GetLastWin32Error());
             }
             try
             {

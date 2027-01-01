@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using UniieWinUI3.Host;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
@@ -104,7 +105,7 @@ internal static class TraySupport
     {
         if (_hostHwnd == IntPtr.Zero)
         {
-            HostLog.Write("[tray] 未初始化，忽略 create");
+            HostLog.Write(L.Get("[tray] 未初始化，忽略 create"));
             return;
         }
 
@@ -124,7 +125,7 @@ internal static class TraySupport
         var data = BuildData(entry, NIF_MESSAGE | NIF_ICON | NIF_TIP);
         if (!Shell_NotifyIcon(NIM_ADD, ref data))
         {
-            HostLog.Write($"[tray] 创建图标失败: {id}");
+            HostLog.Write(L.Fmt("[tray] 创建图标失败: {0}", id));
             Icons.Remove(id);
             if (iconHandle != IntPtr.Zero)
             {

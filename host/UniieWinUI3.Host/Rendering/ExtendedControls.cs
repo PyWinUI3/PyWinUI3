@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using UniieWinUI3.Host;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -51,8 +52,8 @@ internal static class ExtendedControls
         register("CalendarView", (_, _, _) => new CalendarView { SelectionMode = CalendarViewSelectionMode.Single });
         register("RatingControl", (_, _, _) => new RatingControl());
         register("ColorPicker", (_, _, _) => new CustomColorPicker());
-        register("DropDownButton", (_, _, _) => new DropDownButton { Content = "选择" });
-        register("ToggleSplitButton", (_, _, _) => new ToggleSplitButton { Content = "选项" });
+        register("DropDownButton", (_, _, _) => new DropDownButton { Content = L.Get("选择") });
+        register("ToggleSplitButton", (_, _, _) => new ToggleSplitButton { Content = L.Get("选项") });
         register("PersonPicture", (_, _, _) => new PersonPicture { Width = 64, Height = 64 });
 
         register("DataGrid", (_, _, _) => new CustomTableView());

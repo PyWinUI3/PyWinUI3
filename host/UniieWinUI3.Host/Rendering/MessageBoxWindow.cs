@@ -1,4 +1,5 @@
 using Microsoft.UI;
+using UniieWinUI3.Host;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -321,19 +322,19 @@ internal sealed class MessageBoxWindow : Window
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[msgbox] 加载系统图标失败: {ex.Message}");
+            HostLog.Write(L.Fmt("[msgbox] 加载系统图标失败: {0}", ex.Message));
         }
     }
 
     private static (string Label, string Value)[] ButtonsFor(string buttons, string cancel)
     {
-        var ok = ("确定", "ok");
-        var cancelBtn = ("取消", cancel);
+        var ok = (L.Get("确定"), "ok");
+        var cancelBtn = (L.Get("取消"), cancel);
         return buttons switch
         {
             "okcancel" => new[] { ok, cancelBtn },
-            "yesno" => new[] { ("是", "yes"), ("否", "no") },
-            "yesnocancel" => new[] { ("是", "yes"), ("否", "no"), cancelBtn },
+            "yesno" => new[] { (L.Get("是"), "yes"), (L.Get("否"), "no") },
+            "yesnocancel" => new[] { (L.Get("是"), "yes"), (L.Get("否"), "no"), cancelBtn },
             _ => new[] { ok },
         };
     }

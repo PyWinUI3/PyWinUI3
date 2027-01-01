@@ -8,6 +8,7 @@ WinUI 自身的限制做了简化，见 README「已知限制」。
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 from typing import Any, ClassVar, Iterable
 
@@ -260,7 +261,7 @@ class DropDownButton(Widget):
 
     _type = "DropDownButton"
 
-    def __init__(self, master: Any, text: str = "选择", **kwargs: Any):
+    def __init__(self, master: Any, text: str = tr("选择"), **kwargs: Any):
         super().__init__(master, text=text, **kwargs)
 
 class ToggleSplitButton(Widget):
@@ -270,7 +271,7 @@ class ToggleSplitButton(Widget):
     _var_prop = "checked"
     _var_field = "checked"
 
-    def __init__(self, master: Any, text: str = "选项", checked: bool = False, **kwargs: Any):
+    def __init__(self, master: Any, text: str = tr("选项"), checked: bool = False, **kwargs: Any):
         super().__init__(master, text=text, checked=checked, **kwargs)
 
     @property
@@ -943,12 +944,12 @@ def checker_texture(
     :param color_a / color_b: 两个交替的 ``#RRGGBB`` 颜色
     """
     if width <= 0 or height <= 0 or cell <= 0 or width > 4096 or height > 4096:
-        raise ValueError("纹理尺寸须在 1..4096 之间，cell 须为正")
+        raise ValueError(tr("纹理尺寸须在 1..4096 之间，cell 须为正"))
 
     def rgb(hex_color: str) -> tuple[int, int, int]:
         text = hex_color.lstrip("#")
         if len(text) != 6:
-            raise ValueError(f"颜色须为 #RRGGBB：{hex_color}")
+            raise ValueError(tr("颜色须为 #RRGGBB：{v0}", v0=hex_color))
         return int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
 
     a, b = rgb(color_a), rgb(color_b)
@@ -964,10 +965,10 @@ def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]
     """生成单色纹理，常用于给无贴图网格加一层统一底色。"""
     text = color.lstrip("#")
     if len(text) != 6:
-        raise ValueError(f"颜色须为 #RRGGBB：{color}")
+        raise ValueError(tr("颜色须为 #RRGGBB：{v0}", v0=color))
     r, g, b = int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16)
     if width <= 0 or height <= 0 or width > 4096 or height > 4096:
-        raise ValueError("纹理尺寸须在 1..4096 之间")
+        raise ValueError(tr("纹理尺寸须在 1..4096 之间"))
     return {
         "width": width,
         "height": height,
@@ -986,7 +987,7 @@ def png_texture(path: str | Path) -> dict[str, Any]:
 
     raw = pathlib.Path(path).read_bytes()
     if raw[:8] != b"\x89PNG\r\n\x1a\n":
-        raise ValueError("不是 PNG 文件")
+        raise ValueError(tr("不是 PNG 文件"))
 
     pos = 8
     width = height = bit_depth = color_type = 0
@@ -1001,20 +1002,20 @@ def png_texture(path: str | Path) -> dict[str, Any]:
                 ">IIBBBBB", chunk[:13]
             )
             if compression or filtering or interlace:
-                raise ValueError("仅支持非隔行、标准压缩/滤波的 PNG")
+                raise ValueError(tr("仅支持非隔行、标准压缩/滤波的 PNG"))
         elif kind == b"IDAT":
             idat.extend(chunk)
         elif kind == b"IEND":
             break
 
     if bit_depth != 8 or color_type not in (2, 6):
-        raise ValueError(f"仅支持 8 位 RGB/RGBA 的 PNG（收到 depth={bit_depth}, type={color_type}）")
+        raise ValueError(tr("仅支持 8 位 RGB/RGBA 的 PNG（收到 depth={v0}, type={v1}）", v0=bit_depth, v1=color_type))
 
     channels = 3 if color_type == 2 else 4
     stride = width * channels
     decoded = zlib.decompress(bytes(idat))
     if len(decoded) < (stride + 1) * height:
-        raise ValueError("PNG 数据不完整")
+        raise ValueError(tr("PNG 数据不完整"))
 
     out: list[int] = []
     prev = bytearray(stride)
@@ -1039,7 +1040,7 @@ def png_texture(path: str | Path) -> dict[str, Any]:
                 predictor = left if pa <= pb and pa <= pc else (up if pb <= pc else up_left)
                 line[i] = (line[i] + predictor) & 0xFF
             elif filter_type != 0:
-                raise ValueError(f"未知 PNG 滤波类型 {filter_type}")
+                raise ValueError(tr("未知 PNG 滤波类型 {v0}", v0=filter_type))
         for x in range(width):
             r, g, b = line[x * channels], line[x * channels + 1], line[x * channels + 2]
             a = line[x * channels + 3] if channels == 4 else 255

@@ -9,6 +9,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 import collections
 import os
@@ -186,25 +187,24 @@ class App:
             message = self._host.recv(timeout=self._timeout)
         except HostTimeout as exc:
             raise HostStartError(
-                f"宿主在 {self._timeout:.0f} 秒内没有完成握手，可能卡在 WinUI 初始化"
+                tr("宿主在 {v0:.0f} 秒内没有完成握手，可能卡在 WinUI 初始化", v0=self._timeout)
             ) from exc
         except HostExited as exc:
-            detail = f"\n宿主 stderr:\n{exc.stderr}" if exc.stderr else ""
-            raise HostStartError(f"宿主在握手前就退出了（exit={exc.exit_code}）{detail}") from exc
+            detail = tr("\n宿主 stderr:\n{v0}", v0=exc.stderr) if exc.stderr else ""
+            raise HostStartError(tr("宿主在握手前就退出了（exit={v0}）{v1}", v0=exc.exit_code, v1=detail)) from exc
 
         kind = message.get("t")
         if kind == "error":
             raise HostStartError(
-                f"宿主拒绝握手：[{message.get('code')}] {message.get('message')}"
+                tr("宿主拒绝握手：[{v0}] {v1}", v0=message.get('code'), v1=message.get('message'))
             )
         if kind != "ready":
-            raise ProtocolError(f"握手时期望收到 ready，实际收到 {kind!r}")
+            raise ProtocolError(tr("握手时期望收到 ready，实际收到 {v0!r}", v0=kind))
 
         version = message.get("protocol")
         if version != protocol.PROTOCOL_VERSION:
             raise ProtocolVersionError(
-                f"协议版本不匹配：客户端 {protocol.PROTOCOL_VERSION}，宿主 {version}。"
-                "请重新构建宿主。"
+                tr("协议版本不匹配：客户端 {v0}，宿主 {v1}。请重新构建宿主。", v0=protocol.PROTOCOL_VERSION, v1=version)
             )
 
         self.capabilities = message.get("capabilities") or {}
@@ -224,7 +224,7 @@ class App:
         """渲染一扇窗口。不传参数时渲染 main 窗口（保持旧调用方式）。"""
         target = window if window is not None else self._window
         if target is None:
-            raise RuntimeError("还没有创建 Window，无法渲染")
+            raise RuntimeError(tr("还没有创建 Window，无法渲染"))
         assert self._host is not None
 
         session = getattr(target, "_session", "main")
@@ -286,9 +286,9 @@ class App:
                 self._running = False
                 if self._graceful:
                     break
-                detail = f"\n宿主 stderr:\n{exc.stderr}" if exc.stderr else ""
+                detail = tr("\n宿主 stderr:\n{v0}", v0=exc.stderr) if exc.stderr else ""
                 raise HostExited(
-                    f"宿主进程意外退出（exit={exc.exit_code}）{detail}",
+                    tr("宿主进程意外退出（exit={v0}）{v1}", v0=exc.exit_code, v1=detail),
                     exc.exit_code,
                     exc.stderr,
                 ) from exc
@@ -386,7 +386,7 @@ class App:
                 traceback.print_exc()
             return
 
-        suffix = f" (节点 {node_id})" if isinstance(node_id, str) and node_id else ""
+        suffix = tr(" (节点 {v0})", v0=node_id) if isinstance(node_id, str) and node_id else ""
         print(f"[uniiewinui3][warn] {text}{suffix}", file=sys.stderr)
 
     def _dispatch_error(self, message: dict[str, Any]) -> None:
@@ -412,8 +412,7 @@ class App:
                 traceback.print_exc()
         if not message.get("ok", False):
             print(
-                f"[uniiewinui3][micro] {message.get('id', '?')} 执行失败: "
-                f"{message.get('error', '未知原因')}",
+                tr("[uniiewinui3][micro] {v0} 执行失败: {v1}", v0=message.get('id', '?'), v1=message.get('error', '未知原因')),
                 file=sys.stderr,
             )
 
@@ -570,7 +569,7 @@ class App:
         """
         self._flush_patches()
         if self._host is None:
-            raise RuntimeError("宿主尚未启动，无法执行微代码")
+            raise RuntimeError(tr("宿主尚未启动，无法执行微代码"))
         self._micro_seq += 1
         request_id = f"m{self._micro_seq}"
         session = self._session_of_node.get(str(node_id), "main")
@@ -651,7 +650,7 @@ class App:
         """
         host = self._host
         if host is None:
-            raise RuntimeError("宿主尚未启动，无法查询运行时状态")
+            raise RuntimeError(tr("宿主尚未启动，无法查询运行时状态"))
 
         self._flush_patches()
 
@@ -664,7 +663,7 @@ class App:
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise HostTimeout(f"读取 \"{key}\" 超时（{timeout:.2f}s）")
+                raise HostTimeout(tr("读取 \"{v0}\" 超时（{v1:.2f}s）", v0=key, v1=timeout))
 
             try:
                 message = host.recv(timeout=min(remaining, 0.1))
@@ -673,14 +672,14 @@ class App:
 
             if message.get("t") == "result" and message.get("id") == request_id:
                 if not message.get("ok", False):
-                    raise UiError("query", str(message.get("error", "查询失败")), node_id)
+                    raise UiError("query", str(message.get("error", tr("查询失败"))), node_id)
                 return message.get("value")
 
             if message.get("t") == "bye":
                 # 误报成「读取超时」。
                 self._graceful = True
                 self._running = False
-                raise HostExited("宿主在查询过程中退出", host.exit_code, host.stderr_text)
+                raise HostExited(tr("宿主在查询过程中退出"), host.exit_code, host.stderr_text)
 
             self._inbox.append(message)
 
@@ -719,7 +718,7 @@ class App:
         """
         self._flush_patches()
         if self._host is None:
-            raise RuntimeError("宿主尚未启动，无法弹出文件对话框")
+            raise RuntimeError(tr("宿主尚未启动，无法弹出文件对话框"))
 
         self._file_seq += 1
         request_id = f"f{self._file_seq}"
@@ -738,7 +737,7 @@ class App:
         while True:
             remaining = None if deadline is None else deadline - time.monotonic()
             if remaining is not None and remaining <= 0:
-                raise HostTimeout(f"文件对话框超时（{timeout}s）")
+                raise HostTimeout(tr("文件对话框超时（{v0}s）", v0=timeout))
 
             try:
                 message = host.recv(timeout=min(remaining, 0.1) if remaining is not None else 0.1)
@@ -749,7 +748,7 @@ class App:
                     and message.get("id") == request_id):
                 if not message.get("ok", False):
                     error = message.get("error")
-                    if error and error != "用户取消":
+                    if error and error != tr("用户取消"):
                         raise UiError("fileDialog", str(error))
                     return []
                 paths = message.get("paths")
@@ -758,7 +757,7 @@ class App:
             if message.get("t") == "bye":
                 self._graceful = True
                 self._running = False
-                raise HostExited("宿主在文件对话框期间退出", host.exit_code, host.stderr_text)
+                raise HostExited(tr("宿主在文件对话框期间退出"), host.exit_code, host.stderr_text)
 
             self._inbox.append(message)
 
@@ -780,7 +779,7 @@ class App:
         """
         self._flush_patches()
         if self._host is None:
-            raise RuntimeError("宿主尚未启动，无法弹出消息框")
+            raise RuntimeError(tr("宿主尚未启动，无法弹出消息框"))
 
         self._msgbox_seq += 1
         request_id = f"m{self._msgbox_seq}"
@@ -792,7 +791,7 @@ class App:
         while True:
             remaining = None if deadline is None else deadline - time.monotonic()
             if remaining is not None and remaining <= 0:
-                raise HostTimeout(f"消息框超时（{timeout}s）")
+                raise HostTimeout(tr("消息框超时（{v0}s）", v0=timeout))
             try:
                 message = host.recv(timeout=min(remaining, 0.1) if remaining is not None else 0.1)
             except HostTimeout:
@@ -804,7 +803,7 @@ class App:
             if message.get("t") == "bye":
                 self._graceful = True
                 self._running = False
-                raise HostExited("宿主在消息框期间退出", host.exit_code, host.stderr_text)
+                raise HostExited(tr("宿主在消息框期间退出"), host.exit_code, host.stderr_text)
             self._inbox.append(message)
 
     def _typed_result(
@@ -824,14 +823,14 @@ class App:
         """
         host = self._host
         if host is None:
-            raise RuntimeError(f"宿主尚未启动，无法弹出{what}")
+            raise RuntimeError(tr("宿主尚未启动，无法弹出{v0}", v0=what))
         host.send(sent_message)
 
         deadline = None if timeout is None else time.monotonic() + timeout
         while True:
             remaining = None if deadline is None else deadline - time.monotonic()
             if remaining is not None and remaining <= 0:
-                raise HostTimeout(f"{what}超时（{timeout}s）")
+                raise HostTimeout(tr("{v0}超时（{v1}s）", v0=what, v1=timeout))
             try:
                 message = host.recv(timeout=min(remaining, 0.1) if remaining is not None else 0.1)
             except HostTimeout:
@@ -842,7 +841,7 @@ class App:
             if message.get("t") == "bye":
                 self._graceful = True
                 self._running = False
-                raise HostExited(f"宿主在{what}期间退出", host.exit_code, host.stderr_text)
+                raise HostExited(tr("宿主在{v0}期间退出", v0=what), host.exit_code, host.stderr_text)
             self._inbox.append(message)
 
     def font_dialog(
@@ -869,7 +868,7 @@ class App:
             protocol.font_dialog(rid, family=family, size=size, bold=bold,
                                  italic=italic, session=session),
             timeout=timeout,
-            what="字体对话框",
+            what=tr("字体对话框"),
         )
         if not answer.get("ok", False):
             return None
@@ -902,7 +901,7 @@ class App:
             rid,
             protocol.input_dialog(rid, title, text, buttons=buttons, session=session),
             timeout=timeout,
-            what="输入对话框",
+            what=tr("输入对话框"),
         )
         if not answer.get("ok", False):
             return None
@@ -918,10 +917,10 @@ class App:
             rid,
             protocol.clipboard(rid, "set", text, session=session),
             timeout=timeout,
-            what="剪贴板写入",
+            what=tr("剪贴板写入"),
         )
         if not answer.get("ok", False):
-            raise UiError("clipboard", str(answer.get("error") or "写入剪贴板失败"))
+            raise UiError("clipboard", str(answer.get("error") or tr("写入剪贴板失败")))
 
     def clip_get(self, *, timeout: float | None = 5.0, session: str = "main") -> str:
         """从系统剪贴板读取文本；剪贴板为空返回空字符串。"""
@@ -933,10 +932,10 @@ class App:
             rid,
             protocol.clipboard(rid, "get", session=session),
             timeout=timeout,
-            what="剪贴板读取",
+            what=tr("剪贴板读取"),
         )
         if not answer.get("ok", False):
-            raise UiError("clipboard", str(answer.get("error") or "读取剪贴板失败"))
+            raise UiError("clipboard", str(answer.get("error") or tr("读取剪贴板失败")))
         return str(answer.get("text") or "")
 
     def _shutdown(self) -> None:
@@ -1027,7 +1026,7 @@ class App:
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
                     raise TimeoutError(
-                        f"模板 \"{record['name']}\" 实例化超时（{record.get('timeout')}s）")
+                        tr("模板 \"{v0}\" 实例化超时（{v1}s）", v0=record['name'], v1=record.get('timeout')))
                 try:
                     message = host.recv(
                         timeout=min(remaining, 0.1) if remaining is not None else 0.1)
@@ -1037,13 +1036,12 @@ class App:
                         and message.get("id") == record["request_id"]):
                     if not message.get("ok", False):
                         raise RuntimeError(
-                            f"模板 \"{record['name']}\" 实例化失败: "
-                            f"{message.get('error', '未知错误')}")
+                            tr("模板 \"{v0}\" 实例化失败: {v1}", v0=record['name'], v1=message.get('error', '未知错误')))
                     break
                 if message.get("t") == "bye":
                     self._graceful = True
                     self._running = False
-                    raise RuntimeError("宿主在模板实例化期间退出")
+                    raise RuntimeError(tr("宿主在模板实例化期间退出"))
                 self._inbox.append(message)
 
             for proxy in _instance._proxies.values():
@@ -1118,10 +1116,10 @@ class App:
         extra = [n for n in bound if n not in declared]
         if missing:
             self._dispatch_warning({
-                "message": f".pui 回调未挂接: {', '.join(missing)}（请用 bind_pui 挂接）"})
+                "message": tr(".pui 回调未挂接: {v0}（请用 bind_pui 挂接）", v0=', '.join(missing))})
         if extra:
             self._dispatch_warning({
-                "message": f"bind_pui 挂接了 .pui 未声明的回调: {', '.join(extra)}"})
+                "message": tr("bind_pui 挂接了 .pui 未声明的回调: {v0}", v0=', '.join(extra))})
 
         master = self._windows.get(session) or self._window
         if master is None:

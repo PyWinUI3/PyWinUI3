@@ -8,6 +8,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 import json
 import os
@@ -34,14 +35,14 @@ def _encode(obj: Any) -> str:
         )
     except ValueError as exc:
         raise ValueError(
-            "消息里有 NaN / Infinity，无法编码成 JSON（检查 Slider / NumberBox / 坐标等数值）"
+            tr("消息里有 NaN / Infinity，无法编码成 JSON（检查 Slider / NumberBox / 坐标等数值）")
         ) from exc
 
 def encode(message: dict[str, Any]) -> bytes:
     """把消息编码成一行字节（含换行符），可直接写入管道。"""
     line = _encode(message).encode("utf-8")
     if len(line) > MAX_LINE_BYTES:
-        raise ValueError(f"消息长度 {len(line)} 超过上限 {MAX_LINE_BYTES}")
+        raise ValueError(tr("消息长度 {v0} 超过上限 {v1}", v0=len(line), v1=MAX_LINE_BYTES))
     return line + b"\n"
 
 def decode(line: str | bytes) -> dict[str, Any]:
@@ -52,19 +53,19 @@ def decode(line: str | bytes) -> dict[str, Any]:
         try:
             line = line.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise ProtocolError(f"消息不是合法 UTF-8: {exc}") from exc
+            raise ProtocolError(tr("消息不是合法 UTF-8: {v0}", v0=exc)) from exc
 
     line = line.strip()
     if not line:
-        raise ProtocolError("收到空行")
+        raise ProtocolError(tr("收到空行"))
 
     try:
         message = json.loads(line)
     except json.JSONDecodeError as exc:
-        raise ProtocolError(f"消息不是合法 JSON: {exc}") from exc
+        raise ProtocolError(tr("消息不是合法 JSON: {v0}", v0=exc)) from exc
 
     if not isinstance(message, dict):
-        raise ProtocolError("消息必须是 JSON 对象")
+        raise ProtocolError(tr("消息必须是 JSON 对象"))
     return message
 
 # Python -> Host
@@ -222,7 +223,7 @@ def clipboard(
     ``get`` 时 ``text`` 是读到的内容，``set`` 时 ``ok`` 表示写入成功。
     """
     if action not in ("get", "set"):
-        raise ValueError(f"未知的剪贴板动作: {action!r}，可选 get / set")
+        raise ValueError(tr("未知的剪贴板动作: {v0!r}，可选 get / set", v0=action))
     message: dict[str, Any] = {"op": "clipboard", "id": request_id, "action": action}
     if action == "set":
         message["text"] = text if text is not None else ""
@@ -285,7 +286,7 @@ def file_dialog(
     """
     modes = {"open", "openMultiple", "save", "folder"}
     if mode not in modes:
-        raise ValueError(f"未知的文件对话框模式: {mode!r}，可选 {sorted(modes)}")
+        raise ValueError(tr("未知的文件对话框模式: {v0!r}，可选 {v1}", v0=mode, v1=sorted(modes)))
     message: dict[str, Any] = {"op": "fileDialog", "id": request_id, "mode": mode}
     if title is not None:
         message["title"] = title
@@ -300,7 +301,7 @@ def file_dialog(
 def tray(action: str, icon_id: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
     """托盘图标操作：create / update / destroy。"""
     if action not in ("create", "update", "destroy"):
-        raise ValueError(f"未知的托盘动作: {action!r}")
+        raise ValueError(tr("未知的托盘动作: {v0!r}", v0=action))
     msg: dict[str, Any] = {"op": "tray", "action": action, "id": icon_id}
     if spec is not None:
         msg["spec"] = spec
@@ -312,7 +313,7 @@ def window_action(session: str, action: str) -> dict[str, Any]:
     与 ``close`` 不同，这里只操作指定会话的那一扇窗，不结束整个宿主。
     """
     if action not in ("hide", "show", "focus", "close"):
-        raise ValueError(f"未知的窗口动作: {action!r}")
+        raise ValueError(tr("未知的窗口动作: {v0!r}", v0=action))
     return {"op": "windowAction", "session": session, "action": action}
 
 def close(code: int = 0) -> dict[str, Any]:
@@ -378,12 +379,12 @@ def micro(
     """
     ops = list(program)
     if not ops:
-        raise ValueError("micro program 不能为空")
+        raise ValueError(tr("micro program 不能为空"))
     if len(ops) > MAX_MICRO_OPS:
-        raise ValueError(f"micro program 最多 {MAX_MICRO_OPS} 条指令")
+        raise ValueError(tr("micro program 最多 {v0} 条指令", v0=MAX_MICRO_OPS))
     for op in ops:
         if op.get("i") not in MICRO_INSTRUCTIONS:
-            raise ValueError(f"未知 micro 指令: {op.get('i')!r}")
+            raise ValueError(tr("未知 micro 指令: {v0!r}", v0=op.get('i')))
 
     message: dict[str, Any] = {
         "op": "micro",
@@ -402,7 +403,7 @@ def message_type(message: dict[str, Any]) -> str:
     """返回出站消息的 ``t`` 字段。"""
     value = message.get("t")
     if not isinstance(value, str):
-        raise ValueError(f"出站消息缺少 t 字段: {message!r}")
+        raise ValueError(tr("出站消息缺少 t 字段: {v0!r}", v0=message))
     return value
 
 def node(

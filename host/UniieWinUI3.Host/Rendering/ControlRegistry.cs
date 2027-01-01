@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI.Xaml;
 
 namespace UniieWinUI3.Host.Rendering;
@@ -19,7 +20,7 @@ internal static class ControlRegistry
     {
         if (string.IsNullOrWhiteSpace(type))
         {
-            throw new ArgumentException("控件类型名不能为空", nameof(type));
+            throw new ArgumentException(L.Get("控件类型名不能为空"), nameof(type));
         }
         ArgumentNullException.ThrowIfNull(factory);
         Factories[type] = factory;

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using UniieWinUI3.Host.Protocol;
 
 namespace UniieWinUI3.Host.Rendering;
@@ -28,14 +29,14 @@ internal static class TemplateRegistry
     {
         if (!Templates.TryGetValue(name, out var template))
         {
-            throw new KeyNotFoundException($"模板 \"{name}\" 未定义");
+            throw new KeyNotFoundException(L.Fmt("模板 \"{0}\" 未定义", name));
         }
 
         foreach (var spec in template)
         {
             if (!idMap.ContainsKey(spec.Id))
             {
-                throw new ArgumentException($"模板 \"{name}\" 的节点 {spec.Id} 缺少 id 映射");
+                throw new ArgumentException(L.Fmt("模板 \"{0}\" 的节点 {1} 缺少 id 映射", name, spec.Id));
             }
         }
 
@@ -60,7 +61,7 @@ internal static class TemplateRegistry
                     children.Add(idMap.TryGetValue(localId, out var real)
                         ? real
                         : throw new ArgumentException(
-                            $"模板 \"{name}\" 的 {spec.Id} 引用了未映射的子节点 {localId}"));
+                            L.Fmt("模板 \"{0}\" 的 {1} 引用了未映射的子节点 {2}", name, spec.Id, localId)));
                 }
             }
 

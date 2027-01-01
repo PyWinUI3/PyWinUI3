@@ -153,7 +153,7 @@ internal sealed class Session
             }
             else
             {
-                Warn(sessionId, $"父窗口 {spec.Parent} 不存在或已关闭，按普通窗口打开");
+                Warn(sessionId, L.Fmt("父窗口 {0} 不存在或已关闭，按普通窗口打开", spec.Parent));
             }
         }
 
@@ -177,13 +177,13 @@ internal sealed class Session
                     TraySupport.Destroy(message.Id);
                     break;
                 default:
-                    Send(Outbound.Error("bad-protocol", $"未知的托盘动作: {message.Action}", null));
+                    Send(Outbound.Error("bad-protocol", L.Fmt("未知的托盘动作: {0}", message.Action), null));
                     break;
             }
         }
         catch (Exception ex)
         {
-            Send(Outbound.Error("internal", $"托盘操作失败: {ex.Message}", null));
+            Send(Outbound.Error("internal", L.Fmt("托盘操作失败: {0}", ex.Message), null));
         }
     }
 
@@ -219,7 +219,7 @@ internal sealed class Session
                 default:
                     Send(Outbound.Error(
                         "bad-protocol",
-                        $"未知的 windowAction: {action.Action}",
+                        L.Fmt("未知的 windowAction: {0}", action.Action),
                         null,
                         action.Session));
                     break;
@@ -227,7 +227,7 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            Send(Outbound.Error("internal", $"窗口命令 {action.Action} 失败: {ex.Message}", null, action.Session));
+            Send(Outbound.Error("internal", L.Fmt("窗口命令 {0} 失败: {1}", action.Action, ex.Message), null, action.Session));
         }
     }
 
@@ -437,7 +437,7 @@ internal sealed class Session
 
         Send(Outbound.Error(
             "unknown-session",
-            $"会话不存在或已关闭: {sessionId}",
+            L.Fmt("会话不存在或已关闭: {0}", sessionId),
             nodeId,
             sessionId));
         return null;
@@ -481,8 +481,8 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            HostLog.Write(ex, "[protocol] 解析异常");
-            Send(Outbound.Error("bad-json", $"消息无法解析: {ex.Message}", null));
+            HostLog.Write(ex, L.Get("[protocol] 解析异常"));
+            Send(Outbound.Error("bad-json", L.Fmt("消息无法解析: {0}", ex.Message), null));
             return;
         }
 
@@ -494,8 +494,8 @@ internal sealed class Session
             }
             catch (Exception ex)
             {
-                HostLog.Write(ex, "[session] 处理消息失败");
-                Send(Outbound.Error("internal", $"处理 {message.GetType().Name} 失败: {ex.Message}", null));
+                HostLog.Write(ex, L.Get("[session] 处理消息失败"));
+                Send(Outbound.Error("internal", L.Fmt("处理 {0} 失败: {1}", message.GetType().Name, ex.Message), null));
             }
         });
     }
@@ -604,7 +604,7 @@ internal sealed class Session
                 break;
 
             case UnknownMessage unknown:
-                Warn($"宿主不支持消息 op \"{unknown.Op}\"，已忽略（建议同步升级宿主）");
+                Warn(L.Fmt("宿主不支持消息 op \"{0}\"，已忽略（建议同步升级宿主）", unknown.Op));
                 break;
 
             case DialogMessage dialog:
@@ -633,7 +633,7 @@ internal sealed class Session
                 _styles.SetStyleSheet(stylesheet.Text);
                 foreach (var issue in _styles.Issues)
                 {
-                    Warn($"样式表第 {issue.Line} 行：{issue.Message}");
+                    Warn(L.Fmt("样式表第 {0} 行：{1}", issue.Line, issue.Message));
                 }
                 foreach (var context in _contexts.Values)
                 {
@@ -651,7 +651,7 @@ internal sealed class Session
                 break;
 
             case HelloMessage:
-                Send(Outbound.Error("bad-protocol", "重复的 hello 消息", null));
+                Send(Outbound.Error("bad-protocol", L.Get("重复的 hello 消息"), null));
                 break;
         }
     }
@@ -674,8 +674,8 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            HostLog.Write(ex, $"[pui] 导入失败: {message.Path}");
-            Send(Outbound.Error("pui-import-failed", $"导入 .pui 失败: {ex.Message}", null));
+            HostLog.Write(ex, L.Fmt("[pui] 导入失败: {0}", message.Path));
+            Send(Outbound.Error("pui-import-failed", L.Fmt("导入 .pui 失败: {0}", ex.Message), null));
         }
     }
 
@@ -684,7 +684,7 @@ internal sealed class Session
         if (message is not HelloMessage hello)
         {
             HostLog.Write("first message is not hello, aborting");
-            Send(Outbound.Error("bad-protocol", "首条消息必须是 hello", null));
+            Send(Outbound.Error("bad-protocol", L.Get("首条消息必须是 hello"), null));
             Shutdown(1);
             return;
         }
@@ -694,7 +694,7 @@ internal sealed class Session
             HostLog.Write($"protocol mismatch: client={hello.Protocol} host={Wire.Version}");
             Send(Outbound.Error(
                 "version-mismatch",
-                $"协议版本不匹配：客户端 {hello.Protocol}，宿主 {Wire.Version}",
+                L.Fmt("协议版本不匹配：客户端 {0}，宿主 {1}", hello.Protocol, Wire.Version),
                 null));
             Shutdown(1);
             return;
@@ -722,7 +722,7 @@ internal sealed class Session
 
         if (!ctx.Renderer.TryGetElement(invoke.Id, out var element))
         {
-            Send(Outbound.Error("unknown-node", $"invoke 的目标不存在: {invoke.Id}", invoke.Id));
+            Send(Outbound.Error("unknown-node", L.Fmt("invoke 的目标不存在: {0}", invoke.Id), invoke.Id));
             return;
         }
 
@@ -859,7 +859,7 @@ internal sealed class Session
                     {
                         Send(Outbound.Error(
                             "bad-protocol",
-                            $"未知的 invoke 方法: {invoke.Method}",
+                            L.Fmt("未知的 invoke 方法: {0}", invoke.Method),
                             invoke.Id));
                     }
                     break;
@@ -867,7 +867,7 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            Send(Outbound.Error("internal", $"invoke {invoke.Method} 失败: {ex.Message}", invoke.Id));
+            Send(Outbound.Error("internal", L.Fmt("invoke {0} 失败: {1}", invoke.Method, ex.Message), invoke.Id));
         }
     }
 
@@ -879,7 +879,7 @@ internal sealed class Session
         {
             Send(Outbound.Error(
                 "bad-protocol",
-                $"select_tab 只能用于 TabPage / PinnedTab，收到 {element.GetType().Name}",
+                L.Fmt("select_tab 只能用于 TabPage / PinnedTab，收到 {0}", element.GetType().Name),
                 invoke.Id));
             return;
         }
@@ -946,7 +946,7 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            Send(Outbound.Error("internal", $"窗口命令 {method} 失败: {ex.Message}", null));
+            Send(Outbound.Error("internal", L.Fmt("窗口命令 {0} 失败: {1}", method, ex.Message), null));
         }
 
         return true;
@@ -957,7 +957,7 @@ internal sealed class Session
         var ctx = Context(query.Session, query.Node);
         if (ctx is null)
         {
-            Send(Outbound.Result(query.Id, false, null, "会话不存在", query.Session));
+            Send(Outbound.Result(query.Id, false, null, L.Get("会话不存在"), query.Session));
             return;
         }
 
@@ -987,7 +987,7 @@ internal sealed class Session
         catch (Exception ex)
         {
             HostLog.Write("[webview2] NavigateToString failed: " + ex.Message);
-            Send(Outbound.Error("internal", $"navigate_to_string 失败: {ex.Message}", nodeId));
+            Send(Outbound.Error("internal", L.Fmt("navigate_to_string 失败: {0}", ex.Message), nodeId));
         }
     }
 
@@ -1009,7 +1009,7 @@ internal sealed class Session
 
         if (!_dialogSessions.Add(message.Session))
         {
-            Send(Outbound.Error("busy", "该窗口已有对话框未关闭，本次请求被丢弃", null, message.Session));
+            Send(Outbound.Error("busy", L.Get("该窗口已有对话框未关闭，本次请求被丢弃"), null, message.Session));
             return;
         }
 
@@ -1023,7 +1023,7 @@ internal sealed class Session
         if (xamlRoot is null)
         {
             _dialogSessions.Remove(message.Session);
-            Send(Outbound.Error("internal", "窗口还没有内容，无法显示对话框", null, message.Session));
+            Send(Outbound.Error("internal", L.Get("窗口还没有内容，无法显示对话框"), null, message.Session));
             return;
         }
 
@@ -1032,10 +1032,10 @@ internal sealed class Session
             var kind = (message.Kind ?? "info").ToLowerInvariant();
             var (glyph, accent, buttonText) = kind switch
             {
-                "warn" or "warning" => ("\uE7BA", Microsoft.UI.Colors.Orange, "我知道了"),
-                "error" => ("\uEA39", Microsoft.UI.Colors.OrangeRed, "关闭"),
-                "success" => ("\uE930", Microsoft.UI.Colors.ForestGreen, "好的"),
-                _ => ("\uE946", Microsoft.UI.Colors.DodgerBlue, "知道了"),
+                "warn" or "warning" => ("\uE7BA", Microsoft.UI.Colors.Orange, L.Get("我知道了")),
+                "error" => ("\uEA39", Microsoft.UI.Colors.OrangeRed, L.Get("关闭")),
+                "success" => ("\uE930", Microsoft.UI.Colors.ForestGreen, L.Get("好的")),
+                _ => ("\uE946", Microsoft.UI.Colors.DodgerBlue, L.Get("知道了")),
             };
 
             var body = new StackPanel
@@ -1061,7 +1061,7 @@ internal sealed class Session
 
             var dialog = new ContentDialog
             {
-                Title = string.IsNullOrEmpty(message.Title) ? "提示" : message.Title,
+                Title = string.IsNullOrEmpty(message.Title) ? L.Get("提示") : message.Title,
                 Content = body,
                 CloseButtonText = buttonText,
                 DefaultButton = ContentDialogButton.Close,
@@ -1075,7 +1075,7 @@ internal sealed class Session
         catch (Exception ex)
         {
             HostLog.Write("dialog failed: " + ex.Message);
-            Send(Outbound.Error("internal", $"对话框显示失败: {ex.Message}", null));
+            Send(Outbound.Error("internal", L.Fmt("对话框显示失败: {0}", ex.Message), null));
         }
         finally
         {
@@ -1098,7 +1098,7 @@ internal sealed class Session
         var ctx = Context(message.Session);
         if (ctx is null)
         {
-            Send(Outbound.TemplateInstanceResult(message.Id, false, "会话不存在", message.Session));
+            Send(Outbound.TemplateInstanceResult(message.Id, false, L.Get("会话不存在"), message.Session));
             return;
         }
 
@@ -1112,14 +1112,14 @@ internal sealed class Session
         if (ctx is null)
         {
             Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
-                "会话不存在", message.Session));
+                L.Get("会话不存在"), message.Session));
             return;
         }
 
         if (!_dialogSessions.Add(message.Session))
         {
             Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
-                "该窗口已有对话框未关闭", message.Session));
+                L.Get("该窗口已有对话框未关闭"), message.Session));
             return;
         }
 
@@ -1132,7 +1132,7 @@ internal sealed class Session
             if (choice is null)
             {
                 Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
-                    "用户取消", message.Session));
+                    L.Get("用户取消"), message.Session));
             }
             else
             {
@@ -1144,7 +1144,7 @@ internal sealed class Session
         {
             HostLog.Write("font dialog failed: " + ex.Message);
             Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
-                $"字体对话框失败: {ex.Message}", message.Session));
+                L.Fmt("字体对话框失败: {0}", ex.Message), message.Session));
         }
         finally
         {
@@ -1183,13 +1183,13 @@ internal sealed class Session
         var ctx = Context(message.Session);
         if (ctx is null)
         {
-            Send(Outbound.FileDialogResult(message.Id, false, null, "会话不存在", message.Session));
+            Send(Outbound.FileDialogResult(message.Id, false, null, L.Get("会话不存在"), message.Session));
             return;
         }
 
         if (!_dialogSessions.Add(message.Session))
         {
-            Send(Outbound.FileDialogResult(message.Id, false, null, "该窗口已有对话框未关闭"));
+            Send(Outbound.FileDialogResult(message.Id, false, null, L.Get("该窗口已有对话框未关闭")));
             return;
         }
 
@@ -1203,12 +1203,12 @@ internal sealed class Session
                 message.Filter,
                 message.DefaultName);
             Send(Outbound.FileDialogResult(message.Id, outcome.Ok, outcome.Paths,
-                outcome.Ok ? null : "用户取消"));
+                outcome.Ok ? null : L.Get("用户取消")));
         }
         catch (Exception ex)
         {
             HostLog.Write("file dialog failed: " + ex.Message);
-            Send(Outbound.FileDialogResult(message.Id, false, null, $"文件对话框失败: {ex.Message}"));
+            Send(Outbound.FileDialogResult(message.Id, false, null, L.Fmt("文件对话框失败: {0}", ex.Message)));
         }
         finally
         {

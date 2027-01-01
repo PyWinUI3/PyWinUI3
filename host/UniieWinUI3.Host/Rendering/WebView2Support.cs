@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using UniieWinUI3.Host;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
@@ -310,7 +311,7 @@ internal static class WebView2Support
         }
         catch (Exception ex)
         {
-            warn?.Invoke($"WebView2 设置 {key} 失败: {ex.Message}");
+            warn?.Invoke(L.Fmt("WebView2 设置 {0} 失败: {1}", key, ex.Message));
         }
     }
 
@@ -508,9 +509,9 @@ internal static class WebView2Support
         // 可见告警，放行要显式回执。
         OnUi(web, () =>
         {
-            state.Warn($"WebView2 证书错误 [{error}] {url}：" +
-                       "默认已拒绝并显示错误页；如确认可信，可绑定 certificateError " +
-                       $"事件后用 respond_certificate_error(\"{id}\", True) 放行");
+            state.Warn(L.Fmt("WebView2 证书错误 [{0}] {1}：", error, url) +
+                       L.Get("默认已拒绝并显示错误页；如确认可信，可绑定 certificateError ") +
+                       L.Fmt("事件后用 respond_certificate_error(\"{0}\", True) 放行", id));
 
             if (!state.Events.Contains("certificateError"))
             {
@@ -689,7 +690,7 @@ internal static class WebView2Support
             }
             catch (Exception ex)
             {
-                HostLog.Write($"[webview2] 资源回执 {id} 失败: {ex.Message}");
+                HostLog.Write(L.Fmt("[webview2] 资源回执 {0} 失败: {1}", id, ex.Message));
             }
             finally
             {
@@ -827,7 +828,7 @@ internal static class WebView2Support
             }
             catch (Exception ex)
             {
-                HostLog.Write($"[webview2] 下载 {id} 执行 {action} 失败: {ex.Message}");
+                HostLog.Write(L.Fmt("[webview2] 下载 {0} 执行 {1} 失败: {2}", id, action, ex.Message));
             }
         });
     }
@@ -888,7 +889,7 @@ internal static class WebView2Support
         }
         catch (Exception ex)
         {
-            warn($"WebView2 操作失败: {ex.Message}");
+            warn(L.Fmt("WebView2 操作失败: {0}", ex.Message));
         }
     }
 }

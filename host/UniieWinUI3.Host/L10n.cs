@@ -14,7 +14,7 @@ internal static partial class L10n
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            return "zh-CN";
+            return "en-US";
         }
         var tag = raw.Trim().Replace('_', '-').ToLowerInvariant();
         return tag switch
@@ -24,7 +24,7 @@ internal static partial class L10n
             _ when tag.StartsWith("zh", StringComparison.Ordinal) => "zh-CN",
             "en-gb" or "en-uk" => "en-GB",
             _ when tag.StartsWith("en", StringComparison.Ordinal) => "en-US",
-            _ => "zh-CN",
+            _ => "en-US",
         };
     }
 
@@ -55,24 +55,20 @@ internal static partial class L10n
         {
             return text;
         }
-        // 同语系回退
-        if (Lang.StartsWith("zh", StringComparison.Ordinal)
-            && entry.TryGetValue("zh-CN", out var zh))
+        // 缺词条回退 en-US，再退 zh-CN，最后退原文
+        if (entry.TryGetValue("en-US", out var us))
         {
-            return zh;
+            return us;
         }
-        if (Lang.StartsWith("en", StringComparison.Ordinal))
+        if (entry.TryGetValue("en-GB", out var gb))
         {
-            if (entry.TryGetValue("en-US", out var us))
-            {
-                return us;
-            }
-            if (entry.TryGetValue("en-GB", out var gb))
-            {
-                return gb;
-            }
+            return gb;
         }
-        return entry.TryGetValue("zh-CN", out var fallback) ? fallback : zhCN;
+        if (entry.TryGetValue("zh-CN", out var fallback))
+        {
+            return fallback;
+        }
+        return zhCN;
     }
 
     public static string Fmt(string zhCN, params object?[] args)
@@ -87,4 +83,11 @@ internal static partial class L10n
             return template;
         }
     }
+}
+
+internal static class L
+{
+    public static string Get(string zhCN) => L10n.Get(zhCN);
+
+    public static string Fmt(string zhCN, params object?[] args) => L10n.Fmt(zhCN, args);
 }

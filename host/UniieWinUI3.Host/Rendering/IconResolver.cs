@@ -1,4 +1,5 @@
 using System;
+using UniieWinUI3.Host;
 using System.IO;
 using System.Linq;
 using Microsoft.UI.Xaml.Controls;
@@ -33,7 +34,7 @@ internal static class IconResolver
             var path = Path.IsPathRooted(icon) ? icon : Path.GetFullPath(icon);
             if (!File.Exists(path))
             {
-                warn($"icon 文件不存在: {path}");
+                warn(L.Fmt("icon 文件不存在: {0}", path));
                 return null;
             }
 
@@ -41,7 +42,7 @@ internal static class IconResolver
         }
         catch (Exception ex)
         {
-            warn($"icon 加载失败: {ex.Message}");
+            warn(L.Fmt("icon 加载失败: {0}", ex.Message));
             return null;
         }
     }
@@ -63,14 +64,14 @@ internal static class IconResolver
             var path = Path.IsPathRooted(icon) ? icon : Path.GetFullPath(icon);
             if (!File.Exists(path))
             {
-                warn($"icon 文件不存在: {path}");
+                warn(L.Fmt("icon 文件不存在: {0}", path));
                 return null;
             }
             return new ImageIcon { Source = LoadImage(path) };
         }
         catch (Exception ex)
         {
-            warn($"icon 加载失败: {ex.Message}");
+            warn(L.Fmt("icon 加载失败: {0}", ex.Message));
             return null;
         }
     }

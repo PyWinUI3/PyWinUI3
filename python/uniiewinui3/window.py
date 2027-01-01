@@ -6,6 +6,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 from typing import Any, Callable
 
@@ -143,11 +144,10 @@ class Window(Widget):
         # 嵌入层级：子窗口的 z 序只有"最上/最下"两档
         if layer not in self._LAYERS:
             raise ValueError(
-                f"layer 只能是 highest 或 lowest，收到 {layer!r}。"
-                "子窗口的 z 序只对应 HWND_TOP / HWND_BOTTOM，TOPMOST 那类值对 WS_CHILD 无效。"
+                tr("layer 只能是 highest 或 lowest，收到 {v0!r}。子窗口的 z 序只对应 HWND_TOP / HWND_BOTTOM，TOPMOST 那类值对 WS_CHILD 无效。", v0=layer)
             )
         if parent is self:
-            raise ValueError("parent 不能指向窗口自己")
+            raise ValueError(tr("parent 不能指向窗口自己"))
 
         if session is None:
             session = "main" if not self._app._windows else self._app._alloc_session_id()
@@ -203,16 +203,13 @@ class Window(Widget):
         """
         if props.get("returnButton") and self._return_request_handler is None:
             raise ValueError(
-                "return_button=True 必须先调用 win.on_return_request(callback) 挂接回调；"
-                "宿主不会自己处理返回动作"
+                tr("return_button=True 必须先调用 win.on_return_request(callback) 挂接回调；宿主不会自己处理返回动作")
             )
         if props.get("textInputBox") and not (
             self._text_input_handler or self._text_changed_handler
         ):
             raise ValueError(
-                "text_input_box=True 必须先调用 win.on_text_input(callback) "
-                "或 win.on_text_changed(callback) 挂接回调；"
-                "宿主不会自己接收输入"
+                tr("text_input_box=True 必须先调用 win.on_text_input(callback) 或 win.on_text_changed(callback) 挂接回调；宿主不会自己接收输入")
             )
         if (
             props.get("moreButton")
@@ -220,8 +217,7 @@ class Window(Widget):
             and self._more_request_handler is None
         ):
             raise ValueError(
-                "more_button=True 需要提供 more_menu=... 或先调用 "
-                "win.on_more_request(callback) 挂接回调"
+                tr("more_button=True 需要提供 more_menu=... 或先调用 win.on_more_request(callback) 挂接回调")
             )
 
     def _window_spec(self) -> dict[str, Any]:
@@ -232,7 +228,7 @@ class Window(Widget):
     def configure(self, **kwargs: Any) -> None:
         for fixed in ("parent", "layer"):
             if fixed in kwargs:
-                raise ValueError(f"{fixed} 只能在构造 Window 时指定，运行期不支持修改")
+                raise ValueError(tr("{v0} 只能在构造 Window 时指定，运行期不支持修改", v0=fixed))
 
         window_props: dict[str, Any] = {}
         node_props: dict[str, Any] = {}

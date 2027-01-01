@@ -1,4 +1,5 @@
 using System.Text;
+using UniieWinUI3.Host;
 
 namespace UniieWinUI3.Host.Transport;
 
@@ -54,7 +55,7 @@ public sealed class StdioChannel : IDisposable
 
                 if (Encoding.UTF8.GetByteCount(line) > Protocol.Wire.MaxLineBytes)
                 {
-                    HostLog.Write($"丢弃超长消息（{line.Length} 字符）");
+                    HostLog.Write(L.Fmt("丢弃超长消息（{0} 字符）", line.Length));
                     continue;
                 }
 

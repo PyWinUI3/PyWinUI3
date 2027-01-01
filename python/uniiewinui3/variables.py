@@ -9,6 +9,7 @@
 """
 
 from __future__ import annotations
+from .l10n import tr
 
 import traceback
 from typing import Any, Callable, ClassVar

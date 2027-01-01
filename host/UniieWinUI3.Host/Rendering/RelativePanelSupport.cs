@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -27,7 +28,7 @@ internal static class RelativePanelSupport
         var b = ValueParsers.AsBool(value);
         if (b is null)
         {
-            warn($"RelativePanel 属性 \"{key}\" 需要布尔值");
+            warn(L.Fmt("RelativePanel 属性 \"{0}\" 需要布尔值", key));
             return;
         }
 

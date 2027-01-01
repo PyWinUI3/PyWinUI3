@@ -1,4 +1,5 @@
 using System;
+using UniieWinUI3.Host;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
@@ -34,7 +35,7 @@ internal static class SystemFilePicker
         }
         catch (Exception ex)
         {
-            HostLog.Write($"[fileDialog] 系统 IFileDialog 不可用，回退 WinRT picker: {ex.Message}");
+            HostLog.Write(L.Fmt("[fileDialog] 系统 IFileDialog 不可用，回退 WinRT picker: {0}", ex.Message));
         }
 
         var extensions = ParseExtensions(filter);
@@ -126,9 +127,9 @@ internal static class SystemFilePicker
         WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
         var choices = extensions.Count > 0 ? extensions : new List<string> { ".txt" };
-        picker.FileTypeChoices.Add("文件", choices);
+        picker.FileTypeChoices.Add(L.Get("文件"), choices);
 
-        var name = string.IsNullOrWhiteSpace(defaultName) ? "未命名" : defaultName!.Trim();
+        var name = string.IsNullOrWhiteSpace(defaultName) ? L.Get("未命名") : defaultName!.Trim();
         picker.SuggestedFileName = name;
 
         var file = await picker.PickSaveFileAsync();

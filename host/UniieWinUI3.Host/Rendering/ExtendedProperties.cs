@@ -1,4 +1,5 @@
 using System.Globalization;
+using UniieWinUI3.Host;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text;
@@ -81,7 +82,7 @@ internal static class ExtendedProperties
         }
         catch (Exception ex)
         {
-            warn($"扩展属性 \"{key}\" 应用失败: {ex.Message}");
+            warn(L.Fmt("扩展属性 \"{0}\" 应用失败: {1}", key, ex.Message));
             return true;
         }
     }
@@ -192,7 +193,7 @@ internal static class ExtendedProperties
             case "decodePixelWidth":
             case "decodePixelHeight":
                 if (e is not Image)
-                    warn($"{key} 只适用于 Image");
+                    warn(L.Fmt("{0} 只适用于 Image", key));
                 return true;
             case "isEditable":
                 if (e is ComboBox editable && ValueParsers.AsBool(v) is { } isEditable)
@@ -386,7 +387,7 @@ internal static class ExtendedProperties
                     }
                     catch (Exception ex)
                     {
-                        warn($"path d 解析失败: {ex.Message}");
+                        warn(L.Fmt("path d 解析失败: {0}", ex.Message));
                     }
 
                     return true;
@@ -529,7 +530,7 @@ internal static class ExtendedProperties
                             }
                         }
 
-                        warn("points 需要 [[x, y], ...] 形式的数组");
+                        warn(L.Get("points 需要 [[x, y], ...] 形式的数组"));
                     }
 
                     if (e is Polygon polygon)
@@ -1263,7 +1264,7 @@ internal static class ExtendedProperties
     {
         if (v is not JsonArray spans)
         {
-            warn("richText 需要一个 span 数组");
+            warn(L.Get("richText 需要一个 span 数组"));
             return true;
         }
 
@@ -1471,7 +1472,7 @@ internal static class ExtendedProperties
         }
         catch (Exception ex)
         {
-            warn($"富文本内联图片 \"{source}\" 加载失败: {ex.Message}");
+            warn(L.Fmt("富文本内联图片 \"{0}\" 加载失败: {1}", source, ex.Message));
             return null;
         }
     }
@@ -1597,7 +1598,7 @@ internal static class ExtendedProperties
                 var comma = source.IndexOf(',');
                 if (comma < 0)
                 {
-                    throw new FormatException("data URI 缺少逗号分隔的正文");
+                    throw new FormatException(L.Get("data URI 缺少逗号分隔的正文"));
                 }
                 var meta = source[5..comma];
                 var payload = source[(comma + 1)..];
@@ -1635,7 +1636,7 @@ internal static class ExtendedProperties
         }
         catch (Exception ex)
         {
-            warn($"富文本内联图片 \"{source}\" 插入失败: {ex.Message}");
+            warn(L.Fmt("富文本内联图片 \"{0}\" 插入失败: {1}", source, ex.Message));
         }
     }
 
@@ -1675,7 +1676,7 @@ internal static class ExtendedProperties
                 if (double.TryParse(text, out var parsed))
                     number.Value = parsed;
                 else
-                    warn($"NumberBox text 不是数字: {text}");
+                    warn(L.Fmt("NumberBox text 不是数字: {0}", text));
                 return true;
 
             default:
@@ -1900,7 +1901,7 @@ internal static class ExtendedProperties
 
         if (!DateTimeOffset.TryParse(raw, out var date))
         {
-            warn($"date 不是可解析的日期: {raw}");
+            warn(L.Fmt("date 不是可解析的日期: {0}", raw));
             return true;
         }
 
@@ -1932,7 +1933,7 @@ internal static class ExtendedProperties
 
         if (!TimeSpan.TryParse(raw, out var time))
         {
-            warn($"time 不是可解析的时间: {raw}");
+            warn(L.Fmt("time 不是可解析的时间: {0}", raw));
             return true;
         }
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UniieWinUI3.Host;
 using System.Text.Json.Nodes;
 
 namespace UniieWinUI3.Host.Protocol;
@@ -65,7 +66,7 @@ public sealed record QueryMessage : InboundMessage
 public sealed record DialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
-    public string Title { get; init; } = "提示";
+    public string Title { get; init; } = L.Get("提示");
     public string Body { get; init; } = "";
 
     public string? Kind { get; init; }
@@ -75,7 +76,7 @@ public sealed record MessageBoxMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
     public required string Id { get; init; }
-    public string Title { get; init; } = "提示";
+    public string Title { get; init; } = L.Get("提示");
     public string Text { get; init; } = "";
     public string Buttons { get; init; } = "ok";
     public string Icon { get; init; } = "info";
@@ -113,7 +114,7 @@ public sealed record InputDialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
     public required string Id { get; init; }
-    public string Title { get; init; } = "输入";
+    public string Title { get; init; } = L.Get("输入");
     public string Text { get; init; } = "";
     public string Buttons { get; init; } = "okcancel";
 }
@@ -188,14 +189,14 @@ public static class Inbound
         }
         catch (JsonException ex)
         {
-            throw new ProtocolException("bad-json", "消息不是合法 JSON", inner: ex);
+            throw new ProtocolException("bad-json", L.Get("消息不是合法 JSON"), inner: ex);
         }
 
         using (doc)
         {
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
-                throw new ProtocolException("bad-protocol", "消息必须是 JSON 对象");
+                throw new ProtocolException("bad-protocol", L.Get("消息必须是 JSON 对象"));
 
             return RequireString(root, "op") switch
             {
@@ -238,7 +239,7 @@ public static class Inbound
         var e = doc.RootElement;
         if (e.ValueKind != JsonValueKind.Object)
         {
-            throw new ProtocolException("bad-protocol", ".pui 根节点必须是 JSON 对象", null);
+            throw new ProtocolException("bad-protocol", L.Get(".pui 根节点必须是 JSON 对象"), null);
         }
 
         var nodesElement = RequireArray(e, "nodes");
@@ -359,9 +360,9 @@ public static class Inbound
         var ops = RequireArray(e, "program");
 
         if (ops.GetArrayLength() == 0)
-            throw new ProtocolException("bad-micro", "micro program 不能为空", id);
+            throw new ProtocolException("bad-micro", L.Get("micro program 不能为空"), id);
         if (ops.GetArrayLength() > 64)
-            throw new ProtocolException("bad-micro", "micro program 超过 64 条指令上限", id);
+            throw new ProtocolException("bad-micro", L.Get("micro program 超过 64 条指令上限"), id);
 
         var program = new JsonArray();
         foreach (var op in ops.EnumerateArray())
@@ -370,7 +371,7 @@ public static class Inbound
                 || !op.TryGetProperty("i", out var instruction)
                 || instruction.ValueKind != JsonValueKind.String)
             {
-                throw new ProtocolException("bad-micro", "micro 指令必须是带 i 字段的对象", id);
+                throw new ProtocolException("bad-micro", L.Get("micro 指令必须是带 i 字段的对象"), id);
             }
 
             program.Add(JsonNode.Parse(op.GetRawText()));
@@ -389,7 +390,7 @@ public static class Inbound
     private static DialogMessage ParseDialog(JsonElement e) => new()
     {
         Session = TryString(e, "session") ?? "main",
-        Title = TryString(e, "title") ?? "提示",
+        Title = TryString(e, "title") ?? L.Get("提示"),
         Body = TryString(e, "body") ?? "",
         Kind = TryString(e, "kind"),
     };
@@ -398,7 +399,7 @@ public static class Inbound
     {
         Session = TryString(e, "session") ?? "main",
         Id = RequireString(e, "id"),
-        Title = TryString(e, "title") ?? "提示",
+        Title = TryString(e, "title") ?? L.Get("提示"),
         Text = TryString(e, "text") ?? "",
         Buttons = TryString(e, "buttons") ?? "ok",
         Icon = TryString(e, "icon") ?? "info",
@@ -418,7 +419,7 @@ public static class Inbound
     {
         Session = TryString(e, "session") ?? "main",
         Id = RequireString(e, "id"),
-        Title = TryString(e, "title") ?? "输入",
+        Title = TryString(e, "title") ?? L.Get("输入"),
         Text = TryString(e, "text") ?? "",
         Buttons = TryString(e, "buttons") ?? "okcancel",
     };
@@ -428,7 +429,7 @@ public static class Inbound
         var action = RequireString(e, "action").ToLowerInvariant();
         if (action is not ("get" or "set"))
         {
-            throw new ProtocolException("bad-protocol", $"未知的剪贴板动作 \"{action}\"");
+            throw new ProtocolException("bad-protocol", L.Fmt("未知的剪贴板动作 \"{0}\"", action));
         }
         return new ClipboardMessage
         {
@@ -448,7 +449,7 @@ public static class Inbound
             "openmultiple" => "openMultiple",
             "save" => "save",
             "folder" => "folder",
-            _ => throw new ProtocolException("bad-protocol", $"未知的文件对话框模式 \"{rawMode}\""),
+            _ => throw new ProtocolException("bad-protocol", L.Fmt("未知的文件对话框模式 \"{0}\"", rawMode)),
         };
 
         return new FileDialogMessage
@@ -526,7 +527,7 @@ public static class Inbound
             {
                 if (pair.Value.ValueKind != JsonValueKind.String)
                 {
-                    throw new ProtocolException("bad-protocol", $"模板 id 映射 {pair.Name} 不是字符串");
+                    throw new ProtocolException("bad-protocol", L.Fmt("模板 id 映射 {0} 不是字符串", pair.Name));
                 }
                 ids[pair.Name] = pair.Value.GetString()!;
             }
@@ -540,7 +541,7 @@ public static class Inbound
             {
                 if (pair.Value.ValueKind != JsonValueKind.Object)
                 {
-                    throw new ProtocolException("bad-protocol", $"模板属性覆盖 {pair.Name} 不是对象");
+                    throw new ProtocolException("bad-protocol", L.Fmt("模板属性覆盖 {0} 不是对象", pair.Name));
                 }
                 overrides[pair.Name] = ToJsonObject(pair.Value);
             }
@@ -576,7 +577,7 @@ public static class Inbound
             foreach (var c in children.EnumerateArray())
             {
                 if (c.ValueKind != JsonValueKind.String)
-                    throw new ProtocolException("bad-protocol", $"节点 {node.Id} 的 children 含非字符串项");
+                    throw new ProtocolException("bad-protocol", L.Fmt("节点 {0} 的 children 含非字符串项", node.Id));
                 node.Children.Add(c.GetString()!);
             }
         }
@@ -590,7 +591,7 @@ public static class Inbound
     private static PatchOp ParseOp(JsonElement e)
     {
         if (e.ValueKind != JsonValueKind.Object)
-            throw new ProtocolException("bad-op", "patch 操作必须是 JSON 对象");
+            throw new ProtocolException("bad-op", L.Get("patch 操作必须是 JSON 对象"));
 
         var t = RequireString(e, "t");
         return t switch
@@ -626,7 +627,7 @@ public static class Inbound
                 Kind = PatchOpKind.Window,
                 Props = RequireObject(e, "props"),
             },
-            _ => throw new ProtocolException("bad-op", $"未知 patch 操作 \"{t}\""),
+            _ => throw new ProtocolException("bad-op", L.Fmt("未知 patch 操作 \"{0}\"", t)),
         };
     }
 
@@ -636,7 +637,7 @@ public static class Inbound
     private static JsonElement RequireElement(JsonElement e, string name)
     {
         if (!e.TryGetProperty(name, out var v))
-            throw new ProtocolException("bad-protocol", $"缺少必需字段 \"{name}\"");
+            throw new ProtocolException("bad-protocol", L.Fmt("缺少必需字段 \"{0}\"", name));
         return v;
     }
 
@@ -644,7 +645,7 @@ public static class Inbound
     {
         var v = RequireElement(e, name);
         if (v.ValueKind != JsonValueKind.String)
-            throw new ProtocolException("bad-protocol", $"字段 \"{name}\" 应为字符串");
+            throw new ProtocolException("bad-protocol", L.Fmt("字段 \"{0}\" 应为字符串", name));
         return v.GetString()!;
     }
 
@@ -652,7 +653,7 @@ public static class Inbound
     {
         var v = RequireElement(e, name);
         if (v.ValueKind != JsonValueKind.Number || !v.TryGetInt64(out var n))
-            throw new ProtocolException("bad-protocol", $"字段 \"{name}\" 应为整数");
+            throw new ProtocolException("bad-protocol", L.Fmt("字段 \"{0}\" 应为整数", name));
         return n;
     }
 
@@ -660,7 +661,7 @@ public static class Inbound
     {
         var v = RequireElement(e, name);
         if (v.ValueKind != JsonValueKind.Object)
-            throw new ProtocolException("bad-protocol", $"字段 \"{name}\" 应为对象");
+            throw new ProtocolException("bad-protocol", L.Fmt("字段 \"{0}\" 应为对象", name));
         return ToJsonObject(v);
     }
 
@@ -668,7 +669,7 @@ public static class Inbound
     {
         var v = RequireElement(e, name);
         if (v.ValueKind != JsonValueKind.Array)
-            throw new ProtocolException("bad-protocol", $"字段 \"{name}\" 应为数组");
+            throw new ProtocolException("bad-protocol", L.Fmt("字段 \"{0}\" 应为数组", name));
         return v;
     }
 
@@ -681,7 +682,7 @@ public static class Inbound
         foreach (var p in v.EnumerateObject())
         {
             if (p.Value.ValueKind != JsonValueKind.String)
-                throw new ProtocolException("bad-protocol", $"事件 \"{p.Name}\" 的 handler 必须是字符串");
+                throw new ProtocolException("bad-protocol", L.Fmt("事件 \"{0}\" 的 handler 必须是字符串", p.Name));
             map[p.Name] = p.Value.GetString()!;
         }
         return map;

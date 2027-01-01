@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using UniieWinUI3.Host;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -51,7 +52,7 @@ internal sealed class QueryExecutor
 
         if (element is null)
         {
-            throw new InvalidOperationException($"节点不存在，无法读取 \"{key}\"");
+            throw new InvalidOperationException(L.Fmt("节点不存在，无法读取 \"{0}\"", key));
         }
 
         if (key is "actualWidth" or "actualHeight" or "bounds")
@@ -66,7 +67,7 @@ internal sealed class QueryExecutor
                 }
                 catch (Exception ex)
                 {
-                    HostLog.Write("[query] UpdateLayout 失败: " + ex.Message);
+                    HostLog.Write(L.Get("[query] UpdateLayout 失败: ") + ex.Message);
                 }
             }
         }
@@ -254,7 +255,7 @@ internal sealed class QueryExecutor
                     : null;
 
             default:
-                throw new InvalidOperationException($"未知的 query 键 \"{key}\"");
+                throw new InvalidOperationException(L.Fmt("未知的 query 键 \"{0}\"", key));
         }
     }
 
