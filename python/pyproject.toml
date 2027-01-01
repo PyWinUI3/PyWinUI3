@@ -3,11 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 # 平台约束靠 wheel 的平台标签（win_amd64），由 tools/build_wheel.ps1 修正。
+# wheel 里只有 Python 代码，宿主 exe 由 uniiewinui3.install_host() 从 GitHub Release
+# 单独下载；但标签仍保留 win_amd64/win_arm64，让非 Windows 在 pip install 时就被拒绝。
 # METADATA 里的 Requires-Dist 只能约束依赖，约束不了包自身；classifiers 写
 # "仅 Windows" 只是提示，pip 不会据此拒绝安装。真正让非 Windows 装不上的是标签。
 [project]
 name = "uniiewinui3"
-version = "1.0.5"
+version = "1.0.6"
 description = "Tkinter-style Python UI library backed by a real WinUI 3 renderer"
 readme = { text = "用 tkinter 的写法，渲染真正的 WinUI 3 界面。详见仓库根目录 README.md。", content-type = "text/markdown" }
 requires-python = ">=3.10"
@@ -34,15 +36,14 @@ Source = "https://github.com/UniieWinUI3/UniieWinUI3"
 Issues = "https://github.com/UniieWinUI3/UniieWinUI3/issues"
 
 [tool.setuptools]
-# 让 MANIFEST.in 生效：host 产物不是 .py，必须显式声明才会进 wheel
-include-package-data = true
+# PyPI wheel 严格只含 Python 代码：关闭包数据自动收集，
+# 即使本地开发时 python/uniiewinui3/runtime/ 有宿主，也不会被收进 wheel。
+include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["uniiewinui3*"]
 
-[tool.setuptools.package-data]
-# 宿主构建产物随包分发，安装后无需额外构建。
-# 这里只声明顶层文件；runtime/ 下的多级子目录（各语言资源、runtimes/）
-# 由 MANIFEST.in 的 recursive-include 负责收进来。
-uniiewinui3 = ["runtime/*"]
+# 即使本地开发时 python/uniiewinui3/runtime/ 里有宿主，也绝不收进 PyPI wheel。
+[tool.setuptools.exclude-package-data]
+uniiewinui3 = ["runtime/*", "runtime/**"]

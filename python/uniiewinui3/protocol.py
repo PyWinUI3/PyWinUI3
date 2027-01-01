@@ -14,7 +14,7 @@ import os
 from typing import Any, Iterable
 
 PROTOCOL_VERSION = 1
-CLIENT_ID = "uniiewinui3/1.0.5"
+CLIENT_ID = "uniiewinui3/1.0.6"
 
 #: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024

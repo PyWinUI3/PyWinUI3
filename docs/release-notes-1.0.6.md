@@ -1,0 +1,36 @@
+# UniieWinUI3 v1.0.6 修改说明
+
+本版本把 PyPI 分发拆成「Python 代码 + 宿主单独下载」，同时保留 GitHub Release 的含宿主完整 wheel 供离线一步安装。宿主编译 0 错误 0 警告。
+
+## PyPI 包不再包含宿主 exe
+
+- `pip install uniiewinui3` 现在只装 Python 代码（几十 KB），不再把 140+ MB 的宿主打进 wheel；wheel 仍保留 `win_amd64` / `win_arm64` 平台标签，让非 Windows 在 pip 安装阶段就被拒绝。
+- 新增 **`uniiewinui3.install_host()`**：按当前版本与 CPU 架构从 GitHub Release 下载 `UniieWinUI3.Host-<版本>-win-<x64|arm64>.zip`，校验 `.sha256` 后解压到 `%LOCALAPPDATA%\UniieWinUI3\Host\<版本>\<架构>\`。
+- **注册表标记**：`HKCU\Software\UniieWinUI3\HostInstalled` 在宿主安装成功后写为 `1`；`import uniiewinui3` 时若该值不为 `1`，会输出安装提示（不会中断导入）。
+- `locate_host()` 查找顺序：环境变量 `UNIIEWINUI3_HOST` → 宿主缓存目录 → 包内 `runtime/`（兼容本地开发 / 旧版安装）→ 源码树构建产物；找不到时给出 `python -c "import uniiewinui3; uniiewinui3.install_host()"` 提示。
+- 支持环境变量 `UNIIEWINUI3_MIRROR` 指定镜像基址（镜像失败自动回退 GitHub Release），`install_host(url=..., force=True, version=...)` 可手动指定 zip 或重装。
+
+## GitHub Release 仍保留完整 wheel
+
+- Release 同时发布三种资产（x64 / ARM64 各一份）：
+  - `uniiewinui3-1.0.6-py3-none-win_amd64.whl`：**含宿主**的完整 wheel，离线一条 `pip install` 即可，无需再运行 `install_host()`；
+  - `UniieWinUI3.Host-1.0.6-win-x64.zip` 与 `.sha256`：供 `install_host()` 下载的宿主包；
+  - PyPI 上同名 wheel **不含宿主**，注意区分来源。
+- CI 的 `build_wheel.ps1` / `build_full_wheel.ps1` / `package_host.ps1` / `verify_wheel.py` 分别构建并校验三种产物：PyPI wheel 不得含 exe，完整 wheel 与宿主 zip 的 PE 架构必须与平台标签一致，宿主 zip 的 sha256 必须校验通过。
+- `publish-pypi` job 只上传 PyPI wheel（不含宿主 zip 与完整 wheel）。
+
+## 安装
+
+```powershell
+# PyPI（推荐，下载宿主单独执行）
+pip install uniiewinui3
+python -c "import uniiewinui3; uniiewinui3.install_host()"
+```
+
+或从 GitHub Release 直接安装含宿主的完整 wheel：
+
+```powershell
+pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.6/uniiewinui3-1.0.6-py3-none-win_amd64.whl
+```
+
+ARM64 设备把 `win_amd64` 换成 `win_arm64`。

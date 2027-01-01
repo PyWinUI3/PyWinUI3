@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from .app import App
+from .installer import install_host
 from .errors import (
     HostExited,
     HostStartError,
@@ -113,7 +114,7 @@ from .widgets import (
 from .window import Window
 from .templates import TNode, Template, TemplateInstance
 
-__version__ = "1.0.5"
+__version__ = "1.0.6"
 
 
 def set_stylesheet(text: str | None) -> None:
@@ -376,6 +377,7 @@ __all__ = [
     "file_dialog",
     "PROTOCOL_VERSION",
     "__version__",
+    "install_host",
     # 异常
     "UniieWinUIError",
     "ProtocolError",
@@ -385,3 +387,8 @@ __all__ = [
     "HostTimeout",
     "UiError",
 ]
+
+# 导入时检查注册表标记：宿主还没装过（或从未执行过 install_host）就打印安装提示。
+from .installer import announce_if_missing as _announce_if_missing
+
+_announce_if_missing()

@@ -28,13 +28,17 @@ _CLOSED = object()
 HOST_PATH_ENV = "UNIIEWINUI3_HOST"
 
 
+INSTALL_HOST_COMMAND = 'python -c "import uniiewinui3; uniiewinui3.install_host()"'
+
+
 def locate_host() -> Path:
     """定位宿主可执行文件。
 
     查找顺序：
       1. 环境变量 ``UNIIEWINUI3_HOST``
-      2. 包内自带的 ``runtime/UniieWinUI3.Host/``（发布形态）
-      3. 源码树里 ``host/UniieWinUI3.Host/bin/**``（开发形态，取最新构建）
+      2. 已下载的宿主缓存 ``%LOCALAPPDATA%/UniieWinUI3/Host/<版本>/<架构>/``
+      3. 包内自带的 ``runtime/UniieWinUI3.Host/``（本地构建 / 旧版安装形态）
+      4. 源码树里 ``host/UniieWinUI3.Host/bin/**``（开发形态，取最新构建）
     """
     override = os.environ.get(HOST_PATH_ENV)
     if override:
@@ -42,6 +46,12 @@ def locate_host() -> Path:
         if not path.is_file():
             raise HostStartError(f"环境变量 {HOST_PATH_ENV} 指向的文件不存在: {path}")
         return path
+
+    from .installer import cached_host
+
+    cached = cached_host()
+    if cached.is_file():
+        return cached
 
     here = Path(__file__).resolve().parent
 
@@ -61,10 +71,13 @@ def locate_host() -> Path:
 
     raise HostStartError(
         "找不到 UniieWinUI3.Host.exe。\n"
+        "请先下载宿主：\n"
+        f"  {INSTALL_HOST_COMMAND}\n"
+        f"  已查找: {cached}\n"
         f"  已查找: {bundled}\n"
         f"  已查找: {root / pattern}\n"
-        "请先构建宿主（见 tools/build_host.ps1），"
-        f"或设置环境变量 {HOST_PATH_ENV} 指向可执行文件。"
+        "（离线环境可手动下载 GitHub Release 的宿主 zip 解压到缓存目录，"
+        f"或设置环境变量 {HOST_PATH_ENV} 指向可执行文件。）"
     )
 
 

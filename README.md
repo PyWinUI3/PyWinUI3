@@ -10,7 +10,7 @@
 ![.NET](https://img.shields.io/badge/.NET-8-512bd4?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square)
 ![Windows](https://img.shields.io/badge/Windows-10%2019041%2B-0078d4?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.5-1479D4?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.0.6-1479D4?style=flat-square)
 ![License](https://img.shields.io/badge/License-MPL--2.0-orange?style=flat-square)
 [![CI](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/ci.yml/badge.svg)](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/ci.yml)
 [![Build Wheels](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/build-wheels.yml/badge.svg)](https://github.com/UniieWinUI3/UniieWinUI3/actions/workflows/build-wheels.yml)
@@ -113,21 +113,26 @@ win.mainloop()
 
 ```powershell
 pip install uniiewinui3
+python -c "import uniiewinui3; uniiewinui3.install_host()"
 ```
 
-pip 会按当前架构自动选择 `win_amd64` / `win_arm64` 的 wheel。
+PyPI 的 wheel 只含 Python 代码（几十 KB）；`install_host()` 会按当前版本与 CPU 架构
+从 GitHub Release 下载 `UniieWinUI3.Host-<版本>-win-<x64|arm64>.zip`，校验 sha256
+后解压到 `%LOCALAPPDATA%\UniieWinUI3\Host\`。没装宿主时 `import uniiewinui3` 会打印
+安装提示；也可用环境变量 `UNIIEWINUI3_MIRROR` 指定镜像基址，或 `UNIIEWINUI3_HOST`
+直接指定宿主 exe 路径。离线环境可手动下载宿主 zip 解压到上述缓存目录。
 
-从 GitHub Release 安装（备用 / 离线）：
+从 GitHub Release 安装完整 wheel（含宿主，无需再下载）：
 
 ```powershell
-pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.5/uniiewinui3-1.0.5-py3-none-win_amd64.whl
+pip install https://github.com/UniieWinUI3/UniieWinUI3/releases/download/v1.0.6/uniiewinui3-1.0.6-py3-none-win_amd64.whl
 ```
 
 > 如果您的网络环境难以访问 PyPI 或 GitHub，可以进入我们的加速站
-> [pywinui3.cc.cd](https://pywinui3.cc.cd) 手动下载 `.whl` 预编译包安装。
+> [pywinui3.cc.cd](https://pywinui3.cc.cd) 手动下载 `.whl` 或宿主 zip。
 
 ARM64 设备把 Release 链接里的 `win_amd64` 换成 `win_arm64`。wheel 的平台标签在 CI
-里会用 `tools/verify_wheel.py` 校验内部宿主 exe 的 PE 架构，杜绝贴错标签。
+里会用 `tools/verify_wheel.py` 校验（PyPI 包不含宿主、完整包与宿主 zip 的 PE 架构与标签一致）。
 
 > Python 包名是 **`uniiewinui3`**（带 3），导入写作 `import uniiewinui3 as ui`；
 > C# 宿主程序集名仍是 `UniieWinUI3.Host`，与包名无关。
@@ -195,7 +200,7 @@ Windows App Runtime。Python 侧会自动定位它，也可用环境变量 `UNII
 
 | 分支                                                       | 状态         | 说明                                                 |
 | -------------------------------------------------------- | ---------- | -------------------------------------------------- |
-| [`main`](https://github.com/UniieWinUI3/UniieWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.5`；推 `v*` 标签由 CI 自动构建双架构 wheel 并发布 Release |
+| [`main`](https://github.com/UniieWinUI3/UniieWinUI3/tree/main) | 稳定版 / 当前版本 | `1.0.6`；推 `v*` 标签由 CI 自动构建双架构 wheel 与宿主 zip 并发布 Release |
 
 ### 项目结构
 
