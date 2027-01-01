@@ -54,7 +54,6 @@ internal static class CustomFilterFlyout
             Placement = FlyoutPlacementMode.Bottom,
         };
 
-        // 每次弹出：按当前窗口高度重算列表上限，并把该列所有值填进列表
         flyout.Opening += (_, _) =>
         {
             var windowHeight = owner.XamlRoot?.Size.Height ?? 600;

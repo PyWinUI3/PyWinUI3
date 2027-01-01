@@ -173,7 +173,6 @@ internal static class SvgSupport
         }
         catch
         {
-            // 文档本身能否被 Win2D 解析由 LoadFromXml 决定；viewBox 只影响缩放。
         }
         return Rect.Empty;
     }
@@ -185,7 +184,6 @@ internal static class SvgSupport
             return;
         }
 
-        // 从 DrawingSession 拿资源创建器，再构造 CanvasSvgDocument。
         if (holder.PendingXml is { } pending && holder.Document is null)
         {
             holder.PendingXml = null;

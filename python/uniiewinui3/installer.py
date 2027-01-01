@@ -209,7 +209,7 @@ def install_host(
             _set_installed_flag(1)
             print(f"[uniiewinui3] 宿主安装完成：{exe_path}")
             return exe_path
-        except Exception as exc: # noqa: BLE001 - 逐个源尝试，最后汇总报错
+        except Exception as exc:
             errors.append(f"{source}: {exc}")
             print(f"[uniiewinui3] 该源失败，尝试下一个：{exc}")
         finally:

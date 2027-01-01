@@ -24,7 +24,6 @@ ui.Label(
 # 画布
 canvas = ui.Canvas(root, width=850, height=420)
 
-# 背景网格：用折线画几条，顺便验证 Polyline
 for x in range(0, 850, 50):
     ui.Line(canvas, x1=x, y1=0, x2=x, y2=420, stroke="#E8E8E8", stroke_width=1)
 for y in range(0, 420, 50):
@@ -104,12 +103,9 @@ box = ui.Rect(
 
 state_label = ui.Label(root, "拖动方块试试（按住并移动鼠标）", font_size=12)
 
-# 拖动：按下记录偏移，移动只改 left / top
 pos = {"x": 700.0, "y": 260.0}
 drag = {"active": False, "dx": 0.0, "dy": 0.0}
 
-# 拖动范围限制在画布内：画布不裁切，拖出去会被父容器的其他控件盖住，
-# 看起来就像「图元跑到别的控件底下」。
 CANVAS_W, CANVAS_H = 850, 420
 BOX_W, BOX_H = 90, 90
 
@@ -138,7 +134,6 @@ box.bind("pointerPressed", on_press)
 box.bind("pointerMoved", on_move)
 box.bind("pointerReleased", on_release)
 
-# 视图变换：一条属性控制整个画布的缩放和平移
 ui.Separator(root)
 scale_row = ui.Row(root, spacing=12)
 ui.Label(scale_row, "缩放：", font_size=12)

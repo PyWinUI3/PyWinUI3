@@ -30,7 +30,6 @@ def main() -> None:
 
     col = ui.Column(win, padding=20, spacing=10)
 
-    # ---- 局部滚动区：先放在上面，方便一眼看到 ----
     ui.Label(col, "局部滚动区（height=150）", font_size=18, weight="semibold")
 
     box = ui.Scroll(col, height=150, spacing=6)
@@ -41,7 +40,6 @@ def main() -> None:
 
     ui.Separator(col)
 
-    # ---- 整窗滚动：一直排到窗口外面 ----
     ui.Label(col, "整窗滚动", font_size=18, weight="semibold")
     ui.Label(col, "下面这些按钮排到了窗口外面，滚轮或拖动滚动条就能看全。", opacity=0.7, wrap=True)
 

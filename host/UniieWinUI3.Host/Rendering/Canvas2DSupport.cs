@@ -246,7 +246,6 @@ internal static class Canvas2DSupport
                     break;
                 }
 
-                // 任意多边形：3D 软件投影出来的面片就是它，比拼 path 字符串省得多
                 case "polygon":
                 {
                     if (shape["points"] is not JsonArray pointArray || pointArray.Count < 3)

@@ -26,7 +26,6 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# 一个二十面体：面数适中，能看清光照和遮挡
 _t = (1 + math.sqrt(5)) / 2
 _vertices = [
     [-1, _t, 0], [1, _t, 0], [-1, -_t, 0], [1, -_t, 0],
@@ -69,7 +68,6 @@ status = ui.Label(
     foreground="#0F6CBD",
 )
 
-# 拖动旋转：只改 camera 属性，宿主每帧自己插值
 drag = {"active": False, "x": 0.0, "y": 0.0}
 
 def on_press(event) -> None:
@@ -135,13 +133,11 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# 第二个视口：棋盘格纹理 + 无光照，演示材质切换
 ui.Separator(col)
 ui.Label(col, "纹理与着色模型", font_size=15, weight="semibold")
 
 uv = []
 for x, y, z in _vertices:
-    # 球面近似 UV：按顶点方向映射到 0..1
     u = (math.atan2(z, x) / (2 * math.pi)) + 0.5
     v = (math.asin(max(-1.0, min(1.0, y))) / math.pi) + 0.5
     uv.append([u, v])

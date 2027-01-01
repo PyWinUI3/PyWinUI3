@@ -23,7 +23,6 @@ internal static class ExtendedInvoke
 
         switch (method)
         {
-            // ---------------- Win2D 画布 ----------------
             case "update_shapes":
                 if (element is CanvasControl canvas2d && args?["updates"] is JsonArray shapeUpdates)
                 {
@@ -31,7 +30,6 @@ internal static class ExtendedInvoke
                 }
                 return true;
 
-            // ---------------- 文本选区 ----------------
             case "select_range":
                 if (element is TextBox rangeBox)
                 {
@@ -65,7 +63,6 @@ internal static class ExtendedInvoke
                 if (element is TextBox pasteBox) pasteBox.PasteFromClipboard();
                 return true;
 
-            // ---------------- 显示 / 隐藏 ----------------
             case "show":
             case "hide":
                 var visible = method == "show";
@@ -78,7 +75,6 @@ internal static class ExtendedInvoke
                 }
                 return true;
 
-            // ---------------- 自动收缩侧栏 ----------------
             case "set_open":
                 if (ValueParsers.AsBool(args?["open"]) is { } open)
                 {
@@ -90,7 +86,6 @@ internal static class ExtendedInvoke
                 AutoCollapse.Release(element);
                 return true;
 
-            // ---------------- 滚动 ----------------
             case "scroll_into_view":
                 var index = ValueParsers.AsInt(args?["index"]) ?? 0;
                 if (element is ItemsControl items && index >= 0 && index < items.Items.Count)
@@ -99,7 +94,6 @@ internal static class ExtendedInvoke
                 }
                 return true;
 
-            // ---------------- WebView2 脚本 ----------------
             case "execute_script":
                 if (element is WebView2 web && ValueParsers.AsString(args?["script"]) is { } script)
                 {

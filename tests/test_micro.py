@@ -90,7 +90,6 @@ class TestProtocolMicro(unittest.TestCase):
         self.assertEqual(len(message["program"]), 4)
 
     def test_limits_match_host(self):
-        # 这三个数字同时写在 MicroRuntime.MaxOps / MaxDurationMs 里，
         self.assertEqual(protocol.MAX_MICRO_OPS, 64)
         self.assertEqual(protocol.MAX_MICRO_DURATION_MS, 5000)
         self.assertEqual(protocol.MICRO_ANIM_PROPS, {"width", "height", "opacity"})
@@ -157,7 +156,6 @@ class TestMicroDone(MicroTestCase):
             self.app._dispatch({"t": "microDone", "id": "m1", "ok": True}) # 不应抛出
 
     def test_failure_without_callback_is_not_fatal(self):
-        # 默认实现只往 stderr 打一行，不应改变运行状态
         self.app._running = True
         with contextlib.redirect_stderr(io.StringIO()):
             self.app._dispatch({"t": "microDone", "id": "m1", "ok": False, "error": "坏指令"})

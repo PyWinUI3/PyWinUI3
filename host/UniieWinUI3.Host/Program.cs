@@ -47,4 +47,3 @@ public static class Program
     }
 }
 
-// InitializeComponent 和类型元数据提供器。

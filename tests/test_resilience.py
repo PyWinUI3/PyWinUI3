@@ -69,7 +69,6 @@ class ByeHost(HostProcess):
     """
 
     def __init__(self) -> None:
-        # 绕过 HostProcess.__init__（它要找宿主 exe）；只继承状态属性访问器。
         self._proc = None
         self._stderr_tail: collections.deque[str] = collections.deque()
         self.sent: list[dict] = []
@@ -91,7 +90,6 @@ class TestQueryOnBye(unittest.TestCase):
             app.query("n1", "text", timeout=5.0)
         self.assertLess(time.monotonic() - started, 0.5, "收到 bye 还在等超时")
 
-        # 回归漏掉的部分：只断言异常类型，读错属性同样会「抛出」，只是抛错类型。
         self.assertIsNone(ctx.exception.exit_code)
         self.assertEqual(ctx.exception.stderr, "")
         app._host = None

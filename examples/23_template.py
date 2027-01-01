@@ -94,7 +94,6 @@ def main() -> None:
     col = ui.Column(win, padding=16, spacing=10)
     ui.Label(col, "模板由 Python 声明，宿主 C# 拆解展开：", font_size=14)
 
-    # 声明模板：一张卡片 = BorderBox + 标题 + 副标题。
     card = ui.Template(
         "card",
         ui.TNode("box", "BorderBox", padding=10,
@@ -103,7 +102,6 @@ def main() -> None:
         ui.TNode("sub", "Label", foreground="#888"),
     )
 
-    # 实例化两次，各自的 props 覆盖不同。node(局部id) 取子控件做后续操作。
     a = card.instantiate(col, props={
         "title": {"text": "第一张卡片"},
         "sub": {"text": "模板复用示例"},
@@ -113,7 +111,6 @@ def main() -> None:
         "sub": {"text": "同一模板，不同数据"},
     })
 
-    # 拿到代理后照常 configure
     b.node("sub").configure(foreground="#0F6CBD")
 
     def change() -> None:

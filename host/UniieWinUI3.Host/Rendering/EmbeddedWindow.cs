@@ -94,8 +94,6 @@ internal static class EmbeddedWindow
         public int Y;
     }
 
-    // ---- 折叠（最小化到底部）----
-
     private const int CollapsedWidth = 220;
     private const int CollapsedHeight = 32;
 
@@ -185,7 +183,6 @@ internal static class EmbeddedWindow
             return;
         }
 
-        // 记下当前几何（屏幕坐标 -> 父客户区坐标）
         GetWindowRect(hwnd, out var screen);
         var origin = new POINT { X = screen.Left, Y = screen.Top };
         ScreenToClient(parentHwnd, ref origin);
@@ -240,10 +237,6 @@ internal static class EmbeddedWindow
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-    // ---- 手动拖动 ----
-    // 左键确实处于按下状态，而 XAML 的 PointerPressed 把控制权交给系统的时机
-    // 总是差一拍，结果就是「松手后才进入可移动状态、再点一次才退出」。
-
     private struct DragOrigin
     {
         public int CursorX;
@@ -262,8 +255,6 @@ internal static class EmbeddedWindow
             return;
         }
 
-        // 最大化状态下拖标题栏 = 先还原（Windows 的标准行为）。
-        // 而光标还停在屏幕中间——接着一拖，窗口就「跳」了。
         RestoreForDrag(window, hwnd, cursor, pointerXInTitleBar, pointerYInTitleBar);
 
         if (!GetWindowRect(hwnd, out var rect))
@@ -294,10 +285,6 @@ internal static class EmbeddedWindow
             return;
         }
 
-        // presenter.Restore() 是走框架的异步还原：它会把窗口放回自己保存的
-        // maximized 位置，我们随后设的位置会被顶掉——表现是「无论在标题栏
-        // 哪儿拖动，还原后光标都落在标题栏的同一个位置」（固定偏移，跟拖动点无关）。
-        // ShowWindow 是同步的，返回时窗口已经还原完，后面的定位就是最后生效的。
         ShowWindow(hwnd, SW_RESTORE);
 
         if (!GetWindowRect(hwnd, out _))
@@ -305,19 +292,14 @@ internal static class EmbeddedWindow
             return;
         }
 
-        // 还原后标题栏**不在窗口顶部**：外面还有 OuterTrim 的裁剪
-        // 和 TransparentMargin 的透明边。不把这层算进去，光标就会落在
-        // 那圈透明 padding 上，而不是标题栏上。
         var margin = WindowChrome.OuterTrim + WindowChrome.TransparentMargin;
 
-        // 把标题栏上「指针按下的那个点」对回鼠标当前位置：
         // 指针按在标题栏哪里，还原后就在哪里。
         var x = (int)(cursor.X - margin - pointerXInTitleBar);
         var y = (int)(cursor.Y - margin - pointerYInTitleBar);
 
         MoveTo(hwnd, x, y);
 
-        // 再摆一次窗口，把上面那次 SetWindowPos 顶掉——表现就是
         // 「还原后窗口偏上，光标落在标题栏下面」。
         var queue = window.DispatcherQueue;
         if (queue is not null)
@@ -380,8 +362,6 @@ internal static class EmbeddedWindow
             ScreenToClient(parentHwnd, ref target);
 
             // 子窗口的活动范围 = 父窗口的**可见区域**。
-            // 换算成「相对可见区域左上角」，在这里限制，最后再换回去——
-            // 这样子窗口能一路拖到窗口边缘，而不是缩在一圈内缩里。
             if (GetClientRect(parentHwnd, out var parentClient)
                 && GetWindowRect(hwnd, out var childRect))
             {
@@ -452,11 +432,8 @@ internal static class EmbeddedWindow
         exStyle &= ~(WS_EX_APPWINDOW | WS_EX_DLGMODALFRAME);
         SetWindowLongPtr(childHwnd, GWL_EXSTYLE, new IntPtr(exStyle));
 
-        // 1.5 子窗口也做圆角：客户区归零 + 不擦背景，
-        //     圆角外保留父窗口已画的像素，视觉上与父窗口融为一体。
         CustomChrome.EnableEmbedded(childHwnd);
 
-        // 2. 换父。SetParent 失败时返回 NULL，且 LastError 非 0
         SetLastError(0);
         SetParent(childHwnd, parentHwnd);
         var error = Marshal.GetLastWin32Error();
@@ -476,7 +453,6 @@ internal static class EmbeddedWindow
         var (relX, relY, relW, relH) = Ratios(spec, client, scale);
         Apply(childHwnd, parentHwnd, spec.Layer, client, relX, relY, relW, relH);
 
-        // 3. 父窗口缩放时按比例跟随。子窗口是相对父客户区定位的，
         parent.SizeChanged += (_, _) =>
         {
             if (!IsWindow(childHwnd))
@@ -550,7 +526,6 @@ internal static class EmbeddedWindow
         var insertAfter = HWND_TOP;
         if (string.Equals(layer, "lowest", StringComparison.OrdinalIgnoreCase))
         {
-            // 垫在第一个兄弟下面，而不是 HWND_BOTTOM（那会被父窗口内容盖住）
             var anchor = siblings.FirstOrDefault(h => h != childHwnd);
             if (anchor != IntPtr.Zero)
             {
@@ -559,20 +534,14 @@ internal static class EmbeddedWindow
         }
 
         // 父客户区最外一圈被裁掉了，子窗口要往里挪那么多，
-        // 它的边框才落在可见区域的边缘上，而不是缺一条。
         var trim = ParentTrim(parentHwnd);
 
-        // 上边缘同样不让到 0——别把子窗口摆在父窗口的标题栏上。
         var top = Math.Max(y, TitleBarHeightOf(parentHwnd));
 
         SetWindowPos(childHwnd, insertAfter, x + trim, top + trim, w, h,
             SWP_FRAMECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE);
 
-        // 圆角**只**由 XAML 侧负责（Composition 的几何裁剪），这里不再用
         // SetWindowRgn 去裁窗口形状。
-        // 两套裁剪叠在一起会出问题：Win32 那套只把**窗口形状**裁成圆角，
-        // 里面 XAML 画的白底仍是矩形，折叠成小条时尤其明显——线框是圆的，
-        // 背后却糊着一块矩形白底。统一交给 XAML 之后，角上的像素由
         // Composition 裁掉，抗锯齿也更好。
     }
 }

@@ -12,8 +12,6 @@ internal static class ExtendedControls
 {
     public static void RegisterBuiltins(Action<string, ControlRegistry.Factory> register)
     {
-        // ---------------- 表单输入 ----------------
-        // NumberBox 会被量成 0 宽，反而什么都不显示。
         register("NumberBox", (_, _, _) => new NumberBox
         {
             SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
@@ -23,9 +21,6 @@ internal static class ExtendedControls
         register("PasswordBox", (_, _, _) => new PasswordBox());
         register("RichTextBlock", (_, _, _) => new RichTextBlock { TextWrapping = TextWrapping.Wrap });
 
-        // ---------------- 画布与图元 ----------------
-        // 同名双逻辑：按有没有 shapes 分两条渲染路径。
-        // - 没有 shapes：XAML Panel，子图元用 left/top 定位、能逐个绑事件
         ControlRegistry.Factory canvasFactory = (_, props, _) =>
             props?["shapes"] is JsonArray
                 ? Canvas2DSupport.Create()
@@ -37,7 +32,6 @@ internal static class ExtendedControls
 
         register("Svg", (_, _, _) => SvgSupport.Create());
 
-        // D3D11 三维视口：真 GPU 管线，有深度缓冲与着色器
         register("Viewport3D", (_, _, _) => Viewport3DSupport.Create());
 
         register("Rect", (_, _, _) => new Rectangle { StrokeThickness = 1 });
@@ -56,14 +50,11 @@ internal static class ExtendedControls
         register("CalendarDatePicker", (_, _, _) => new CalendarDatePicker());
         register("CalendarView", (_, _, _) => new CalendarView { SelectionMode = CalendarViewSelectionMode.Single });
         register("RatingControl", (_, _, _) => new RatingControl());
-        // 自绘调色框：原生 ColorPicker 窄宽度会挤成一条线、外观随主题/DPI 漂移
         register("ColorPicker", (_, _, _) => new CustomColorPicker());
         register("DropDownButton", (_, _, _) => new DropDownButton { Content = "选择" });
         register("ToggleSplitButton", (_, _, _) => new ToggleSplitButton { Content = "选项" });
         register("PersonPicture", (_, _, _) => new PersonPicture { Width = 64, Height = 64 });
 
-        // ---------------- 数据 / 导航 ----------------
-        // 自绘表格：列头排序 / 拖拽调宽 / 自绘过滤菜单（高度随窗口）
         register("DataGrid", (_, _, _) => new CustomTableView());
         register("GridView", (_, _, _) => new GridView
         {
@@ -73,8 +64,6 @@ internal static class ExtendedControls
         register("FlipView", (_, _, _) => new FlipView());
         register("Pivot", (_, _, _) => new Pivot());
 
-        // 两类子元素都是真正的 TabViewItem，区别只在关闭与拖动：
-        // - PinnedTab：不可关、拖动取消、每次拖完把固定的挪回最前
         // - TabPage：可关闭、可拖动重排
         register("TabView", (_, _, _) =>
         {
@@ -91,7 +80,6 @@ internal static class ExtendedControls
                 }
             };
             tabs.TabDragCompleted += (_, _) => NormalizePinnedTabs(tabs);
-            // 标签条内部重排走模板里的 ListView，上面两个事件只在「拖出标签条」时触发
             tabs.Loaded += (_, _) => HookReorder(tabs);
             return tabs;
         });
@@ -105,7 +93,6 @@ internal static class ExtendedControls
                 Tag = PinnedTabTag,
                 Content = new StackPanel { Orientation = Orientation.Vertical },
             };
-            // 条内重排没有可 Cancel 的事件；按下时临时关掉 CanReorderTabs
             pinned.PointerPressed += (_, _) =>
             {
                 if (FindAncestor<TabView>(pinned) is { } owner)
@@ -120,7 +107,6 @@ internal static class ExtendedControls
             return pinned;
         });
 
-        // 内层 StackPanel 让 TabPage 能像 Column 一样直接放子控件
         register("TabPage", (_, _, _) => new TabViewItem
         {
             IsClosable = true,
@@ -144,7 +130,6 @@ internal static class ExtendedControls
         register("RadioButtons", (_, _, _) => new RadioButtons());
         register("SelectorBar", (_, _, _) => new SelectorBar());
 
-        // ---------------- 信息 / 容器 ----------------
         register("InfoBar", (_, _, _) => new InfoBar { IsOpen = true, IsClosable = false });
         register("Expander", (_, _, _) => new Expander
         {
@@ -220,7 +205,6 @@ internal static class ExtendedControls
         tabs.Tag = ReorderHookedTag;
         HostLog.Write("[tabs] reorder hooked on internal ListView");
 
-        // TabView 会在容器准备阶段把 TabViewItem.CanDrag 置回 true，
         list.ContainerContentChanging += (_, e) =>
         {
             if (e.InRecycleQueue)
@@ -266,8 +250,6 @@ internal static class ExtendedControls
             _ = tabs.DispatcherQueue.TryEnqueue(() => NormalizePinnedTabs(tabs));
         };
 
-        // 兜底：不管顺序是被拖动、键盘还是别的途径改的，只要 TabItems 变了
-        // 就归位一次。Normalize 是幂等的（位置对了就不动），不会自激循环。
         tabs.TabItemsChanged += (_, _) =>
         {
             _ = tabs.DispatcherQueue.TryEnqueue(() => NormalizePinnedTabs(tabs));
@@ -291,7 +273,6 @@ internal static class ExtendedControls
 
     private static void ScheduleReorderRestore(TabViewItem pinned)
     {
-        // 松手事件偶尔会丢（拖到别的窗口、指针取消），加个短定时兜底，
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
         timer.Tick += (_, _) =>
         {

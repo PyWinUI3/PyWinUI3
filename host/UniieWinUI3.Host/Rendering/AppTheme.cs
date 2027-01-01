@@ -4,7 +4,6 @@ namespace UniieWinUI3.Host.Rendering;
 
 internal static class AppTheme
 {
-    // 而 XAML 控件树（ElementTheme.Default）跟着系统变，变成白底白字。
     public static bool IsDark => ReadSystemDark();
 
     public static Windows.UI.Color TitleBarBackground => IsDark
@@ -30,7 +29,6 @@ internal static class AppTheme
             using var key = Registry.CurrentUser.OpenSubKey(
                 @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
 
-            // AppsUseLightTheme: 1 = 浅色, 0 = 深色
             return key?.GetValue("AppsUseLightTheme") is int value && value == 0;
         }
         catch

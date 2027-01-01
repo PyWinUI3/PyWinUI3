@@ -79,7 +79,6 @@ def main() -> int:
             "op": "patch", "rev": 3, "session": "w1",
             "ops": [{"t": "window", "props": {"title": "子窗口-改"}}],
         })
-        # patch 不回 ack，用 query 读回验证落在各自会话
         w1_state = query_in(host, "s0", "windowState", "w1")
         check("w1 会话仍可用", w1_state.get("ok") is True, str(w1_state))
         main_state = query_in(host, "m0", "windowState", "main")

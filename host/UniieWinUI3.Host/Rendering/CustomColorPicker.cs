@@ -83,7 +83,6 @@ internal sealed class CustomColorPicker : UserControl
         }
 
         var dialog = new ColorDialogWindow(_color, ApplyPickedColor);
-        // 无论确定、取消还是点 ×，窗口关闭后都要清掉引用，
         dialog.Closed += () => _dialog = null;
         _dialog = dialog;
         dialog.Show();

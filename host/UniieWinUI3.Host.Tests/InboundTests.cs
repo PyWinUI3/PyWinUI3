@@ -61,7 +61,6 @@ public sealed class InboundTests
     [Fact]
     public void Parse_Render_KeepsMaximizeRequestable()
     {
-        // mainloop 前挂好回调后，首帧 render 里 true 被丢弃，按钮永远灰着。
         var msg = Assert.IsType<RenderMessage>(Inbound.Parse("""
             {
               "op": "render", "rev": 1, "root": "root",
@@ -81,7 +80,6 @@ public sealed class InboundTests
     [Fact]
     public void Parse_Render_MaximizeRequestableDefaultsNullWhenAbsent()
     {
-        // 缺省保持 null：由 Rendering 层决定默认值，协议层不预设。
         var msg = Assert.IsType<RenderMessage>(Inbound.Parse("""
             {
               "op": "render", "rev": 1, "root": "root",
@@ -171,8 +169,6 @@ public sealed class InboundTests
     [Fact]
     public void Parse_Micro_PreservesSession()
     {
-        // 回归：ParseMicro 曾漏解析 session，导致非 main 窗口的动画
-        // 全被路由到 main 的 MicroRuntime（找不到节点或写错节点）。
         var msg = Assert.IsType<MicroMessage>(Inbound.Parse("""
             {
               "op": "micro", "id": "m2", "node": "n9", "session": "w1",
@@ -273,7 +269,6 @@ public sealed class InboundTests
         var ex = Assert.Throws<ProtocolException>(() => Inbound.Parse(line));
         Assert.Equal("bad-json", ex.Code);
         Assert.False(ex.IsFatal);
-        // 用 IsAssignableFrom 而不是 IsType，别把文档注释写死在基类上。
         Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
     }
 

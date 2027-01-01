@@ -44,7 +44,6 @@ def drain_until(host: Host, predicate, timeout: float = 10.0):
 def main() -> None:
     host = Host(default_exe())
     try:
-        # 握手：Python 先发 hello，宿主才回 ready
         host.send({"op": "hello", "protocol": 1, "client": "smoke/1.0"})
         ready = host.recv(timeout=15.0)
         check("收到 ready", ready.get("t") == "ready", str(ready.get("t")))

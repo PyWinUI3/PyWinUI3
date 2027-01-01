@@ -7,7 +7,6 @@ namespace UniieWinUI3.Host.Rendering;
 
 internal sealed class VmPlacePanel : Panel
 {
-    // ---------------- 附加属性 ----------------
 
     public static readonly DependencyProperty XProperty = Attach("X", 0.0);
     public static readonly DependencyProperty YProperty = Attach("Y", 0.0);
@@ -49,8 +48,6 @@ internal sealed class VmPlacePanel : Panel
     public static double GetRelHeight(UIElement e) => (double)e.GetValue(RelHeightProperty);
     public static string? GetAnchor(UIElement e) => e.GetValue(AnchorProperty) as string;
 
-    // ---------------- 布局 ----------------
-
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (var child in Children)
@@ -89,7 +86,6 @@ internal sealed class VmPlacePanel : Panel
             var x = GetX(child) + GetRelX(child) * cw;
             var y = GetY(child) + GetRelY(child) * ch;
 
-            // anchor 指 x/y 落在控件的哪个点，换算成左上角
             var (ax, ay) = AnchorFactor(GetAnchor(child));
             x -= w * ax;
             y -= h * ay;

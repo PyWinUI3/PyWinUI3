@@ -18,7 +18,6 @@ from typing import Any
 LOCALES = ("zh-CN", "zh-HK", "zh-TW", "en-US", "en-GB")
 LANG_ENV = "UNIIEWINUI3_LANG"
 
-# 表键 = 简体中文原文；每个值按语言代码给出对应译文。
 CATALOG: dict[str, dict[str, str]] = {
     "正在加载环境...": {
         "zh-CN": "正在加载环境...",
@@ -165,7 +164,6 @@ def tr(text: str, **kwargs: Any) -> str:
     entry = CATALOG.get(text)
     result = entry.get(_current) if entry else None
     if not result:
-        # 同语系回退：繁体中文回退 zh-CN，英文各变体互备
         if entry:
             if _current.startswith("zh"):
                 result = entry.get("zh-CN")

@@ -18,13 +18,11 @@ import uniiewinui3 as ui
 from uniiewinui3 import protocol
 
 def main() -> None:
-    # 用 with 而不是 mainloop：这里没有控件树，只是想手工发一条协议消息
     with ui.App() as app:
         app._host.send(
             protocol.render(
                 1,
                 {"title": "加载失败演示", "width": 620, "height": 420},
-                # root 指向一个根本不存在的节点，宿主的防御逻辑会拦住
                 "n404",
                 [
                     {

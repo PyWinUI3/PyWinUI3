@@ -60,7 +60,6 @@ def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = Fal
     if not wheel_path.is_file():
         return [f"找不到 wheel：{wheel_path}"]
 
-    # ---- 1. 文件名标签 ----
     if f"-{platform_tag}.whl" not in wheel_path.name:
         problems.append(
             f"文件名平台标签不符：{wheel_path.name}（期望含 -{platform_tag}.whl）"
@@ -70,7 +69,6 @@ def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = Fal
         with zipfile.ZipFile(wheel_path) as archive:
             names = archive.namelist()
 
-            # ---- 2. WHEEL 元数据标签 ----
             wheel_meta = next(
                 (n for n in names if n.endswith(".dist-info/WHEEL")), None
             )
@@ -86,7 +84,6 @@ def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = Fal
                 if "Root-Is-Purelib: false" not in meta:
                     problems.append("WHEEL 元数据 Root-Is-Purelib 应为 false（平台标签包）")
 
-            # ---- 3. wheel 是否含宿主 exe ----
             exe_entries = [n for n in names if n.endswith("/" + HOST_EXE) or n == HOST_EXE]
             if not expect_host_in_wheel:
                 if exe_entries:

@@ -115,7 +115,6 @@ internal static class WindowIcon
                 return IntPtr.Zero;
             }
 
-            // 索引 -15 = 资源 ID 15，Windows 的默认可执行文件图标
             var count = ExtractIconEx(
                 path, -15, out _, out var small, 1);
 
@@ -177,7 +176,6 @@ internal static class WindowIcon
                 return false;
             }
 
-            // DIB section 里就是自上而下的 32bpp BGRA，直接拷出来
             pixels = new byte[size * size * 4];
             Marshal.Copy(bits, pixels, 0, pixels.Length);
             return true;
@@ -210,7 +208,6 @@ internal static class WindowIcon
             return null;
         }
 
-        // 回退的那个是 ExtractIconEx 新建的，用完要销毁。
         var icon = GetIconHandle(hwnd);
         var ownsIcon = false;
 
@@ -356,7 +353,6 @@ internal static class WindowIcon
             _ => 79,
         };
 
-        // 1) 先拿图标所在的 dll 路径与资源索引（负数 = 资源 ID）
         var info = new SHSTOCKICONINFO();
         info.cbSize = (uint)Marshal.SizeOf<SHSTOCKICONINFO>();
         if (SHGetStockIconInfo(siid, 0, ref info) != 0 || string.IsNullOrEmpty(info.szPath))
@@ -364,8 +360,6 @@ internal static class WindowIcon
             return null;
         }
 
-        //    多个尺寸，用 LoadImage 指定 256 拿最高清那份，再让 Image 控件缩小显示——
-        //    这样高 DPI 屏上不会因源图只有 32px 而糊。
         const uint IMAGE_ICON = 1;
         const uint LR_DEFAULTCOLOR = 0x0000;
         const uint LOAD_LIBRARY_AS_DATAFILE = 0x00000002;
@@ -380,7 +374,6 @@ internal static class WindowIcon
         IntPtr handle = IntPtr.Zero;
         try
         {
-            // MAKEINTRESOURCE：资源 ID 就是 iIcon 的绝对值（如 -81 → 81）
             var resourceId = new IntPtr(Math.Abs(info.iIcon));
             handle = LoadImageResource(module, resourceId, IMAGE_ICON, hiRes, hiRes, LR_DEFAULTCOLOR);
             if (handle == IntPtr.Zero)
@@ -388,7 +381,6 @@ internal static class WindowIcon
                 return null;
             }
 
-            // 取 256px 像素 → box filter 抗锯齿缩小到目标尺寸 → 编码 PNG。
             if (!TryGetPixels(IntPtr.Zero, handle, hiRes, out var hiPixels))
             {
                 return null;

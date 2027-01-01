@@ -78,7 +78,6 @@ class Window(Widget):
 
     _type = "Column"
 
-    #: 这些属性属于窗口本身，走 ``window`` 操作；其余走节点 ``set``。
     _WINDOW_ATTRS = frozenset(
         {
             "title",
@@ -121,7 +120,6 @@ class Window(Widget):
         }
     )
 
-    #: 窗口根节点可用的布局类型。默认 Column：直接子控件从上往下排。
     _LAYOUTS = {"column": "Column", "row": "Row", "grid": "Grid"}
 
     _LAYERS = frozenset({"highest", "lowest"})
@@ -151,7 +149,6 @@ class Window(Widget):
         if parent is self:
             raise ValueError("parent 不能指向窗口自己")
 
-        # session=None 时：第一扇窗是 main，后续自动分配 w1/w2...
         if session is None:
             session = "main" if not self._app._windows else self._app._alloc_session_id()
         self._session = session
@@ -159,12 +156,10 @@ class Window(Widget):
         self._id = self._app._alloc_node_id()
         self._parent = None
         self._children = []
-        # spacing 只有堆叠容器认；放到 Grid 上会变成一条「未知属性」告警
         self._props: dict[str, Any] = {"spacing": 0} if self._type in ("Column", "Row") else {}
         self._events: dict[str, Callable[..., Any]] = {}
         self._handler_ids: dict[str, str] = {}
         self._destroyed = False
-        # Window 不绑定变量，但事件分发会统一调用 _sync_from_event，需要这个占位
         self._variable: Any = None
         self._close_request_handler: Callable[..., Any] | None = None
         self._maximize_request_handler: Callable[..., Any] | None = None
@@ -180,12 +175,10 @@ class Window(Widget):
             "scroll": scroll,
         }
 
-        # 嵌入子窗口：只登记父会话 id 和层级，几何由宿主按父客户区比例算
         if parent is not None:
             self._window_props["parent"] = parent._session
             self._window_props["layer"] = layer
 
-        # 窗口专属属性从 kwargs 里摘出来，剩下的当成容器属性
         for key in list(kwargs):
             if key in self._WINDOW_ATTRS:
                 self._window_props[_window_key(key)] = normalize_value(kwargs.pop(key))
@@ -200,8 +193,6 @@ class Window(Widget):
 
         self._app._register_node(self)
         self._app._attach_window(self)
-
-    # ---- 窗口属性 ----
 
     def _check_title_bar_handlers(self, props: dict[str, Any]) -> None:
         """两个扩展部件必须挂回调。
@@ -239,7 +230,6 @@ class Window(Widget):
         return props
 
     def configure(self, **kwargs: Any) -> None:
-        # 父子关系是建窗时定死的：子 HWND 已经 SetParent 到父窗口上，
         for fixed in ("parent", "layer"):
             if fixed in kwargs:
                 raise ValueError(f"{fixed} 只能在构造 Window 时指定，运行期不支持修改")
@@ -277,13 +267,9 @@ class Window(Widget):
             return window_props[key]
         return super().__getattr__(name)
 
-    # ---- 生命周期 ----
-
     def mainloop(self) -> None:
         """起宿主、渲染、进入事件循环。"""
         self._app.mainloop()
-
-    # ---- 窗口级控制 ----
 
     def hide(self) -> None:
         """隐藏窗口但保持会话，之后可用 :meth:`show` 恢复。"""
@@ -445,7 +431,6 @@ class Window(Widget):
             return
 
         self._window_props[key] = False
-        # 紧接着的 render()/事件循环会让隐藏晚一帧，看起来像没生效。
         if self._app is not None and self._app._host is not None:
             self._app._send_patch(
                 [protocol.op_window({key: False}, session=self._session)]
@@ -453,7 +438,6 @@ class Window(Widget):
             self._app._flush_patches()
 
     def _on_event(self, event: Any) -> None:
-        # 自绘标题栏的关闭按钮走这里，而不是用户 bind 的事件通道
         if getattr(event, "name", None) == "closeRequested":
             handler = self._close_request_handler
             if handler is None:
@@ -506,8 +490,6 @@ class Window(Widget):
         """最大化 / 最小化 / 还原时回调，``e.data["state"]`` 是窗口状态。"""
         self.bind("windowStateChanged", callback)
 
-    # ---- 运行时状态（query/result 读回） ----
-
     @property
     def state(self) -> str:
         """``normal`` / ``maximized`` / ``minimized``。"""
@@ -529,8 +511,6 @@ class Window(Widget):
     def window_bounds(self) -> dict[str, Any]:
         """``{"x", "y", "width", "height"}``，窗口在屏幕上的真实位置与尺寸。"""
         return dict(self.query("windowBounds") or {})
-
-    # ---- 窗口动作 ----
 
     def minimize(self) -> None:
         self._app._send_invoke(self._id, "minimize")

@@ -39,7 +39,6 @@ internal sealed class FormRenderer
         new(StringComparer.Ordinal);
     private readonly HashSet<string> _warnedRelativeRefs = new(StringComparer.Ordinal);
 
-    // QSS 状态与上一次落地的样式属性。用于伪状态切换和样式表热更新时清掉旧规则。
     private readonly HashSet<string> _hoveredNodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _pressedNodes = new(StringComparer.Ordinal);
     private readonly HashSet<string> _styleWatchedNodes = new(StringComparer.Ordinal);
@@ -61,9 +60,7 @@ internal sealed class FormRenderer
         _warn = warn;
         _error = error;
         _emit = emit;
-        // 没显式 theme 时跟随系统主题（读注册表，AppTheme.IsDark）。
         _isDark = AppTheme.IsDark;
-        // 系统主题在运行时可切换：订阅变化，跟随系统模式（_pendingTheme 为空）时
         try
         {
             _uiSettings = new Windows.UI.ViewManagement.UISettings();
@@ -185,8 +182,6 @@ internal sealed class FormRenderer
         _pendingTheme = message.Window.Theme;
         _rootId = message.Root;
 
-        // 尺寸调整放到最后，和切换 Content 紧挨着，让 WinUI 在同一帧里一起处理。
-
         // 第一步：把所有节点创建出来。
         foreach (var spec in message.Nodes)
         {
@@ -246,8 +241,6 @@ internal sealed class FormRenderer
                 continue;
             }
 
-            // TabView 特殊：items 生成的普通标签页此时已经在 TabItems 里，
-            // 其它容器是全新树，先清空再按 children 顺序挂。
             if (parentElement is not TabView && ChildHostOf(parentElement) is { } panel)
             {
                 panel.Children.Clear();
@@ -262,7 +255,6 @@ internal sealed class FormRenderer
                     continue;
                 }
 
-                // 这里提前拦下来，退化成一个可报告的协议错误
                 if (_parentOf.TryGetValue(childId, out var existingParent))
                 {
                     _error(
@@ -290,7 +282,6 @@ internal sealed class FormRenderer
 
         HostLog.Write("[render] tree ok");
 
-        // 整棵树已就位，此时才能解析 RelativePanel 的兄弟节点引用
         ResolveRelativeRefs();
 
         foreach (var spec in message.Nodes)
@@ -324,15 +315,11 @@ internal sealed class FormRenderer
         }
 
         // 最后一步：先调窗口尺寸，紧接着换内容。
-        // 两步之间不放任何耗时操作，这样窗口放大和内容出现落在同一帧，
         // 不会出现「先变大再出现控件」的割裂感。
         ApplyWindowSpec(message.Window);
 
-        // 整窗滚动默认开启。包在这一层是刻意的：只有窗口内容区的高度是有界的，
-        // 放进 StackPanel 里的 ScrollViewer 会被测量成无限高，永远不滚。
         var content = message.Window.Scroll == false ? root : WrapForScroll(root);
 
-        // 所有窗口共用同一个外壳（自绘标题栏 + 内容区），这里只替换内容区。
         EnsureShell();
         _contentHost!.Children.Clear();
         _contentHost.Children.Add(content);
@@ -377,10 +364,6 @@ internal sealed class FormRenderer
         {
             Background = new SolidColorBrush(ContentBackground()),
 
-            // 两个系统都画 1px 外框线（#707070），区别只在圆角：
-            // - Win11：DWM 画 8px 系统圆角，XAML 线本身走 9px 圆角
-            //   （比 DWM 大 1px，直角边缘藏在圆角遮罩内）。
-            // - Win10：DWM 没有系统圆角，XAML 保持直角。
             BorderBrush = new SolidColorBrush(FrameColor()),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ContentCornerRadius()),
@@ -388,11 +371,6 @@ internal sealed class FormRenderer
         };
 
         // 外围一圈**完全透明**的边。
-        // 这里只画 Padding、不画任何底色：那一圈区域没有任何像素，
-        // 露出的是 DWM 玻璃层后面的桌面——也就是真正的「透明边框」。
-        // 内容区（inner）的尺寸不受影响，只是整体往里挪。
-        // 这一层同时把外壳「降」成 Window.Content 的子元素：
-        // Window.Content 上是无效的（那是框架托管的 island 根 visual，
         var root = new Border
         {
             Background = null,
@@ -404,7 +382,6 @@ internal sealed class FormRenderer
         _outerFrame = root;
         _innerFrame = inner;
 
-        // 边缘 resize 交给系统原生边框，不再铺自绘命中条；
         // 内容直接铺满窗口。
         _window.Content = root;
 
@@ -452,8 +429,6 @@ internal sealed class FormRenderer
 
         var maximized = IsMaximizedNative();
 
-        // 圆角随最大化切换：最大化时归 0（铺满屏幕，留圆角会露出屏幕边缘
-        // 一条缝），还原后回到系统对应的值（Win11 9px / Win10 0）。
         var radius = ContentCornerRadius();
         _innerFrame.CornerRadius = new CornerRadius(radius);
         if (_titleBarBorder is not null)
@@ -461,8 +436,6 @@ internal sealed class FormRenderer
             _titleBarBorder.CornerRadius = new CornerRadius(radius, radius, 0, 0);
         }
 
-        // 最大化按钮的图标也在这里统一管。
-        // 还原**走的是 presenter.Restore()，不经过那条路径，图标就不更新了。
         if (_maximizeGlyph is not null && !_embedded)
         {
             _maximizeGlyph.Glyph = maximized ? "\uE923" : "\uE922";
@@ -507,19 +480,12 @@ internal sealed class FormRenderer
         var glyphColor = TitleGlyphColor();
         var whiteColor = Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
         var hoverGray = TitleHoverColor();
-        // 若用 FromArgb(0,0,0,0)，淡入时会从纯黑插值到灰，中途出现黑色杂色。
         var clearGray = Windows.UI.Color.FromArgb(0, hoverGray.R, hoverGray.G, hoverGray.B);
         var clearRed = Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
         var pressedGray = TitlePressedColor();
         var hoverRed = Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
         var pressedRed = Windows.UI.Color.FromArgb(255, 0xF1, 0x70, 0x7A);
 
-        // ---- 左侧：返回按钮（可选） + 窗口图标 + 标题 + 输入框（可选） ----
-        // 图标从 Win32 窗口属性里读（WM_GETICON / 类默认图标），不是写死的
-        // WindowIcon.LoadAsync 是异步的，先放占位字形，拿到图标再替换。
-
-        // 返回按钮在图标**左边**。和最大化按钮一样，点击不自己改窗口，
-        // 只发事件给 Python，由回调决定是返回上一页还是关窗。
         var returnGlyph = new FontIcon
         {
             Glyph = "\uE72B",
@@ -531,7 +497,6 @@ internal sealed class FormRenderer
         var returnBox = CreateBarButton(
             returnGlyph, clearGray, hoverGray, pressedGray,
             () => ReturnButtonPressed?.Invoke());
-        // 和右侧按钮同宽：返回按钮贴到标题栏最左边时，左右视觉重量对称。
         returnBox.Width = 46;
         // 不加的话按钮直接贴着图标，看着挤在一起。
         returnBox.Margin = new Thickness(0, 0, 8, 0);
@@ -558,8 +523,6 @@ internal sealed class FormRenderer
             Foreground = new SolidColorBrush(glyphColor),
         };
 
-        // 标题右边的输入框：放大镜字形浮在 TextBox 左侧内边距里。
-        // 边框画在 Host 的 Border 上，TextBox 自己那圈边框去掉，
         var inputBorder = new Border
         {
             CornerRadius = new CornerRadius(4),
@@ -567,8 +530,6 @@ internal sealed class FormRenderer
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xE0, 0xE0, 0xE0)),
             Background = new SolidColorBrush(OpaqueContentBackground()),
         };
-        // 文字实际占的是**行高**，不是字号：pt → px 约 ×1.334，
-        // 12 号字就是 16px。内容区按这个留，剩余高度平分给上下。
         // 只按字号扣的话内容区不够高，文字会被裁/贴边。
         const double ptToPx = 1.334;
         var inputVPadding = Math.Max(
@@ -580,19 +541,15 @@ internal sealed class FormRenderer
             Height = TitleInputHeight,
             MinHeight = 0,
             Margin = new Thickness(0),
-            // 左边 30px 留给放大镜图标；上下按字号算，别写死。
             Padding = new Thickness(30, inputVPadding, 8, inputVPadding),
             Background = null,
             BorderThickness = new Thickness(0),
 
             // 文字显式左对齐、垂直居中。
-            // TextBox 默认样式的对齐方式会让文字/光标落在它自己的内容区里，
-            // 和外面的 Border 差一截——表现就是「在框里点，光标却跑到别处」。
             TextAlignment = TextAlignment.Left,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             VerticalContentAlignment = VerticalAlignment.Center,
 
-            // 填满 inputHost：边框、TextBox、放大镜三层占据同一格，
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
@@ -608,8 +565,6 @@ internal sealed class FormRenderer
         };
         _titleInputIcon = inputIcon;
 
-        // 宽度不写死：放在 Star 列里，随标题栏剩下的空间伸缩。
-        // 高度固定 32，在 46 的加高标题栏里垂直居中。
         var inputHost = new Grid
         {
             Height = TitleInputHeight,
@@ -637,7 +592,6 @@ internal sealed class FormRenderer
         _titleInputHost = inputHost;
         _titleInput = inputBox;
 
-        // 左侧部件用 Grid 而不是 StackPanel：最后一列是 Star，
         // 输入框才能吃掉标题文字与右侧按钮之间的剩余宽度。
         var left = new Grid
         {
@@ -657,7 +611,6 @@ internal sealed class FormRenderer
         left.Children.Add(_titleText);
         left.Children.Add(inputHost);
 
-        // 和返回按钮一样只发事件，菜单内容完全交给 Python。
         var moreGlyph = new FontIcon
         {
             Glyph = "\uE712",
@@ -680,8 +633,6 @@ internal sealed class FormRenderer
         moreBox.DoubleTapped += (_, e) => e.Handled = true;
         _moreBox = moreBox;
 
-        // ---- 右侧按钮 ----
-        // 最小化图标随折叠状态切换：子窗口折叠后显示「还原」
         var minimizeGlyph = new FontIcon
         {
             Glyph = Embedded && EmbeddedCollapsed ? "\uE923" : "\uE921",
@@ -773,9 +724,6 @@ internal sealed class FormRenderer
         buttons.Children.Add(maximizeBox);
         buttons.Children.Add(closeBox);
 
-        // 左边距不写死在这里：有返回按钮时它要贴到标题栏最左边（和右侧
-        // 按钮组一样），没返回按钮时图标才保留 12px 缩进。
-        // 具体由 ApplyTitleBarOptions 按 _returnButton 决定。
         var inner = new Grid();
         _titleBarInner = inner;
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -788,28 +736,20 @@ internal sealed class FormRenderer
         var bar = new Border
         {
             Height = TitleBarHeight,
-            // 标题栏保持不透明：文字/按钮压在上面，透出 Acrylic 会糊。
             Background = new SolidColorBrush(OpaqueContentBackground()),
-            // 上两角跟内容区同一个圆角：Win11 是 9px（配合 DWM 的 8px），
-            // Win10 是 0（直角 + 1px 边线）。标题栏白底不裁圆角的话，
             // 会把内容区的圆角盖成方角。
             CornerRadius = new CornerRadius(
                 ContentCornerRadius(), ContentCornerRadius(), 0, 0),
             Child = inner,
         };
 
-        // ---- 拖动 ----
-        // 手动指针驱动：系统移动循环要求调用时左键已按下，从 PointerPressed 里
         bar.PointerPressed += (_, e) =>
         {
             e.Handled = true;
 
-            // 最大化状态下拖标题栏 = 先还原再拖，由 BeginDrag 负责
-
             _draggingTitleBar = true;
             bar.CapturePointer(e.Pointer);
 
-            // 记下指针在标题栏里的位置。从最大化还原时，要把标题栏上
             var point = e.GetCurrentPoint(bar).Position;
             EmbeddedWindow.BeginDrag(_window, point.X, point.Y);
         };
@@ -971,7 +911,6 @@ internal sealed class FormRenderer
             _returnBox.Visibility = returnVisibility;
         }
 
-        // 返回按钮要贴到标题栏最左边——和右侧按钮组一样从边缘起算。
         if (_titleBarInner is not null)
         {
             _titleBarInner.Padding = new Thickness(_returnButton ? 0 : 12, 0, 0, 0);
@@ -989,14 +928,12 @@ internal sealed class FormRenderer
             _moreBox.Visibility = moreVisibility;
         }
 
-        // 输入框图标可自定义（字形 / 图片）；空串回到默认放大镜。
         if (_titleInputIcon is not null && _appliedInputIcon != _textInputIcon)
         {
             _appliedInputIcon = _textInputIcon;
             _titleInputIcon.IconSource = CreateTitleInputIconSource();
         }
 
-        // 只留内容区。shell 第一行是 Auto，Collapsed 后自然塌成 0 高。
         var barVisibility = _hideTitleBar ? Visibility.Collapsed : Visibility.Visible;
         if (_titleBarBorder is not null && _titleBarBorder.Visibility != barVisibility)
         {
@@ -1004,7 +941,6 @@ internal sealed class FormRenderer
         }
 
         // 任一扩展部件打开，标题栏从 32 加高到 46：
-        // 返回按钮和输入框都比 32 高，挤在默认高度里会顶到上下边缘。
         var height = TitleBarHeight;
         if (_titleBarBorder is not null)
         {
@@ -1020,7 +956,6 @@ internal sealed class FormRenderer
             }
         }
 
-        // 子窗口的拖动禁区按父窗口标题栏高度算，得跟着一起更新，
         var hwnd = WindowNative.GetWindowHandle(_window);
         if (hwnd != IntPtr.Zero)
         {
@@ -1101,7 +1036,6 @@ internal sealed class FormRenderer
         {
             presenter.Maximize();
         }
-        // 图标在 appWindow.Changed 回调里的 UpdateChrome 统一更新。
     }
 
     public void SetMaximizedVisual(bool maximized)
@@ -1218,7 +1152,6 @@ internal sealed class FormRenderer
         _relativeRefs.Clear();
         _warnedRelativeRefs.Clear();
 
-        // 提前清空的话，建树那几百毫秒里窗口会是一片空白，比割裂感更难受。
     }
 
     private void ShowErrorView(string detail)
@@ -1542,7 +1475,6 @@ internal sealed class FormRenderer
 
         if (ownerTabs is not null && element is TabViewItem tab)
         {
-            // 标签页 / 固定选项卡不在 Panel.Children 里，得从 TabItems 摘
             ownerTabs.TabItems.Remove(tab);
             ExtendedControls.UnregisterPinned(ownerTabs, tab);
         }
@@ -1626,7 +1558,6 @@ internal sealed class FormRenderer
 
     private static Panel? ChildHostOf(FrameworkElement element)
     {
-        // WebView2 缺运行时的降级占位也是 Border，但它的 Child 是提示文字，
         if (element.Tag is "webview2-fallback")
         {
             return null;
@@ -1636,16 +1567,12 @@ internal sealed class FormRenderer
         {
             Panel panel => panel,
             ScrollViewer { Content: Panel inner } => inner,
-            // 扩展容器在创建时都预置了一个内层 StackPanel，
-            // 于是这里依旧只返回 Panel，建树/插入/移动三条路径完全不用改。
             Border { Child: Panel borderInner } => borderInner,
             Viewbox { Child: Panel viewInner } => viewInner,
             Expander { Content: Panel expanderInner } => expanderInner,
             NavigationView { Content: Panel navInner } => navInner,
             RefreshContainer { Content: Panel refreshInner } => refreshInner,
             TwoPaneView { Pane1: Panel pane1 } => pane1,
-            // TabPage：TabViewItem.Content 里预置的 StackPanel，
-            // 于是标签页也能像 Column 一样直接放子控件。
             TabViewItem { Content: Panel tabInner } => tabInner,
             _ => null,
         };
@@ -1758,7 +1685,6 @@ internal sealed class FormRenderer
         }
 
         // hover / focus 变化只该重算样式。
-        // Attach 拉回，指针/focus 再触发一轮，侧栏就抽搐。
         var styleProps = ComputeStyleProps(nodeId);
         var previous = _lastStyleProps.TryGetValue(nodeId, out var old) ? old : null;
 
@@ -1814,8 +1740,6 @@ internal sealed class FormRenderer
 
             _applier.Apply(nodeId, element, effective);
 
-            // RelativePanel 的 16 个附加属性：布尔型立即落地；引用型登记到
-            // _relativeRefs，等整棵树组装完后统一解析（目标可能还没创建）。
             foreach (var pair in effective)
             {
                 if (!RelativePanelSupport.IsKey(pair.Key))
@@ -2323,22 +2247,18 @@ internal sealed class FormRenderer
                 _window.Title = spec.Title;
             }
 
-            // 主题要早于 EnsureShell 定下来：标题栏在那时建，颜色读 _isDark。
-            // 后面 ApplyTheme 设置元素级 RequestedTheme，但那步在标题栏之后，
             // 光靠它来不及让自绘部分吃到正确主题。
             if (spec.Theme is { Length: > 0 } specTheme)
             {
                 _isDark = specTheme.Equals("dark", StringComparison.OrdinalIgnoreCase);
             }
 
-            // 最大化是否交给 Python 回调——没挂回调就把按钮禁用。
             if (spec.MaximizeRequestable is { } requestable)
             {
                 SetMaximizeRequestable(requestable);
             }
 
             // 标题栏上的可选部件：返回按钮 / 带图标输入框。
-            // 首次 render 时标题栏还没建，这里先把状态存下来，EnsureShell 会补上。
             if (spec.ReturnButton is { } returnButton)
             {
                 _returnButton = returnButton;
@@ -2361,7 +2281,6 @@ internal sealed class FormRenderer
 
             if (spec.TextInputIcon is { } textInputIcon)
             {
-                // 空串恢复默认放大镜（CreateTitleInputIconSource 里兜底）
                 _textInputIcon = textInputIcon;
             }
 
@@ -2374,7 +2293,6 @@ internal sealed class FormRenderer
 
             if (Embedded)
             {
-                // 子窗口的尺寸/位置/presenter 全归 EmbeddedWindow 管。
                 if (spec.Theme is { Length: > 0 } embeddedTheme)
                 {
                     _pendingTheme = embeddedTheme;
@@ -2392,7 +2310,6 @@ internal sealed class FormRenderer
 
             if (spec.Width is { } width || spec.Height is { } height)
             {
-                // 系统原生窗口：声明尺寸直接就是 HWND 尺寸，没有透明边要补偿。
                 var current = appWindow.Size;
                 var pixelWidth = spec.Width is { } w
                     ? (int)Math.Round(w * scale)
@@ -2407,7 +2324,6 @@ internal sealed class FormRenderer
 
             if (appWindow.Presenter is OverlappedPresenter presenter)
             {
-                // 走到这里说明内容已经渲染成功，先把加载态收走的窗口能力还给用户，
                 presenter.IsMinimizable = true;
                 presenter.IsMaximizable = true;
                 presenter.IsResizable = true;
@@ -2485,8 +2401,6 @@ internal sealed class FormRenderer
                 HostLog.Write("[window] theme ok");
             }
 
-            // 没显式传 backdrop 时也要设背景：ResolveBackdrop(null) 会按
-            // 传了才设，导致 Win10 上默认窗口是纯色而非 Acrylic。
             var backdrop = spec.Backdrop;
             HostLog.Write($"[window] applying backdrop \"{backdrop ?? "(default)"}\"");
             ApplyBackdrop(backdrop ?? "");
@@ -2561,7 +2475,6 @@ internal sealed class FormRenderer
             appWindow.SetIcon(full);
             HostLog.Write($"[window] icon \"{full}\"");
 
-            // 系统图标换了，标题栏那颗也跟着换（从窗口属性重新读一次）
             _ = RefreshTitleIconAsync();
         }
         catch (Exception ex)
@@ -2589,13 +2502,11 @@ internal sealed class FormRenderer
             _ => ElementTheme.Default,
         };
 
-        // 内容区底色跟着主题走（标题栏在 EnsureShell 时已按 _isDark 建好）。
         if (_innerFrame is not null)
         {
             _innerFrame.Background = new SolidColorBrush(ContentBackground());
         }
 
-        // WebView2 的内容默认是白底，深色主题下要显式设背景色，
         ApplyThemeToWebViews();
     }
 
@@ -2627,8 +2538,6 @@ internal sealed class FormRenderer
         }
         _isDark = dark;
 
-        // 重建标题栏：里面 glyph/hover/pressed/背景色都按 _isDark 写的，
-        // 重建一次全部按新主题重算（标题栏按钮回调每次新建时会重新绑定）。
         var newBar = BuildTitleBar();
         Grid.SetRow(newBar, 0);
         for (var i = _shell.Children.Count - 1; i >= 0; i--)
@@ -2649,7 +2558,6 @@ internal sealed class FormRenderer
             _innerFrame.BorderBrush = new SolidColorBrush(FrameColor());
         }
 
-        // Acrylic/Mica 的色调跟随系统主题，清缓存强制重建
         _appliedBackdrop = null;
         ApplyBackdrop(_backdropRequested ?? "");
 
@@ -2698,7 +2606,6 @@ internal sealed class FormRenderer
     {
         _backdropRequested = requested;
 
-        // 先把请求解析成这台机器真能做的效果，Win10 上 Mica 会被降级成 Acrylic
         var kind = Capabilities.ResolveBackdrop(requested);
 
         if (_appliedBackdrop == kind) return;

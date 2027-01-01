@@ -134,7 +134,6 @@ class TestPatchOps(unittest.TestCase):
             protocol.op_window({"title": "X"}),
             {"t": "window", "props": {"title": "X"}, "_session": "main"},
         )
-        # 子窗口的改动若归到 main 就会改到主窗口标题。
         self.assertEqual(
             protocol.op_window({"title": "子"}, session="w1")["_session"], "w1"
         )

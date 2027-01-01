@@ -24,7 +24,6 @@ internal static class ExtendedEvents
 
         switch (eventName)
         {
-            // ---------------- 键盘 ----------------
             case "keyDown":
                 element.KeyDown += (_, e) => Post(KeyPayload(e));
                 return true;
@@ -39,7 +38,6 @@ internal static class ExtendedEvents
                 element.LostFocus += (_, _) => Post();
                 return true;
 
-            // ---------------- 生命周期 ----------------
             case "loaded":
                 element.Loaded += (_, _) => Post(new JsonObject
                 {
@@ -58,7 +56,6 @@ internal static class ExtendedEvents
                 });
                 return true;
 
-            // ---------------- 输入过程 ----------------
             case "textChanging":
                 if (element is TextBox changing)
                 {
@@ -68,7 +65,6 @@ internal static class ExtendedEvents
 
                 return false;
 
-            // ---------------- 指针 / 点击 ----------------
             case "pointerMoved":
                 element.PointerMoved += (_, e) => Post(PositionPayload(element, e));
                 return true;
@@ -100,14 +96,12 @@ internal static class ExtendedEvents
                 element.ContextRequested += (_, _) => Post();
                 return true;
 
-            // ---------------- 拖放 ----------------
             case "dragEnter":
             case "dragOver":
             case "dragLeave":
             case "drop":
                 return BindDragDrop(element, eventName, Post);
 
-            // ---------------- 扩展控件专属 ----------------
             case "valueChanged":
                 switch (element)
                 {
@@ -275,7 +269,6 @@ internal static class ExtendedEvents
                 return false;
 
             case "tabSelected":
-                // 每个绑定的标签各挂一个监听，只有「选中项正好是自己」时才回事件，
                 if (element is TabViewItem tabItem
                     && resolveOwner?.Invoke(nodeId) is TabView owner)
                 {
@@ -607,7 +600,6 @@ internal static class ExtendedEvents
                 element.Drop += (_, e) =>
                 {
                     // 解析拖进来的内容：文件路径 + 文本。
-                    // 场景完全做不了。解析失败也不影响 drop 本身。
                     var files = new JsonArray();
                     string? text = null;
                     try

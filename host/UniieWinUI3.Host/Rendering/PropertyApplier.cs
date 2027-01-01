@@ -56,21 +56,17 @@ internal sealed class PropertyApplier
         {
             try
             {
-                // null 表示「把这个属性清回默认值」（patch 里删属性时设计器会发 null）。
-                // ResetOne 只管自己认识的依赖属性；text 这类由原应用链处理（null -> 空串）。
                 if (pair.Value is null && CanReset(pair.Key))
                 {
                     ResetOne(element, pair.Key);
                     continue;
                 }
 
-                // RelativePanel 的附加属性由 FormRenderer 统一处理：
                 if (RelativePanelSupport.IsKey(pair.Key))
                 {
                     continue;
                 }
 
-                // 扩展控件/新增属性优先；返回 false 的交回下面原有的 switch
                 if (ExtendedProperties.TryApply(element, pair.Key, pair.Value, _warn))
                 {
                     continue;
@@ -211,7 +207,6 @@ internal sealed class PropertyApplier
     {
         switch (key)
         {
-            // ---------------- 尺寸与定位 ----------------
             case "width":
                 if (ValueParsers.AsDouble(value) is { } width) element.Width = width;
                 break;
@@ -253,7 +248,6 @@ internal sealed class PropertyApplier
                 ApplyCornerRadius(element, value);
                 break;
 
-            // ---------------- 外观 ----------------
             case "background":
                 if (element is Button colorButton
                     && ValueParsers.AsColor(value) is { } buttonColor)
@@ -289,7 +283,6 @@ internal sealed class PropertyApplier
                     SetBorderThickness(element, new Thickness(borderWidth));
                 break;
 
-            // ---------------- 字体 ----------------
             case "fontSize":
                 ApplyFontSize(element, value);
                 break;
@@ -303,7 +296,6 @@ internal sealed class PropertyApplier
                 ApplyItalic(element, value);
                 break;
 
-            // ---------------- 容器 ----------------
             case "padding":
                 ApplyPadding(element, value);
                 break;
@@ -329,7 +321,6 @@ internal sealed class PropertyApplier
                 ApplyOrientation(element, value);
                 break;
 
-            // ---------------- Grid 子项定位 ----------------
             case "row":
                 if (ValueParsers.AsInt(value) is { } row) Grid.SetRow(element, row);
                 break;
@@ -345,7 +336,6 @@ internal sealed class PropertyApplier
                     Grid.SetColumnSpan(element, Math.Max(1, columnSpan));
                 break;
 
-            // ---------------- 文本 ----------------
             case "text":
                 ApplyText(element, value);
                 break;
@@ -365,8 +355,6 @@ internal sealed class PropertyApplier
                 ApplyDropDownMenu(element, value);
                 break;
 
-            // autoCollapse 是组合行为，在 Apply() 末尾统一处理。
-            // 这里认下名字，免得每个兄弟属性都刷一条「未知属性」。
             case "autoCollapse":
             case "collapsedWidth":
             case "expandedWidth":
@@ -400,7 +388,6 @@ internal sealed class PropertyApplier
                     alignBlock.TextAlignment = textAlign;
                 break;
 
-            // ---------------- 输入 ----------------
             case "readOnly":
                 if (element is TextBox readOnlyBox && ValueParsers.AsBool(value) is { } readOnly)
                     readOnlyBox.IsReadOnly = readOnly;
@@ -415,7 +402,6 @@ internal sealed class PropertyApplier
                 }
                 break;
             case "password":
-                // 这里再设一次说明是 patch 中途改的，不支持——需要重建节点
                 if (element is TextBox && ValueParsers.AsBool(value) is true)
                 {
                     _warn("password 只能在创建时指定，运行中修改请重建节点");
@@ -429,7 +415,6 @@ internal sealed class PropertyApplier
                     lengthPwd.MaxLength = pwdMaxLength;
                 break;
 
-            // ---------------- 选择类 ----------------
             case "items":
                 ApplyItems(element, value);
                 break;
@@ -451,7 +436,6 @@ internal sealed class PropertyApplier
                     toggleSwitch.IsOn = on;
                 break;
 
-            // ---------------- 数值类 ----------------
             case "value":
                 ApplyValue(element, value);
                 break;
@@ -490,7 +474,6 @@ internal sealed class PropertyApplier
                     bar.IsIndeterminate = indeterminate;
                 break;
 
-            // ---------------- WebView2 ----------------
             case "source":
                 if (SvgSupport.IsSvg(element))
                 {
@@ -498,8 +481,6 @@ internal sealed class PropertyApplier
                     break;
                 }
 
-                // 降级占位是 Border，不是 WebView2，这里自然跳过：
-                // 缺运行时还去设 Source 只会把占位弄成空白。
                 if (element is WebView2 web && ValueParsers.AsString(value) is { } url)
                 {
                     if (string.IsNullOrWhiteSpace(url))
@@ -519,7 +500,6 @@ internal sealed class PropertyApplier
 
                 break;
 
-            // ---------------- 图片 / 媒体 ----------------
             case "src":
                 if (SvgSupport.IsSvg(element))
                     SvgSupport.SetSource(element, ValueParsers.AsString(value), _warn);
@@ -542,7 +522,6 @@ internal sealed class PropertyApplier
                 ApplyStretch(element, value);
                 break;
 
-            // ---------------- 进度指示 ----------------
             case "active":
                 if (element is ProgressRing ring && ValueParsers.AsBool(value) is { } active)
                     ring.IsActive = active;
@@ -555,7 +534,6 @@ internal sealed class PropertyApplier
                 }
                 break;
 
-            // ---------------- 媒体控制 ----------------
             case "autoPlay":
                 if (element is MediaPlayerElement autoMedia
                     && ValueParsers.AsBool(value) is { } autoPlay)
@@ -595,7 +573,6 @@ internal sealed class PropertyApplier
                         Math.Clamp(rate, 0.25, 4.0);
                 break;
 
-            // ---------------- 分隔线 ----------------
             case "color":
                 if (element is Border colorBorder && ValueParsers.AsBrush(value) is { } borderColor)
                     colorBorder.Background = borderColor;
@@ -605,7 +582,6 @@ internal sealed class PropertyApplier
                     thicknessBorder.Height = thickness;
                 break;
 
-            // ---------------- 交互 ----------------
             case "enabled":
                 if (element is Control enabledControl && ValueParsers.AsBool(value) is { } enabled)
                     enabledControl.IsEnabled = enabled;
@@ -617,8 +593,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    // 各属性族的落地实现
-
     private void ApplyVariant(FrameworkElement element, JsonNode? value)
     {
         if (element is not Button button)
@@ -628,7 +602,6 @@ internal sealed class PropertyApplier
 
         var variant = ValueParsers.AsString(value)?.Trim().ToLowerInvariant();
 
-        // 侧边栏切换选中项要靠它——只会设 Style 不会清，旧的选中项会一直亮着。
         if (variant is "normal" or "default" or "none")
         {
             button.ClearValue(FrameworkElement.StyleProperty);
@@ -750,7 +723,6 @@ internal sealed class PropertyApplier
             case TextBlock block:
                 block.Foreground = brush;
                 break;
-            // 同上：IconElement 不在 Control 分支里
             case FontIcon icon:
                 icon.Foreground = brush;
                 break;
@@ -886,7 +858,6 @@ internal sealed class PropertyApplier
 
         switch (element)
         {
-            // WinUI 的 Panel 基类没有 Padding，只有具体容器有
             case StackPanel stack:
                 stack.Padding = padding;
                 break;
@@ -1126,8 +1097,6 @@ internal sealed class PropertyApplier
         ToolTipService.SetToolTip(element, string.IsNullOrWhiteSpace(text) ? null : text);
     }
 
-    // 自动收缩（悬停展开 / 焦点在内保持 / 失焦收起）
-
     private void ApplyAutoCollapse(FrameworkElement element, JsonObject props)
     {
         if (_nodeId is null)
@@ -1232,7 +1201,6 @@ internal sealed class PropertyApplier
     {
         var text = ValueParsers.AsString(value) ?? string.Empty;
 
-        // 顺序要紧：CheckBox / RadioButton 也是 ToggleButton 的子类，
         switch (element)
         {
             case TextBlock block:
@@ -1253,7 +1221,6 @@ internal sealed class PropertyApplier
             case ToggleSwitch toggle:
                 toggle.Header = text;
                 break;
-            // SplitButton 不继承 ButtonBase，得单独列一条
             case SplitButton split:
                 split.Content = text;
                 break;
@@ -1274,10 +1241,8 @@ internal sealed class PropertyApplier
         }
 
         // 只要有一个对象元素，就整体走带图标的富项模式，
-        // 好让同一份列表里「纯文字项」和「带图标项」可以混排
         var hasRich = array.Any(node => node is JsonObject);
 
-        // 换 ItemsSource 会丢弃旧列表项，它们对应的子节点要一并从节点表摘掉
         _resetItemChildren?.Invoke(_nodeId ?? "");
 
         object source = hasRich ? BuildRichItems(array) : BuildPlainItems(array);
@@ -1298,7 +1263,6 @@ internal sealed class PropertyApplier
                 break;
         }
 
-        // 换 ItemsSource 会重建列表项，折叠态的文字显隐需要重新应用
         if (element is ListView)
         {
             AutoCollapse.Refresh(element);
@@ -1324,7 +1288,6 @@ internal sealed class PropertyApplier
             var node = array[index];
             if (node is JsonObject obj)
             {
-                // 子控件模式：条目内容是任意节点树，不再局限于「图标 + 文字」
                 if (obj["children"] is JsonArray children && children.Count > 0)
                 {
                     list.Add(BuildItemWithChildren(index, children));

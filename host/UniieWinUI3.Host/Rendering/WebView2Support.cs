@@ -153,13 +153,11 @@ internal static class WebView2Support
             }
             catch (Exception)
             {
-                // 不是 JSON 就按字符串给，别让一条消息把事件链断掉
             }
 
             string? text = null;
             try
             {
-                // WinRT 投影里这个方法直接返回字符串，不是 out 参数形式
                 text = e.TryGetWebMessageAsString();
             }
             catch (Exception)
@@ -200,7 +198,6 @@ internal static class WebView2Support
         core.DownloadStarting += (_, e) => OnDownloadStarting(web, state, e);
         core.PermissionRequested += (_, e) => OnPermissionRequested(web, state, e);
         core.WebResourceRequested += (_, e) => OnWebResourceRequested(web, state, e);
-        // 事件后按请求回执 allow，实现「可选的逐次放行」而不是全局关闭校验。
         core.ServerCertificateErrorDetected += (_, e) => OnCertificateError(web, state, e);
     }
 
@@ -267,8 +264,6 @@ internal static class WebView2Support
         {
             switch (key)
             {
-                // 因此不提供程序化 zoomFactor；isZoomControlEnabled 只控制
-                // 用户能否用 Ctrl+滚轮缩放。不做「CSS zoom」假实现。
                 case "isMuted":
                     if (ValueParsers.AsBool(value) is { } muted)
                     {
@@ -394,8 +389,6 @@ internal static class WebView2Support
         {
             try
             {
-                // 只有「允许但没指定 new window」时才会弹系统窗口；
-                // 当前模型是单 WebView，允许 = 在当前视图导航过去。
                 entry.Args.Handled = true;
                 if (allow
                     && Uri.TryCreate(string.IsNullOrWhiteSpace(url) ? entry.Args.Uri : url,
@@ -442,7 +435,6 @@ internal static class WebView2Support
                 ["isUserInitiated"] = args.IsUserInitiated,
             });
 
-            // 8 秒没回执：保持默认，不让 deferral 永远挂着
             entry.Timer = OneShot(
                 TimeSpan.FromSeconds(8),
                 () => CompletePermission(web, id, null));
@@ -495,14 +487,11 @@ internal static class WebView2Support
         });
     }
 
-    // 证书错误：默认拒绝，Python 逐次可选放行
-
     private static void OnCertificateError(
         WebView2 web,
         State state,
         CoreWebView2ServerCertificateErrorDetectedEventArgs args)
     {
-        // 显示 TLS 错误页，Python 还没收到告警就已经定性了。
         var deferral = args.GetDeferral();
         var id = NextId("cert");
         var entry = new CertificateErrorRequest
@@ -516,7 +505,6 @@ internal static class WebView2Support
         var url = args.RequestUri ?? "";
         var error = args.ErrorStatus.ToString();
 
-        // 这是替代「全局 --ignore-certificate-errors」的关键：默认拒绝 +
         // 可见告警，放行要显式回执。
         OnUi(web, () =>
         {
@@ -537,7 +525,6 @@ internal static class WebView2Support
                 ["errorStatus"] = error,
             });
 
-            // 8 秒没回执：保持默认拒绝，不让 deferral 永远挂着
             entry.Timer = OneShot(
                 TimeSpan.FromSeconds(8),
                 () => CompleteCertificate(web, id, null));
@@ -560,7 +547,6 @@ internal static class WebView2Support
     private static void CompleteCertificate(
         WebView2 web, string id, bool? allow, CertificateErrorRequest? entry = null)
     {
-        // 查不到，deferral 就永远挂着，页面会卡在加载态。
         var request = entry;
         if (request is null)
         {
@@ -581,7 +567,6 @@ internal static class WebView2Support
                 {
                     captured.Args.Action = CoreWebView2ServerCertificateErrorAction.AlwaysAllow;
                 }
-                // null / false：不设置 Action，保留 WebView2 默认的 TLS 错误页
             }
             finally
             {
@@ -595,8 +580,6 @@ internal static class WebView2Support
     private static void OnWebResourceRequested(
         WebView2 web, State state, CoreWebView2WebResourceRequestedEventArgs args)
     {
-        // 没挂回调就不设 AddWebResourceRequestedFilter，事件根本不会触发；
-        // 走到这里说明有订阅（或订阅后取消），还是按订阅状态分流。
         var deferral = args.GetDeferral();
         var id = NextId("r");
         var entry = new ResourceRequest
@@ -703,7 +686,6 @@ internal static class WebView2Support
                         contentType ?? "text/plain",
                         body ?? "");
                 }
-                // continue / null：不改 Response，交给网络栈
             }
             catch (Exception ex)
             {
@@ -730,7 +712,6 @@ internal static class WebView2Support
         response.ReasonPhrase = ReasonPhrase(status);
         response.Content = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(body))
             .AsRandomAccessStream();
-        // WinUI 3 投影里 Headers 只有 AppendHeader 可写
         response.Headers.AppendHeader("Content-Type", contentType);
     }
 
@@ -745,8 +726,6 @@ internal static class WebView2Support
         500 => "Internal Server Error",
         _ => "OK",
     };
-
-    // 下载：DownloadOperation 生命周期
 
     private static void OnDownloadStarting(
         WebView2 web,
@@ -803,7 +782,7 @@ internal static class WebView2Support
         {
             try
             {
-                entry.Args.Handled = true; // 关掉默认保存对话框
+                entry.Args.Handled = true;
                 if (!allow)
                 {
                     entry.Args.Cancel = true;
@@ -858,7 +837,7 @@ internal static class WebView2Support
         var now = Environment.TickCount64;
         if (!force && now - entry.LastProgressTick < 100)
         {
-            return; // BytesReceivedChanged 非常密，100ms 节流
+            return;
         }
 
         entry.LastProgressTick = now;

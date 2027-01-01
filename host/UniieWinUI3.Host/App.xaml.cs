@@ -40,7 +40,6 @@ public sealed partial class HostApp : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        // 静默弹窗模式：--silent（Python 侧 App(popup=True) 会带上）。
         _silent = Array.Exists(
             Environment.GetCommandLineArgs(),
             a => a.Equals("--silent", StringComparison.OrdinalIgnoreCase));
@@ -52,25 +51,15 @@ public sealed partial class HostApp : Application
             Title = _silent ? "应用" : "正在加载",
         };
 
-        // 启动阶段的窗口（加载圈 / 加载失败）用**原生系统标题栏**：
-        // 不调 CustomChrome.Enable——那个是去掉系统标题栏、改自绘的，
-        // 只给 render 之后 Session.CreateWindow 建的主窗口用。
-        // 启动窗口保留系统标题栏 + 系统边框 + 系统底色，最省事也最稳。
-
         if (_silent)
         {
             // 只把尺寸/位置摆好，不设加载内容。
-            // 仍然 Activate 一次：不激活的话 XamlRoot 为 null，
-            // 部分控件（WebView2 等）在首帧渲染时会失败。
-            // 窗口先被放到屏幕外，用户看不到任何中间状态。
             ApplyInitialGeometry(silent: true);
             _window.Activate();
             HostLog.Write("OnLaunched: silent, window parked off-screen");
         }
         else
         {
-            // 先放一个加载占位：单独双击 exe 时也能确认宿主活着。
-            // 收到 render 消息后，整个内容会被 Python 描述的控件树替换掉。
             _window.Content = BuildLoadingView();
             ApplyInitialGeometry(silent: false);
             _window.Activate();
@@ -180,15 +169,12 @@ public sealed partial class HostApp : Application
             var appWindow = _window.AppWindow;
             var scale = GetDpiScale();
 
-            // 静默模式给一个正常应用尺寸（首帧后会被协议覆盖），
             // 非静默模式给加载圈 3 倍见方的小方块。
             var width = silent ? (int)Math.Round(SilentWidth * scale) : (int)Math.Round(RingSize * 3 * scale);
             var height = silent ? (int)Math.Round(SilentHeight * scale) : width;
 
             appWindow.Resize(new SizeInt32(width, height));
 
-            // 加载阶段这个窗口只是个提示：保留系统最小化按钮（默认就是 true），
-            // 但不让最大化/缩放——收尾能力由 Session 在收到第一条 render 时恢复。
             if (!silent && appWindow.Presenter is OverlappedPresenter presenter)
             {
                 presenter.IsMaximizable = false;

@@ -92,9 +92,6 @@ internal static class ExtendedProperties
         JsonNode? v,
         Action<string> warn)
     {
-        // TabPage（TabViewItem）与固定选项卡是新增元素，主 switch 不认识它们。
-        // WebView2 的设置要等 CoreWebView2 初始化，先交给支持层缓存；
-        // 降级占位是 Border，这里认下名字并静默忽略，别刷「未知属性」。
         if (WebView2Support.IsSettingKey(key))
         {
             if (e is WebView2 settingWeb)
@@ -110,9 +107,6 @@ internal static class ExtendedProperties
             switch (key)
             {
                 case "text":
-                    // 用 TextBlock 承载标题而不是字符串：只有 TextBlock 能设
-                    // TextTrimming=CharacterEllipsis，长标题才会变成 "标题…"。
-                    // 宽度约束（minWidth / maxWidth）施加在 TabViewItem 上，
                     // 文本会在可用宽度内自动省略。
                     ExtendedControls.SetTabHeader(tabPage, ValueParsers.AsString(v) ?? "");
                     return true;
@@ -130,8 +124,6 @@ internal static class ExtendedProperties
                 case "canReorderTabs":
                     tabStrip.CanReorderTabs = ValueParsers.AsBool(v) ?? true;
                     return true;
-                // WinUI 默认是 Equal：所有标签平分整条宽度，两三个标签时会被拉得
-                // 很宽、关闭按钮漂到很远。演示和大多数工具界面要的是按内容收缩。
                 case "tabWidthMode":
                     tabStrip.TabWidthMode = (ValueParsers.AsString(v) ?? "").ToLowerInvariant() switch
                     {
@@ -174,7 +166,6 @@ internal static class ExtendedProperties
                     : FlowDirection.LeftToRight;
                 return true;
 
-            // ================= 输入增强 =================
             case "isSpellCheckEnabled":
                 if (e is TextBox spell && ValueParsers.AsBool(v) is { } spellCheck)
                     spell.IsSpellCheckEnabled = spellCheck;
@@ -200,7 +191,6 @@ internal static class ExtendedProperties
                 return true;
             case "decodePixelWidth":
             case "decodePixelHeight":
-                // 已在 Prepare() 里收集， ApplyImageSource 会取用；这里只需认下名字
                 if (e is not Image)
                     warn($"{key} 只适用于 Image");
                 return true;
@@ -247,13 +237,11 @@ internal static class ExtendedProperties
                     horizontal.HorizontalScrollBarVisibility = ParseScrollBarVisibility(horizontalMode);
                 return true;
 
-            // 只在这些扩展控件上接管；其他控件返回 false，原有逻辑照常生效。
             case "text":
                 return ApplyExtendedText(e, v, warn);
             case "richText":
                 return ApplyRichText(e, v, warn);
             case "glyph":
-                // Icon 节点的字形（Segoe Fluent Icons 码点，如 "\uE8A5"）
                 if (e is FontIcon glyphIcon && ValueParsers.AsString(v) is { } glyphText)
                 {
                     glyphIcon.Glyph = glyphText;
@@ -262,7 +250,6 @@ internal static class ExtendedProperties
 
                 return false;
             case "underline":
-                // TextBlock 的下划线。富文本片段有独立写法，这里是整块开关。
                 if (e is TextBlock underlineBlock && ValueParsers.AsBool(v) is { } underlineOn)
                 {
                     underlineBlock.TextDecorations = underlineOn
@@ -273,9 +260,7 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ================= 画布与图元 =================
             case "left":
-                // Canvas 的绝对定位附加属性；不在 Canvas 里时设置也无害
                 if (ValueParsers.AsDouble(v) is { } left)
                 {
                     Canvas.SetLeft(e, left);
@@ -294,7 +279,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "zIndex":
-                // 同一 Canvas 内的叠放次序：数值大的盖在上面。
                 if (ValueParsers.AsInt(v) is { } zIndex)
                 {
                     Canvas.SetZIndex(e, zIndex);
@@ -303,8 +287,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // 只是把 tkinter place() 的参数存成 VmPlacePanel 的附加属性；
-            // Python 端不监听尺寸变化、不算坐标。非 vm_place 的子节点设了也无害。
             case "x":
                 if (ValueParsers.AsDouble(v) is { } placeX)
                 {
@@ -447,7 +429,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ---- 描边细节 ----
             case "strokeDashArray":
                 if (e is Shape dashShape && v is JsonArray dashArray)
                 {
@@ -490,7 +471,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ---- Line 端点 ----
             case "x1":
                 if (e is Line lineX1 && ValueParsers.AsDouble(v) is { } x1)
                 {
@@ -527,7 +507,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ---- 多边形顶点：[[x,y], ...] ----
             case "points":
                 if (e is Polygon || e is Polyline)
                 {
@@ -567,7 +546,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ---- Rect 圆角 ----
             case "radiusX":
                 if (e is Rectangle rectX && ValueParsers.AsDouble(v) is { } radiusX)
                 {
@@ -606,7 +584,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "shapes":
-                // Win2D 画布的图元数组：一条 patch 换整块画面，由 GPU 重绘
                 if (e is CanvasControl canvas2d && v is JsonArray shapes)
                 {
                     Canvas2DSupport.SetShapes(canvas2d, shapes);
@@ -626,7 +603,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "material":
-                // D3D 视口的材质：着色模型 / 颜色 / 纹理 / 光照
                 if (e is SwapChainPanel materialViewport && v is JsonObject material)
                 {
                     Viewport3DSupport.SetMaterial(materialViewport, material);
@@ -636,7 +612,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "camera":
-                // D3D 视口的轨道相机：yaw / pitch / distance / fov
                 if (e is SwapChainPanel cameraViewport && v is JsonObject camera)
                 {
                     Viewport3DSupport.SetCamera(cameraViewport, camera);
@@ -725,7 +700,6 @@ internal static class ExtendedProperties
                 }
                 return false;
 
-            // ================= 扩展控件：新增 key =================
             case "date":
                 return ApplyDate(e, v, warn);
             case "time":
@@ -858,8 +832,6 @@ internal static class ExtendedProperties
         }
     }
 
-    // 与主 switch 同名的 key：只接管扩展控件
-
     private static PenLineCap ParsePenCap(string cap) => cap.ToLowerInvariant() switch
     {
         "round" => PenLineCap.Round,
@@ -885,7 +857,6 @@ internal static class ExtendedProperties
 
         double curX = 0, curY = 0;
         double startX = 0, startY = 0;
-        // 上一个控制点，供 S（三次）与 T（二次）做镜像反射
         double ctrlX = 0, ctrlY = 0;
         char previous = '\0';
 
@@ -1063,7 +1034,6 @@ internal static class ExtendedProperties
                 {
                     while (HasNumber())
                     {
-                        // 首个控制点 = 上一段第二控制点关于当前点的镜像
                         var reflect = previous is 'C' or 'c' or 'S' or 's';
                         var x1 = reflect ? 2 * curX - ctrlX : curX;
                         var y1 = reflect ? 2 * curY - ctrlY : curY;
@@ -1203,7 +1173,6 @@ internal static class ExtendedProperties
                 }
 
                 case 'Z':
-                    // 前面已在读到 Z 时处理过，这里兜底
                     if (figure is not null)
                     {
                         figure.IsClosed = true;
@@ -1584,12 +1553,10 @@ internal static class ExtendedProperties
         all.SetRange(0, text.Length > 0 ? text.Length : 0);
         var normalized = text.Replace("\r\n", "\n").Replace('\n', '\r');
 
-        // 把范围移到文档末尾（Selection.EndPosition 是当前插入点）
         var end = document.Selection.EndPosition;
         var range = document.GetRange(end, end);
         range.SetText(Microsoft.UI.Text.TextSetOptions.None, normalized);
 
-        // SetText 后 range 覆盖刚插入的文本，直接设它的字形
         var start = end;
         var inserted = document.GetRange(start, start + normalized.Length);
         var format = inserted.CharacterFormat;
@@ -1705,7 +1672,6 @@ internal static class ExtendedProperties
                 return true;
 
             case NumberBox number:
-                // 允许用 text 传数字字符串，方便从 Entry 抄值
                 if (double.TryParse(text, out var parsed))
                     number.Value = parsed;
                 else
@@ -1794,7 +1760,6 @@ internal static class ExtendedProperties
                 if (index >= 0 && index < tabs.TabItems.Count)
                     tabs.SelectedItem = tabs.TabItems[index];
                 return true;
-            // 的 selectedIndex 仍归主 switch，别在这里截走。
             case Selector selector when selector is not ComboBox and not ListView:
                 selector.SelectedIndex = index;
                 return true;
@@ -1802,8 +1767,6 @@ internal static class ExtendedProperties
                 return false;
         }
     }
-
-    // items：不同控件的条目类型完全不同，集中在这里构造
 
     private static bool ApplyExtendedItems(FrameworkElement e, JsonArray array, Action<string> warn)
     {
@@ -1823,7 +1786,6 @@ internal static class ExtendedProperties
             case FlipView flip:
                 flip.ItemsSource = labels;
                 return true;
-            // 这里刻意不接管。
             case AutoSuggestBox suggest:
                 suggest.ItemsSource = labels;
                 return true;
@@ -1844,7 +1806,6 @@ internal static class ExtendedProperties
                 tabs.TabItems.Clear();
                 foreach (var label in labels)
                 {
-                    // items 快捷写法生成的是「可移动、可关闭」的普通标签页；
                     // 需要放子控件时改用 TabPage 子节点。
                     var tab = new TabViewItem
                     {

@@ -7,7 +7,6 @@ internal static class WebView2Runtime
 {
     internal const string ForceFallbackEnv = "UNIIEWINUI3_WEBVIEW2_FALLBACK";
 
-    // Evergreen Runtime 的 EdgeUpdate 客户端 GUID
     private const string ClientSubKey =
         @"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}";
 

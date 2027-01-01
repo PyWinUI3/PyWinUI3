@@ -114,7 +114,6 @@ def main() -> int:
             str(query_value(host, "n7", "text")),
         )
 
-        # 标签宽度：minWidth / maxWidth 直接作用在 TabViewItem 上
         min_width = query_value(host, "n3", "actualWidth").get("value")
         check(
             "minWidth 生效",

@@ -157,8 +157,6 @@ class TestInstantiate(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             tpl.instantiate(Parent())
 
-    # ---- 声明期（mainloop 前）延迟实例化 ----
-
     def test_instantiate_before_render_is_deferred(self):
         """宿主未启动时 instantiate 只建代理、排队，不发消息、不报错。"""
         app = ui.App()
@@ -214,7 +212,6 @@ class TestInstantiate(unittest.TestCase):
         self.assertEqual(len(insts), 2)
         self.assertEqual(insts[0]["id"], "t1")
         self.assertEqual(insts[1]["id"], "t2")
-        # 同一父容器的两个实例 index 依次递增，不叠在同一位置
         self.assertEqual(insts[1]["index"], insts[0]["index"] + 1)
         self.assertEqual(app._deferred_templates, [])
         # 展开后代理 configure 不再走延迟标记

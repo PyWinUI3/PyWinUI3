@@ -437,7 +437,6 @@ class TabView(_ItemsWidget):
         super().__init__(master, items, **kwargs)
 
     def _on_event(self, event: Any) -> None:
-        # Python 还留着一个孤儿节点，后续 set/query 都会报 unknown-node。
         if event.name != "tabCloseRequested":
             return
         node_id = event.data.get("nodeId")

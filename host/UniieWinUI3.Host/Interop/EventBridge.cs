@@ -56,7 +56,6 @@ internal sealed class EventBridge
         {
             if (!_bound.Add((nodeId, eventName)))
             {
-                // 已经挂过了。WinUI 无法移除匿名委托，重复订阅会导致一次点击发多条事件，
                 continue;
             }
 
@@ -83,8 +82,6 @@ internal sealed class EventBridge
             switch (eventName)
             {
                 case "closing":
-                    // AppWindow.Closing 在窗口真正消失前触发。
-                    // 首版不支持取消：不碰 args.Cancel，事件只用来通知 Python。
                     window.AppWindow.Closing += (_, _) =>
                         _emit(nodeId, "closing", new JsonObject(), false);
                     break;
@@ -107,7 +104,6 @@ internal sealed class EventBridge
                     break;
 
                 case "windowStateChanged":
-                    // OverlappedPresenter 没有 StateChanged 事件。最大化/最小化
                     // 只在状态真的改变时发一条，拖拽窗口不会刷屏。
                     var lastState = WindowStateOf(window);
                     window.SizeChanged += (_, _) =>
@@ -166,14 +162,12 @@ internal sealed class EventBridge
                     case CheckBox check:
                         check.Click += (_, _) => Raise("click", new JsonObject());
                         break;
-                    // ToggleButton 家族都有 Click；RadioButton 也走这一条
                     case ToggleButton toggleButton:
                         toggleButton.Click += (_, _) => Raise("click", new JsonObject());
                         break;
                     case RepeatButton repeat:
                         repeat.Click += (_, _) => Raise("click", new JsonObject());
                         break;
-                    // SplitButton 只把左半边的点击当 click，右半边是 Flyout
                     case SplitButton split:
                         split.Click += (_, _) => Raise("click", new JsonObject());
                         break;
@@ -198,7 +192,6 @@ internal sealed class EventBridge
                 break;
 
             case "submit":
-                // Enter 提交：TextBox 和 PasswordBox 是两套完全无关的类型，
                 switch (element)
                 {
                     case TextBox submitBox:
@@ -258,7 +251,6 @@ internal sealed class EventBridge
                 BindMediaEvent(element, nodeId, eventName, Raise);
                 break;
 
-            // 指针事件：悬停展开侧栏、点内容区收起这类交互都靠它
             case "pointerEntered":
             case "pointerExited":
             case "pointerPressed":
@@ -269,15 +261,12 @@ internal sealed class EventBridge
                 BindPointer(element, nodeId, eventName, Raise);
                 break;
 
-            // 只在真的订阅了这些事件时才挂，不为读地址白拉起 CoreWebView2。
             case "navigationStarting":
             case "navigationCompleted":
             case "sourceChanged":
                 BindWebView2Navigation(element, nodeId, eventName, Raise);
                 break;
 
-            // 这些挂在 CoreWebView2 上，由 WebView2Support 统一挂一次；
-            // 这里只登记「Python 订阅了」，没订阅就不往管道推。
             case "webMessage":
             case "contentLoading":
             case "domContentLoaded":
@@ -289,7 +278,6 @@ internal sealed class EventBridge
             case "permissionRequested":
             case "webResourceRequested":
             case "certificateError":
-                // 事件名推数据。少登记一个，对应能力（含证书错误告警）就静默失效。
                 if (element is WebView2 coreEventWeb)
                 {
                     WebView2Support.Subscribe(coreEventWeb, eventName);
@@ -297,16 +285,12 @@ internal sealed class EventBridge
 
                 break;
 
-            // 这几个事件的订阅时机不在绑定阶段：menu 由 contextMenu 的菜单项自行回传，
-            // 这里认下名字，免得刷「未知事件」。
             case "menu":
             case "imageFailed":
             case "scriptResult":
-            // AutoCollapse 自己回传展开状态，不需要在这里订阅
             case "openChanged":
                 break;
 
-            // on_more_menu_click() 等方法会把事件名写进根节点 events，认下名字，
             // 免得刷一条误导性的「未知事件」告警。
             case "closeRequested":
             case "maximizeRequested":
@@ -338,8 +322,6 @@ internal sealed class EventBridge
                     raise("change", new JsonObject { ["text"] = box.Text });
                 break;
 
-            // 密码框不是 TextBox 的子类。事件负载仍用 "text" 字段，
-            // 这样 Python 侧 Entry 的 _var_field 不用为密码框开特例，
             // entry.get() / 变量绑定能照常工作。
             case PasswordBox password:
                 password.PasswordChanged += (_, _) =>
@@ -452,7 +434,6 @@ internal sealed class EventBridge
             case "pointerPressed":
                 element.PointerPressed += (_, e) =>
                 {
-                    // 同时绑了 pointerMoved 说明这是一个拖动手势：
                     if (IsBound(nodeId, "pointerMoved"))
                     {
                         element.CapturePointer(e.Pointer);
@@ -564,7 +545,6 @@ internal sealed class EventBridge
         string eventName,
         Action<string, JsonObject?> raise)
     {
-        // 缺运行时时这个位置是灰色降级 Border，静默跳过：没有浏览器就没有地址可报。
         if (element is not WebView2 web)
         {
             return;
@@ -593,8 +573,6 @@ internal sealed class EventBridge
                 break;
 
             case "navigationCompleted":
-                // 这个事件参数不带 Uri（NavigationStarting 才带），
-                // 地址从 CoreWebView2 取，回落再用 XAML 控件的 Source。
                 web.NavigationCompleted += (_, e) => Post(new JsonObject
                 {
                     ["url"] = web.CoreWebView2?.Source ?? web.Source?.ToString() ?? "",
@@ -612,8 +590,6 @@ internal sealed class EventBridge
                         return;
                     }
 
-                    // 补一次当前地址：初始化完成前发生的导航不会再有任何事件。
-                    // Core 刚起来时常是 about:blank，那不是用户要的网址，别覆盖掉。
                     var initial = core.Source ?? "";
                     if (!string.IsNullOrEmpty(initial) && initial != "about:blank")
                     {

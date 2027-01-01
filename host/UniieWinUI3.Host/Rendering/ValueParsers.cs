@@ -226,7 +226,6 @@ internal static class ValueParsers
         var map = new Dictionary<string, Color>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            // 借用 WinUI 自带的 140+ 具名颜色，不手写色表
             foreach (var property in typeof(Microsoft.UI.Colors).GetProperties(
                          BindingFlags.Public | BindingFlags.Static))
             {

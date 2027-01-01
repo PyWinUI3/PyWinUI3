@@ -76,7 +76,6 @@ internal static class AutoCollapse
                 UIElement.PointerEnteredEvent,
                 new PointerEventHandler((_, e) =>
                 {
-                    // ListViewItem 模板会把指针事件标成已处理，AddHandler 才能收到；
                     if (!IsPointerInside(element, e))
                     {
                         return;
@@ -93,7 +92,6 @@ internal static class AutoCollapse
                 UIElement.PointerExitedEvent,
                 new PointerEventHandler((_, e) =>
                 {
-                    // 从子项 A 移到子项 B 时会收到父级的 exited，但指针还在侧栏里，
                     if (IsPointerInside(element, e))
                     {
                         return;
@@ -104,9 +102,6 @@ internal static class AutoCollapse
                 handledEventsToo: true);
 
             // 不再订阅 LostFocus。
-            // 窗口激活/失焦时，焦点会在 ListView 与内部项之间来回跳；SetCompactItems
-            // 焦点再动 -> 展开/收起互相打断，表现就是点击或激活窗口时侧栏抽搐。
-            // 选中项由 SelectionChanged 钉住，点内容区由应用的 release() 收起。
 
             if (element is ListView list)
             {
@@ -118,10 +113,7 @@ internal static class AutoCollapse
                     }
                 };
 
-                // 40 宽，item 仍按 88 画选中背景，右侧圆角落在可视区外，
                 // 看起来就成了「左边圆角、右边直边」。
-                // 的模板，选中指示条和圆角都会消失。只在容器生成后改 MinWidth，
-                // 其它选中/悬停视觉全部保持系统默认。
                 list.ContainerContentChanging += (_, e) =>
                 {
                     if (e.ItemContainer is ListViewItem item)
@@ -197,7 +189,6 @@ internal static class AutoCollapse
         bool notify)
     {
         // 状态没变就别重启动画。
-        // GotFocus -> SetOpen(true)；不在这里挡住的话，动画代次被反复推进，
         // 动画永远走不完，宽度停在中间。
         if (state.Open == open)
         {
@@ -214,7 +205,6 @@ internal static class AutoCollapse
         }
         else
         {
-            // 收起时等宽度走完再藏文字：立刻藏会让文字先消失、宽度后收，看着很跳
             AnimateWidth(element, state, state.Collapsed, compactAtEnd: true);
         }
 
@@ -276,15 +266,12 @@ internal static class AutoCollapse
         return false;
     }
 
-    // 宽度动画：原公式闭式解 + CompositionTarget.Rendering 驱动
-
     private static void AnimateWidth(
         FrameworkElement element,
         State state,
         double target,
         bool compactAtEnd = false)
     {
-        // 新一代开始：摘掉上一代的渲染回调，代次自增让任何漏网的旧回调立即失效
         state.Generation++;
         var generation = state.Generation;
         DetachRendering(state);
@@ -309,7 +296,6 @@ internal static class AutoCollapse
         {
             if (generation != state.Generation)
             {
-                // 新一代已经 detach 过旧回调并挂上自己的；这里只退出，
                 return;
             }
 

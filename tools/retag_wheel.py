@@ -41,14 +41,12 @@ def retag(wheel_path: Path, platform_tag: str) -> Path:
 
     for line in text.splitlines():
         if line.startswith("Tag: "):
-            # py3-none-any -> py3-none-win_amd64
             parts = line[len("Tag: "):].split("-")
             if len(parts) == 3:
                 parts[2] = platform_tag
                 line = "Tag: " + "-".join(parts)
                 replaced = True
         elif line.startswith("Root-Is-Purelib:"):
-            # 包里带 Windows 宿主 exe，已经不是纯 Python 包了
             line = "Root-Is-Purelib: false"
         lines.append(line)
 
@@ -57,7 +55,6 @@ def retag(wheel_path: Path, platform_tag: str) -> Path:
 
     entries[wheel_meta] = ("\n".join(lines) + "\n").encode("utf-8")
 
-    # 重算 RECORD：WHEEL 变了，它的哈希也要跟着变
     record_name = next((name for name in names if name.endswith(".dist-info/RECORD")), None)
     if record_name is None:
         raise SystemExit("wheel 里没有 RECORD")

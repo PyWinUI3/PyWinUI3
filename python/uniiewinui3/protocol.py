@@ -351,11 +351,8 @@ def op_window(
     """
     return {"t": "window", "props": props, "_session": session}
 
-# 微代码（宿主内执行的受限指令）
-
 MAX_MICRO_OPS = 64
 
-#: 指令白名单。宿主只认这四个，不做任何动态编译 / 反射 / IO。
 MICRO_INSTRUCTIONS = frozenset({"set", "animate", "wait", "emit"})
 
 MICRO_ANIM_PROPS = frozenset({"width", "height", "opacity"})

@@ -31,7 +31,6 @@ ui.RichTextBlock(
     wrap=True,
 )
 
-# 纯文本写法仍然有效，两者互不影响
 ui.RichTextBlock(col, text="这一行用 text 属性，等价于单个无格式片段。", wrap=True)
 
 # 2. 子控件条目
@@ -62,7 +61,6 @@ ui.ListBox(
                 {"type": "Label", "props": {"text": "文件夹", "opacity": 0.6}},
             ]
         },
-        # 纯字符串条目可以和子控件条目混排
         "这一项是纯文字，说明两种写法可以共存在同一个列表里",
     ],
 )

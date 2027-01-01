@@ -21,7 +21,6 @@ def main() -> None:
 
     col = ui.Column(win, padding=20, spacing=12)
 
-    # ---- ToggleButton ----
     ui.Label(col, "ToggleButton（按下保持）", font_size=18, weight="semibold")
 
     toolbar = ui.Row(col, spacing=8)
@@ -44,7 +43,6 @@ def main() -> None:
 
     ui.Separator(col)
 
-    # ---- SplitButton ----
     ui.Label(col, "SplitButton（左执行 · 右弹菜单）", font_size=18, weight="semibold")
 
     save = ui.SplitButton(
@@ -64,7 +62,6 @@ def main() -> None:
 
     ui.Separator(col)
 
-    # ---- RepeatButton ----
     ui.Label(col, "RepeatButton（按住连发）", font_size=18, weight="semibold")
 
     stepper = ui.Row(col, spacing=10)

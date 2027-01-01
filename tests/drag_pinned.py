@@ -164,7 +164,6 @@ def run_tests() -> None:
             x, y, _ = points(rects, text)
             return int(ox + x * scale), int(oy + y * scale)
 
-        # 先验证输入注入本身有效：点一下“页面甲”，选中项应变成它
         cx, cy = screen("页面甲")
         _send(MOVE | ABSOLUTE, cx, cy)
         time.sleep(0.2)
@@ -196,7 +195,6 @@ def run_tests() -> None:
         state["pinned2"] = after_pinned2
         check("固定标签之间也不能重排", after_pinned2 == before, f"{after_pinned2}")
 
-        # 3) 正向对照：普通标签拖到最前，固定块应归位、页面顺序变化
         sx, sy = screen("页面乙")
         tx, ty = screen("页面甲")
         drag(sx, sy, max(0, tx - 30), ty)

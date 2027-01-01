@@ -72,7 +72,6 @@ internal static class NativeFileDialog
         void Compare(IntPtr item, int hint, out int order);
     }
 
-    // 文件选择用老牌 comdlg32：标准 explorer 对话框，原生支持多选。
     private const uint OFN_EXPLORER = 0x00080000;
     private const uint OFN_FILEMUSTEXIST = 0x00001000;
     private const uint OFN_PATHMUSTEXIST = 0x00000800;
@@ -157,7 +156,6 @@ internal static class NativeFileDialog
 
         var filterText = BuildFilterString(filter);
 
-        // 多选时缓冲区要够大：路径以 NUL 分隔，64 KB 足够数百个文件。
         const int bufferChars = 32768;
         var fileBuffer = Marshal.AllocHGlobal(bufferChars * 2);
         var filterPtr = Marshal.StringToHGlobalUni(filterText);
@@ -168,7 +166,6 @@ internal static class NativeFileDialog
 
         try
         {
-            // 缓冲区先清零，再用默认名预填（save 模式）
             for (var i = 0; i < bufferChars; i++)
             {
                 Marshal.WriteInt16(fileBuffer, i * 2, 0);
@@ -199,7 +196,6 @@ internal static class NativeFileDialog
             var ok = isSave ? GetSaveFileNameW(ref ofn) : GetOpenFileNameW(ref ofn);
             if (!ok)
             {
-                // CommDlgExtendedError() == 0 表示用户主动取消
                 var err = CommDlgExtendedError();
                 if (err == 0)
                 {
@@ -208,7 +204,6 @@ internal static class NativeFileDialog
                 throw new IOException($"comdlg32 文件对话框失败: 0x{err:X8}");
             }
 
-            // 从缓冲区读出 NUL 分隔的字符串序列（遇空串结束）
             var parts = new List<string>();
             var sb = new StringBuilder();
             for (var i = 0; i < bufferChars; i++)

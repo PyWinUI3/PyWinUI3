@@ -48,7 +48,6 @@ class TestAfterCancel(WidgetTestCase):
         hits: list[str] = []
         token = self.app.after(1000, lambda: hits.append("x"))
         self.app.after_cancel(token)
-        # 把 deadline 提前，确认不是「还没到时间」而是真的取消了
         self.assertNotIn(token, self.app._timers)
         self.app._run_timers()
         self.assertEqual(hits, [])
@@ -81,7 +80,6 @@ class TestAnimateWidth(WidgetTestCase):
         label.animate_width(100, steps=3, interval=0)
         label.animate_width(200, steps=3, interval=0)
 
-        # 手动把两条链的定时器都跑完（旧链应该自行退出）
         for _ in range(10):
             self.app._run_timers()
 

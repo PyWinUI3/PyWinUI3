@@ -51,11 +51,7 @@ internal static class TraySupport
 
     //   410 = SetWindowSubclass
     //   411 = GetWindowSubclass
-    //   412 = RemoveWindowSubclass
     //   413 = DefSubclassProc
-    // 于是每条窗口消息都没能继续往下传（返回的还是一个 BOOL 当 LRESULT 用）。
-    // 但 WM_NCCALCSIZE / WM_NCPAINT / WM_SETTEXT 全被吞掉——
-    // 表现为窗口没有标题栏（没有标题文字、没有最小化/关闭按钮），
     // 而且设置 Window.Title 也不生效。
     [DllImport("comctl32.dll", EntryPoint = "#410")]
     private static extern bool SetWindowSubclass(
@@ -203,7 +199,6 @@ internal static class TraySupport
             return IntPtr.Zero;
         }
 
-        // LR_LOADFROMFILE = 0x10, LR_DEFAULTSIZE = 0x40
         return LoadImage(IntPtr.Zero, path!, 1, 16, 16, 0x10 | 0x40);
     }
 

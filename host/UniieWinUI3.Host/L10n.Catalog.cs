@@ -6,7 +6,6 @@ internal static partial class L10n
 
     private static Dictionary<string, Dictionary<string, string>> BuildCatalog()
     {
-        // 每行：简体中文原文 | zh-HK | zh-TW | en-US | en-GB
         string[][] rows =
         [
             ["正在加载环境...", "正在載入環境...", "正在載入環境...", "Loading environment...", "Loading environment..."],

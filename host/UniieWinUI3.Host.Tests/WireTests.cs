@@ -11,7 +11,6 @@ public sealed class WireTests
     public void Ready_UsesStableProtocolIdentity()
     {
         Assert.Equal(1, Wire.Version);
-        // 这里就会漏改导致 CI 挂掉。CI 在仓库根跑 dotnet test，本地可能在
         Assert.Equal(Wire.HostId, $"UniieWinUI3.Host/{ReadPackageVersion()}");
         Assert.True(Wire.MaxLineBytes > 0);
     }
@@ -64,7 +63,6 @@ public sealed class WireTests
 
     private sealed record Probe(string? NodeId);
 
-    // 错误分级：这是评审里「坏消息处置两端相反」的回归锁。
     // 一律非致命，逐行分帧下跳过坏行即可。
 
     [Theory]

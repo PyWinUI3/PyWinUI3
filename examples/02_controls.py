@@ -121,10 +121,8 @@ ui.Label(right, "Slider —— 拖动后稍等片刻会弹窗", font_size=14)
 
 slider_value = ui.Label(right, "当前值：30", font_size=14, foreground="#185FA5")
 
-# WinUI 的 ProgressBar 默认只有 4px 高，不显式给高度几乎看不见
 progress = ui.ProgressBar(right, value=30, width=380, height=10)
 
-# 不确定态：光条来回跑，不表示具体进度
 ui.Label(right, "上面是确定态，下面是 indeterminate（不确定态）", font_size=12, foreground="#888888")
 ui.ProgressBar(right, indeterminate=True, width=380, height=6)
 
@@ -137,7 +135,6 @@ def flush_slider() -> None:
 def on_slider(event: ui.Event) -> None:
     value = float(event.value)
     _slider["value"] = value
-    # 顺手联动进度条，顺便演示「事件里改界面」也是即时生效的
     progress.value = value
     slider_value.text = f"当前值：{value:.0f}"
     if not _slider["armed"]:
@@ -197,8 +194,6 @@ media.bind(
     "mediaFailed",
     lambda e: report("Media", "mediaFailed", e.data.get("error")),
 )
-
-# 底部：说明只读控件
 
 ui.Label(
     root,

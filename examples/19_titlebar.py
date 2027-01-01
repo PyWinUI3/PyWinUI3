@@ -22,7 +22,6 @@ import os
 import subprocess
 import sys
 
-# ---- pythonw 自重启：隐藏黑色控制台窗口（原样抄录）----
 _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
@@ -101,8 +100,6 @@ def main() -> None:
 
     app = ui.App()
 
-    # 两个属性默认都是 false，这里显式打开。
-    # 拼错成 retrun_buttom 也能识别（早期示例里的写法）。
     win = ui.Window(
         app,
         title="标题栏扩展 · 返回 / 搜索",
@@ -149,7 +146,6 @@ def main() -> None:
     state = {"return": True, "input": True, "icon": False, "more": True}
 
     def on_return(_event) -> None:
-        # 宿主什么都不会替你做，这里只改状态文字；
         status.set_text("← 返回按钮被点击（示例里不关窗）")
 
     def on_more_menu(event) -> None:

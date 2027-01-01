@@ -33,7 +33,6 @@ class SessionRoutingTest(unittest.TestCase):
         self.host = FakeHost()
         self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
-        # 建两扇窗：第一扇是 main，第二扇自动分到 w1
         self.main = ui.Window(self.app, title="主")
         self.sub = ui.Window(self.app, title="子")
         self.host.sent.clear()

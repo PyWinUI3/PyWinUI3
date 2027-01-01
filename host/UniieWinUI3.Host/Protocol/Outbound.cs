@@ -199,8 +199,6 @@ public static class Outbound
 
         var clone = node.DeepClone();
 
-        // 顶层就是 NaN 的情况（NumberBox.Value 就是）：Fix 只遍历容器，
-        // 不先判一次的话，这个值会原样进 JsonSerializer 然后抛异常。
         if (IsNonFinite(clone))
         {
             return null;

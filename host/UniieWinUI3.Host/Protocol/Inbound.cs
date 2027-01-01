@@ -218,7 +218,6 @@ public static class Inbound
                 "close" => ParseClose(root),
                 "windowAction" => ParseWindowAction(root),
                 "tray" => ParseTray(root),
-                // 字段缺失/类型错误走 bad-protocol：回一条 error 后跳过这一行，
                 // 同样不终止——消息逐行分帧，坏一行不影响下一行。
                 var op => new UnknownMessage { Op = op },
             };
@@ -443,8 +442,6 @@ public static class Inbound
     private static FileDialogMessage ParseFileDialog(JsonElement e)
     {
         var rawMode = RequireString(e, "mode").ToLowerInvariant();
-        // 模式白名单 + 归一化：拼错就回非致命 bad-protocol，
-        // 而不是打开一个行为未知的窗。归一化后 SystemFilePicker 直接用规范值判断。
         var mode = rawMode switch
         {
             "open" => "open",
@@ -482,12 +479,9 @@ public static class Inbound
         spec.AlwaysOnTop = TryBool(e, "alwaysOnTop");
         spec.Minimizable = TryBool(e, "minimizable");
         spec.Maximizable = TryBool(e, "maximizable");
-        // 标题栏最大化按钮的启用开关。漏解析会让 on_maximize_request()
-        // 设置的 true 在首帧就丢失——mainloop 前调用时只有 render 这一条路，
         // 按钮于是永远灰着。
         spec.MaximizeRequestable = TryBool(e, "maximizeRequestable");
         spec.Maximized = TryBool(e, "maximized");
-        // 「RetrunButtom」是早期示例里写错的拼写，收下以免静默失效
         spec.ReturnButton = TryBool(e, "returnButton") ?? TryBool(e, "RetrunButtom");
         spec.TextInputBox = TryBool(e, "textInputBox") ?? TryBool(e, "TextInputBox");
         spec.MoreButton = TryBool(e, "moreButton") ?? TryBool(e, "MoreButton");
@@ -635,8 +629,6 @@ public static class Inbound
             _ => throw new ProtocolException("bad-op", $"未知 patch 操作 \"{t}\""),
         };
     }
-
-    // ---- 字段读取辅助 ----
 
     private static JsonObject ToJsonObject(JsonElement e) =>
         (JsonObject)JsonNode.Parse(e.GetRawText(), null, default)!;

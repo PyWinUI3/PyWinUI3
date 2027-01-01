@@ -36,7 +36,6 @@ internal sealed class StyleSelectorPart
             score += Attributes.Count * 10;
             foreach (var pseudo in PseudoList)
             {
-                // ::before / ::after 这类伪元素按 CSS/QSS 惯例按类型计权。
                 if (pseudo.IsElement) score += 1;
                 else score += 10;
             }
@@ -206,7 +205,6 @@ internal sealed class StyleEngine
             result[pair.Key] = pair.Value.Value?.DeepClone();
         }
 
-        // QSS 的字体/文字颜色继承。这些属性没被节点自己命中时才从最近的祖先拿。
         for (var i = chain.Count - 2; i >= 0; i--)
         {
             var inheritedAncestor = ComputeOwn(chain[i]);
@@ -360,8 +358,6 @@ internal sealed class StyleEngine
         {
             if (pseudo.IsElement)
             {
-                // 伪元素映射到 UniieWinUI3 自己绘制的子部分。当前统一落在宿主节点上，
-                // 只有 ::text / ::item / ::window 这类整体样式会命中。
                 if (pseudo.Name is not ("text" or "item" or "window" or "icon" or "button"))
                 {
                     return false;
@@ -415,7 +411,6 @@ internal sealed class StyleEngine
         if (text == "even") return index % 2 == 0;
         if (int.TryParse(text, out var exact)) return index == exact;
 
-        // CSS nth 公式 an+b。a 可以省略（n、n+2），b 可以为负。
         var nIndex = text.IndexOf('n');
         if (nIndex < 0) return false;
         var aText = text[..nIndex];

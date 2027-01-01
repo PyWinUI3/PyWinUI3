@@ -51,7 +51,6 @@ internal sealed class CustomTableView : UserControl
     private readonly Dictionary<string, HashSet<string>?> _filters = new(); // null = 不过滤
     private readonly List<Dictionary<string, object?>> _viewRows = new();
     private readonly HashSet<(Dictionary<string, object?> row, int col)> _selectedCells = new();
-    // 框选：(起始行,起始列)；按住鼠标从 A 拖到 B 时选中矩形区域
     private (int row, int col)? _dragAnchor;
 
     private sealed class CellMark
@@ -105,7 +104,6 @@ internal sealed class CustomTableView : UserControl
         _root.Children.Add(_header);
         _root.Children.Add(_scroller);
 
-        // 外框：圆角 + 1px 描边 + IsClipEnabled 把内容裁进圆角内，
         // 网格线/背景不会溢出到表格外面。
         _frame.BorderBrush = _gridBrush;
         _frame.BorderThickness = new Thickness(1);
@@ -148,7 +146,6 @@ internal sealed class CustomTableView : UserControl
             BorderBrush = _gridBrush,
             BorderThickness = CellBorder, // 右 + 下：横竖网格线
             // 底色只画在单元格上，表头/数据行各有自己的背景，
-            // 数据行下方的空白区不铺底色——背景不会延伸到内容外。
             Background = header
                 ? ThemeBrush("CardStrokeColorDefaultBrush", new SolidColorBrush(Microsoft.UI.Colors.LightGray))
                 : ThemeBrush("CardBackgroundFillColorDefaultBrush", new SolidColorBrush(Microsoft.UI.Colors.White)),
@@ -295,7 +292,6 @@ internal sealed class CustomTableView : UserControl
         var offset = Math.Max(0, _scroller.VerticalOffset);
         var first = Math.Max(0, (int)Math.Floor(offset / RowHeight) - OverscanRows);
         var wanted = Math.Max(1, (int)Math.Ceiling(viewport / RowHeight) + OverscanRows * 2);
-        // 过滤/排序后行数可能骤减，ScrollViewer 的旧 offset 会暂时越界；
         first = Math.Min(first, Math.Max(0, _viewRows.Count - wanted));
         var last = Math.Min(_viewRows.Count, first + wanted);
 
@@ -369,9 +365,6 @@ internal sealed class CustomTableView : UserControl
                 down || right ? 0 : r, down || left ? 0 : r);
         }
 
-        // 2) 内凹角：每个 2×2 窗口若 3 选 1 空，缺口方向即圆心方向。
-        //    弧画在缺口格的对角格上（那个格朝向窗口中心的角），半径=边框厚度 2。
-        //    Path 局部 4×4，中心 (2,2) 对准窗口中心点。
         for (var row = 0; row < _viewRows.Count - 1; row++)
         for (var col = 0; col < _columns.Count - 1; col++)
         {
@@ -382,7 +375,6 @@ internal sealed class CustomTableView : UserControl
             var count = (tl ? 1 : 0) + (tr ? 1 : 0) + (bl ? 1 : 0) + (br ? 1 : 0);
             if (count != 3) continue;
 
-            // dx,dy = 缺口相对窗口中心的方向（-1 左上 / +1 右下）
             int dx, dy;
             Microsoft.UI.Xaml.Shapes.Path? arc;
             if (!tl) { dx = -1; dy = -1; arc = FindMark(row + 1, col + 1)?.Tl; }
@@ -391,7 +383,6 @@ internal sealed class CustomTableView : UserControl
             else { dx = 1; dy = 1; arc = FindMark(row, col)?.Br; }
 
             if (arc is null) continue;
-            // 圆心在对角格一侧（=缺口的反方向），弧才落在对角格里、凸向缺口
             var ax = -dx;
             var ay = -dy;
             var start = new Windows.Foundation.Point(2, 2 + ay * 2);
@@ -469,9 +460,7 @@ internal sealed class CustomTableView : UserControl
         var tb = sign > 0 ? new Windows.Foundation.Point(-vb.Y, vb.X)
                           : new Windows.Foundation.Point(vb.Y, -vb.X);
 
-        // ta/tb 长度即半径 r，控制点沿切线走 k*r
         var p1 = new Windows.Foundation.Point(start.X + ta.X * k, start.Y + ta.Y * k);
-        // 终点控制点是「回退」一个切线步长（减号），不是加号——加号会把弧拧反
         var p2 = new Windows.Foundation.Point(end.X - tb.X * k, end.Y - tb.Y * k);
 
         var fig = new Microsoft.UI.Xaml.Media.PathFigure { StartPoint = start };
@@ -521,8 +510,6 @@ internal sealed class CustomTableView : UserControl
             };
             cell.Child = text;
 
-            // 选中框单独一层，放在 cell 之上（后加=上层），
-            // 这样选中线盖住网格线，不会被网格线切开。
             var selectionBox = new Border
             {
                 BorderBrush = _accentBrush,
@@ -577,7 +564,6 @@ internal sealed class CustomTableView : UserControl
                 }
                 else
                 {
-                    // Shift+单击：追加/移除当前格（不进入框选）
                     var key = (_viewRows[capturedRow], capturedCol);
                     if (!_selectedCells.Add(key)) _selectedCells.Remove(key);
                     _dragAnchor = null;
@@ -586,7 +572,6 @@ internal sealed class CustomTableView : UserControl
                 e.Handled = true;
             };
 
-            // 按住拖动经过此格：选中锚点到当前格的矩形区域
             cell.PointerEntered += (_, _) =>
             {
                 if (_dragAnchor is not { } anchor) return;
@@ -595,7 +580,6 @@ internal sealed class CustomTableView : UserControl
 
             cell.PointerReleased += (_, _) => _dragAnchor = null;
 
-            // 层级：cell（网格线+文本）在下，选中框和角弧在上
             grid.Children.Add(cell);
             grid.Children.Add(selectionBox);
             grid.Children.Add(mark.Tl);
@@ -623,8 +607,6 @@ internal sealed class CustomTableView : UserControl
 
         var oldValue = CellText(row, col.Key);
         var sourceRow = _allRows.IndexOf(row);
-        // 和标题栏搜索框同一套对齐算法：文字占的是行高（pt → px 约 ×1.334），
-        // 上下按「行高 - 字号行高」平分，左侧与 TextBlock 的 8px margin 对齐，
         const double ptToPx = 1.334;
         var fontSize = text.FontSize;
         var vpad = Math.Max(0, (RowHeight - fontSize * ptToPx) / 2.0);
@@ -695,7 +677,6 @@ internal sealed class CustomTableView : UserControl
     private Microsoft.UI.Xaml.Shapes.Path CornerArc(
         HorizontalAlignment h, VerticalAlignment v) => new()
     {
-        // 4×4，中心对准格子角点：负 margin 让 Path 跨过角点各 2px
         Width = 4,
         Height = 4,
         Margin = new Thickness(

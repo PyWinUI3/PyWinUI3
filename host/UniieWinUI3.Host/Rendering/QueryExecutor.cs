@@ -24,7 +24,6 @@ internal sealed class QueryExecutor
 
     public JsonNode? Read(FrameworkElement? element, string key, JsonObject? args)
     {
-        // 窗口级键与具体控件无关，放最前面：根节点可能还没建好
         switch (key)
         {
             case "windowState":
@@ -43,8 +42,6 @@ internal sealed class QueryExecutor
                     ["width"] = _window.AppWindow.Size.Width,
                     ["height"] = _window.AppWindow.Size.Height,
                 };
-            // dpiScale 是窗口级属性：XamlRoot 属于整个窗口，所有控件共享同一缩放。
-            // 只在这里读一次；控件级 switch 曾有一份重复分支，但因本 switch 无条件
             // 先返回而永远不可达（死代码），已移除。
             case "dpiScale":
                 return _window.Content?.XamlRoot?.RasterizationScale ?? 1.0;
@@ -76,11 +73,9 @@ internal sealed class QueryExecutor
 
         switch (key)
         {
-            // ---- 所有控件通用的几何 / 状态 ----
             case "actualWidth": return element.ActualWidth;
             case "actualHeight": return element.ActualHeight;
             case "bounds":
-                // x/y 返回相对窗口内容根的位置，而不是写死 0。
                 var boundsOrigin = _window.Content is UIElement contentRoot
                     ? element.TransformToVisual(contentRoot).TransformPoint(new Point(0, 0))
                     : new Point(0, 0);
@@ -93,8 +88,6 @@ internal sealed class QueryExecutor
                 };
             case "isLoaded": return element.IsLoaded;
             case "isVisible": return element.Visibility == Visibility.Visible;
-            // TabView 专用：标签当前顺序 / 每个标签在窗口客户区里的矩形。
-            // 坐标是相对窗口内容的逻辑像素，调用方加上客户区原点就是屏幕坐标；
             // 自动化拖拽测试靠它定位标签，人工排查顺序也靠它。
             case "tabOrder":
                 if (element is TabView orderTabs)
@@ -150,9 +143,7 @@ internal sealed class QueryExecutor
                     && focused.FocusState != FocusState.Unfocused;
             case "width": return element.Width;
             case "height": return element.Height;
-            // dpiScale 走窗口级分支，见本方法顶部；这里不重复。
 
-            // ---- 文本 / 输入 ----
             case "text": return ReadText(element);
             case "password": return (element as PasswordBox)?.Password;
             case "selectionStart":
@@ -170,7 +161,6 @@ internal sealed class QueryExecutor
             case "maxLength":
                 return element is TextBox maxLen ? maxLen.MaxLength : 0;
 
-            // ---- 数值 / 状态类 ----
             case "value": return ReadValue(element);
             case "checked": return ReadChecked(element);
             case "selectedIndex": return ReadSelectedIndex(element);
@@ -180,7 +170,6 @@ internal sealed class QueryExecutor
             case "selectedCells": return element is CustomTableView tv ? tv.GetSelectedCells() : new JsonArray();
             case "itemCount": return ReadItemCount(element);
 
-            // ---- 日期 / 颜色 ----
             case "date": return ReadDate(element);
             case "dates": return element is CalendarView cal
                 ? new JsonArray(cal.SelectedDates
@@ -189,12 +178,10 @@ internal sealed class QueryExecutor
             case "time": return ReadTime(element);
             case "color": return ReadColor(element);
 
-            // ---- 展开 / 提示类 ----
             case "isOpen":
                 return element switch
                 {
                     InfoBar info => info.IsOpen,
-                    // 自动收缩侧栏的展开态由 AutoCollapse 维护
                     ListView list => AutoCollapse.IsOpen(list) ?? false,
                     _ => false,
                 };
@@ -207,7 +194,6 @@ internal sealed class QueryExecutor
             case "isPaneOpen":
                 return (element as NavigationView)?.IsPaneOpen ?? false;
 
-            // ---- WebView2 ----
             case "currentUrl":
                 return element is WebView2 web
                     ? web.CoreWebView2?.Source ?? web.Source?.ToString() ?? ""
@@ -227,7 +213,6 @@ internal sealed class QueryExecutor
                     ? WebView2Support.GetSetting(settingsWeb, key)
                     : null;
 
-            // ---- 媒体 ----
             case "position":
                 return element is MediaPlayerElement mediaPos
                     ? mediaPos.MediaPlayer?.PlaybackSession?.Position.TotalSeconds ?? 0
@@ -256,7 +241,6 @@ internal sealed class QueryExecutor
             case "isFullWindow":
                 return element is MediaPlayerElement mediaFull && mediaFull.IsFullWindow;
 
-            // ---- 滚动 ----
             case "verticalOffset":
                 return (element as ScrollViewer)?.VerticalOffset ?? 0;
             case "viewportHeight":
@@ -264,7 +248,6 @@ internal sealed class QueryExecutor
             case "extentHeight":
                 return (element as ScrollViewer)?.ExtentHeight ?? 0;
 
-            // ---- 图片 ----
             case "imageSource":
                 return (element as Image)?.Source is Microsoft.UI.Xaml.Media.Imaging.BitmapImage bmp
                     ? bmp.UriSource?.ToString()
@@ -299,8 +282,6 @@ internal sealed class QueryExecutor
         RichTextBlock rich => string.Concat(rich.Blocks.OfType<Paragraph>()
             .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text)),
         ComboBox combo => combo.SelectedItem as string ?? combo.Text,
-        // 落到下面会去读 Content（TabPage 里预置的 StackPanel），
-        // 返回的是标签内容的第一段文字，而不是标签标题。
         TabViewItem tab => ExtendedControls.TabHeaderText(tab),
         ContentControl content => ReadContentText(content.Content),
         _ => null,

@@ -25,7 +25,6 @@ public sealed class StdioChannel : IDisposable
 
         _writer = new StreamWriter(Console.OpenStandardOutput(), utf8)
         {
-            // 每行都手动 Flush：Python 侧是阻塞读，漏一次 flush 就卡死
             AutoFlush = false,
         };
     }

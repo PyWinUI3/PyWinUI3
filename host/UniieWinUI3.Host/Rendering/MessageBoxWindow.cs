@@ -33,7 +33,6 @@ internal sealed class MessageBoxWindow : Window
     private bool _dragging;
     private bool _isDark;
 
-    // 随主题变化的元素/brush，运行时切系统主题时统一刷新
     private Border? _frame;
     private Border? _titleBar;
     private TextBlock? _titleTextElement;
@@ -58,7 +57,6 @@ internal sealed class MessageBoxWindow : Window
             if (AppWindow.Presenter is OverlappedPresenter presenter)
             {
                 presenter.SetBorderAndTitleBar(hasBorder: true, hasTitleBar: false);
-                // 消息框是固定大小：禁止缩放/最小化/最大化，只剩自绘的关闭按钮
                 presenter.IsResizable = false;
                 presenter.IsMinimizable = false;
                 presenter.IsMaximizable = false;
@@ -83,7 +81,6 @@ internal sealed class MessageBoxWindow : Window
         CenterOnScreen();
         _frame.Loaded += (_, _) => FitSize(root);
 
-        // 跟随系统主题切换（窗口 Activated 兜底：unpackaged 下事件不一定触发）
         try
         {
             _uiSettings = new Windows.UI.ViewManagement.UISettings();
@@ -101,7 +98,6 @@ internal sealed class MessageBoxWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ContentMinH) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ButtonBarH) });
 
-        // ---- 标题栏：沿用主窗口配色 / 圆角 / 拖动 ----
         var bar = new Border
         {
             Height = TitleH,
@@ -191,7 +187,6 @@ internal sealed class MessageBoxWindow : Window
         Grid.SetRow(bar, 0);
         root.Children.Add(bar);
 
-        // ---- 内容区：BLUR 透出比例 = 亮 1/3、暗 1/8 ----
         var blurShow = isDark ? 1.0 / 8 : 1.0 / 3;
         var coverAlpha = (byte)System.Math.Round(255 * (1.0 - blurShow));
         var contentTint = isDark
@@ -232,8 +227,6 @@ internal sealed class MessageBoxWindow : Window
         Grid.SetRow(content, 1);
         root.Children.Add(content);
 
-        // ---- 按钮区：右对齐、垂直居中、等间距、右边距统一 ----
-        // 用 StackPanel；间距靠「左边距」实现（第一个为 0），这样最后一个按钮
         // 下宽度算不准，会把最后一个按钮挤出窗口，故不用。
         var btnStack = new StackPanel
         {
@@ -256,7 +249,6 @@ internal sealed class MessageBoxWindow : Window
             btn.Click += (_, _) => Answer(captured);
             btnStack.Children.Add(btn);
         }
-        // 按钮区不透明纯色：暗色 #141414、亮色 #F1F2F3（不透出 Acrylic）
         var buttonTint = isDark
             ? Windows.UI.Color.FromArgb(255, 0x14, 0x14, 0x14)
             : Windows.UI.Color.FromArgb(255, 0xF1, 0xF2, 0xF3);
@@ -295,7 +287,6 @@ internal sealed class MessageBoxWindow : Window
         {
             _titleTextElement.Foreground = new SolidColorBrush(WindowChromeLook.Glyph(dark));
         }
-        // 关闭按钮前景（悬停回调读的是 _isDark，已实时）
         if (_closeFgBrush is not null)
         {
             _closeFgBrush.Color = WindowChromeLook.Glyph(dark);

@@ -19,7 +19,6 @@ import os
 import sys
 from pathlib import Path
 
-# 允许从任意目录直接跑这个示例，不依赖事先 pip install
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 import uniiewinui3 as ui
@@ -83,7 +82,6 @@ def main() -> None:
 
     web.on_navigate(on_navigated)
 
-    # 定期读 current_url：在网页里点链接 / 被重定向后，它会和 source 不一样
     stopped = {"v": False}
 
     def refresh():

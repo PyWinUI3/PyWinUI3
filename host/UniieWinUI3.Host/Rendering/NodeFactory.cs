@@ -24,7 +24,6 @@ internal static class NodeFactory
         register("SplitButton", (_, _, _) => new SplitButton());
         register("RepeatButton", (_, _, _) => new RepeatButton());
 
-        // PasswordBox 不是 TextBox 的子类，按 password 属性分叉
         register("Entry", (_, props, _) =>
             IsTrue(props?["password"]) ? new PasswordBox() : new TextBox());
 
@@ -32,7 +31,6 @@ internal static class NodeFactory
         register("Radio", (_, _, _) => new RadioButton());
         register("Switch", (_, _, _) => new ToggleSwitch());
         register("Slider", (_, _, _) => new Slider());
-        // 独立滚动条：能单独布局、读写 value、订阅 change 的正式控件
         register("ScrollBar", (_, _, _) => new ScrollBar());
         register("ProgressBar", (_, _, _) => new ProgressBar());
         register("ProgressRing", (_, _, _) => new ProgressRing

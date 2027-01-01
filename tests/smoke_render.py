@@ -153,13 +153,11 @@ def build_nodes() -> tuple[str, list[dict]]:
          "events": {"change": "h2"}},
         {"id": "n7", "type": "ProgressBar",
          "props": {"value": 45, "min": 0, "max": 100}},
-        # vm_place：绝对定位容器 + 一个用 x/y 定位的子控件（C# 端算坐标）
         {"id": "n9", "type": "VMPlace",
          "props": {"width": 400, "height": 120, "background": "#E8E8E8"},
          "children": ["n10"]},
         {"id": "n10", "type": "Label",
          "props": {"text": "绝对定位", "x": 40, "y": 30, "width": 120, "height": 40}},
-        # relative panel：布尔对齐 + 兄弟引用，验证 16 个附加属性链路
         {"id": "n11", "type": "RelativePanel",
          "props": {"width": 420, "height": 120, "background": "#E6EFF8"},
          "children": ["n12", "n13", "n14"]},
@@ -207,7 +205,6 @@ def main() -> int:
 
     host = Host(exe)
     try:
-        # --- 握手 ---
         print("\n[1] handshake")
         host.send({"op": "hello", "protocol": PROTOCOL_VERSION,
                    "client": "smoke/0.1", "pid": 0})
@@ -218,7 +215,6 @@ def main() -> int:
         caps = ready.get("capabilities") or {}
         print(f"        capabilities = {caps}")
 
-        # --- 全量渲染 ---
         print("\n[2] render")
         root, nodes = build_nodes()
         host.send({
@@ -230,7 +226,6 @@ def main() -> int:
             "root": root,
             "nodes": nodes,
         })
-        # 渲染期间的非致命告警会先于 ack 到达，逐条打印出来便于发现属性问题
         ack = None
         while True:
             msg = host.recv()
@@ -254,7 +249,6 @@ def main() -> int:
             print(f"        title={title!r} size={w}x{h}")
             check("标题正确", title == "UniieWinUI3 渲染测试", title)
 
-        # --- 增量补丁 ---
         print("\n[3] patch")
         host.send({
             "op": "patch", "rev": 2,
@@ -267,11 +261,9 @@ def main() -> int:
             ],
         })
 
-        # patch 不再逐条回 ack（协议 2.2），用 query 读回来验证它真的落地了
         patched = query_value(host, "n1", "text")
         check("patch 生效（读回 text）", patched.get("value") == "补丁生效了", str(patched))
 
-        # --- vm_place 绝对定位 ---
         print("\n[3b] vm_place")
         ct = query_value(host, "n9", "controlType")
         check("VMPlace 建成 VmPlacePanel", ct.get("value") == "VmPlacePanel", str(ct.get("value")))
@@ -286,14 +278,12 @@ def main() -> int:
                 "props": {"x": 0, "y": 0, "relX": 0.5, "relY": 0.5, "anchor": "center"},
             }],
         })
-        # InvalidateArrange 是异步的，等一帧让布局跑完再读
         time.sleep(0.2)
         b1 = query_value(host, "n10", "bounds").get("value") or {}
         check("relx/rely 触发重新布局",
               b1.get("x") != b0.get("x") or b1.get("y") != b0.get("y"),
               f"{b0} -> {b1}")
 
-        # --- RelativePanel 附加属性 ---
         print("\n[3c] relative panel")
         b_anchor = query_value(host, "n12", "bounds").get("value") or {}
         b_below = query_value(host, "n13", "bounds").get("value") or {}
@@ -308,7 +298,6 @@ def main() -> int:
               b_corner.get("x", 0) > b_anchor.get("x", 0)
               and b_corner.get("y", 0) > b_anchor.get("y", 0),
               f"corner={b_corner}")
-        # 运行期改引用属性：below -> above，坐标应跟着变
         host.send({
             "op": "patch", "rev": 4,
             "ops": [{"t": "set", "id": "n13", "props": {"below": None, "above": "n12"}}],
@@ -319,7 +308,6 @@ def main() -> int:
               b_above.get("y", 0) != b_below.get("y", 0),
               f"below={b_below} -> above={b_above}")
 
-        # --- 插入节点 ---
         print("\n[4] insert")
         host.send({
             "op": "patch", "rev": 5,
@@ -333,7 +321,6 @@ def main() -> int:
         inserted = query_value(host, "n8", "text")
         check("insert 生效（读回 text）", inserted.get("value") == "这是运行中插入的一行", str(inserted))
 
-        # --- 模板：C# 拆解展开 ---
         print("\n[5] template define + instance")
         host.send({
             "op": "templateDefine", "name": "smokeCard", "root": "tb",
@@ -365,7 +352,6 @@ def main() -> int:
             print(f"\n[5] 保持窗口 {args.hold:.0f} 秒供截图…")
             time.sleep(args.hold)
 
-        # --- 关闭 ---
         print("\n[6] close")
         host.send({"op": "close", "code": 0})
         try:

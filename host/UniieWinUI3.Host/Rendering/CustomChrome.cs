@@ -40,9 +40,6 @@ internal static class CustomChrome
 
     public static void EnableBackdrop(Window window)
     {
-        // 系统原生无边框：不再用 TransparentTintBackdrop 把窗口擦成透明。
-        // 保留系统默认 backdrop（Win11 是 Mica、Win10 是纯色），圆角外的
-        // 像素和阴影全部交给 DWM。内容区有自己的不透明底色，不会透出 Mica。
     }
 
     public static void EnableTransparentBackdrop(Window window)
@@ -72,9 +69,6 @@ internal static class CustomChrome
 
         SendMessage(hwnd, WM_MOVE, IntPtr.Zero, IntPtr.Zero);
     }
-
-    // ---- 系统版本 ----
-    // Win11 21H2（build 22000）起 DWM 会给带边框的窗口画系统圆角（8px）。
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct RTL_OSVERSIONINFOEX
@@ -111,8 +105,6 @@ internal static class CustomChrome
 
     public static void Enable(Window window)
     {
-        // 保留系统边框（hasBorder: true），只摘系统标题栏。
-        // 边框是 DWM 画圆角/阴影的前提；去掉它就会退回"有阴影无圆角"。
         try
         {
             if (window.AppWindow.Presenter is OverlappedPresenter presenter)
@@ -141,11 +133,6 @@ internal static class CustomChrome
 
         HostLog.Write("[chrome] 系统原生无边框已启用");
     }
-
-    // ---- 客户区归零 ----
-    // WS_THICKFRAME 会带来一圈 7~8px 的非客户区，客户区因此比窗口小一圈。
-    // 自绘圆角落在客户区内容上时，圆角会缩进一圈，窗口外轮廓还是方的；
-    // 窗口透明之后那圈方角会直接露出来，看起来就是「根本没做圆角」。
 
     private delegate IntPtr SubclassProc(
         IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam,

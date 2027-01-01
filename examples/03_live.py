@@ -37,7 +37,6 @@ progress_row = ui.Row(root, spacing=12)
 progress = ui.ProgressBar(progress_row, value=0, width=520, height=10)
 percent = ui.Label(progress_row, "0%", font_size=13, foreground="#185FA5")
 
-# 色块：用 Button 充当（Button 支持 background，且能完整覆盖视觉状态）
 swatch = ui.Button(root, "颜色随时间变化", width=260, height=54)
 
 ui.Separator(root)

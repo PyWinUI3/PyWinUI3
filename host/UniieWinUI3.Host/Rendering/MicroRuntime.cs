@@ -60,7 +60,6 @@ internal sealed class MicroRuntime
             {
                 if (_generation[message.Node] != generation)
                 {
-                    // 同一个控件上来了更新的程序，旧的立刻退出，别再写属性
                     superseded = true;
                     break;
                 }
@@ -99,7 +98,6 @@ internal sealed class MicroRuntime
         {
             if (message.Notify)
             {
-                // microDone。ok=false 让「没跑完」这件事可见，而不是静默消失。
                 if (superseded)
                 {
                     error = "已被同一节点上的新 micro 程序取代";

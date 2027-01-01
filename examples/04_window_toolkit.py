@@ -74,7 +74,6 @@ def main() -> None:
     col = ui.Column(win, padding=20, spacing=14)
     ui.Label(col, "窗口 · 按钮 · 图片 · 媒体", font_size=24, weight="semibold")
 
-    # ---- 按钮：图标 + 右键菜单 ----
     row = ui.Row(col, spacing=10)
 
     save = ui.Button(row, "保存", icon="\uE74E", variant="accent")
@@ -92,11 +91,9 @@ def main() -> None:
 
     ui.HyperlinkButton(row, "项目主页", url="https://github.com/", icon="\uE774")
 
-    # ---- 悬停提示 ----
     hint = ui.Label(col, "把鼠标停在这行字上，会浮出提示", tooltip="这是 tooltip，来自 tooltip 属性")
     hint.set_menu([{"label": "复制文字", "value": "copy-text"}])
 
-    # ---- 图片：data URI ----
     ui.Label(col, "内存里生成的图片（data URI，未落盘）", weight="semibold")
     ui.Image(
         col,
@@ -107,11 +104,9 @@ def main() -> None:
         tooltip="这张图是 Python 现算出来的",
     )
 
-    # ---- 图片：故意给个坏路径，验证 imageFailed ----
     broken = ui.Image(col, src=r"Z:\nope\missing.png", height=48, stretch="uniform", h_align="left")
     broken.on_error(lambda e: print(f"[imageFailed] {e.data.get('error')}", flush=True))
 
-    # ---- 媒体 ----
     video = r"C:\Users\Administrator\Videos\202402092217.mp4"
     if os.path.exists(video):
         player = ui.Media(col, src=video, height=240, stretch="uniform")
@@ -126,7 +121,6 @@ def main() -> None:
     else:
         ui.Label(col, f"（找不到示例视频 {video}，已跳过媒体）", opacity=0.6)
 
-    # ---- 窗口事件 ----
     win.on_resize(lambda e: print(f"[sizeChanged] {e.data['width']}x{e.data['height']}", flush=True))
     win.on_close(lambda e: print("[closing] 窗口即将关闭", flush=True))
 

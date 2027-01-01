@@ -36,7 +36,7 @@ internal static class Viewport3DSupport
             float4   EyePosition; // xyz 视点, w 平面着色开关
             float4   Environment; // rgb 天空色, a 天空强度
             float4   GroundRim; // rgb 地面色, a 边缘光强度
-            float4   Params; // x 模型, y 有纹理, z 纹理U缩放, w 纹理V缩放
+            float4   Params;
         };
 
         Texture2D AlbedoTex : register(t0);
@@ -71,7 +71,6 @@ internal static class Viewport3DSupport
         {
             int mode = (int)Params.x;
             float3 n = normalize(input.Normal);
-            // EyePosition.w 携带平面着色开关：用屏幕空间导数求当前三角形的面法线，
             // 锐利棱角不会被相邻面的平均法线抹圆。
             if (EyePosition.w > 0.5)
             {
@@ -100,7 +99,6 @@ internal static class Viewport3DSupport
 
             float3 l = normalize(-LightDirection.xyz);
             float ndl = saturate(dot(n, l));
-            // 半球环境光：法线朝上取天空色、朝下取地面色，背光面不再是一片均匀死色
             float hemi = n.y * 0.5 + 0.5;
             float3 ambient = lerp(GroundRim.rgb * AmbientColor.rgb,
                                   Environment.rgb * Environment.a, hemi);
@@ -255,7 +253,6 @@ internal static class Viewport3DSupport
 
     public static void SetMesh(SwapChainPanel panel, JsonObject mesh)
     {
-        // 设备可能还没建好（panel 未 Loaded），先缓存，渲染线程里再上传
         PendingMeshes[panel] = mesh;
     }
 
@@ -448,8 +445,6 @@ internal static class Viewport3DSupport
         {
             FillMode = FillMode.Solid,
             CullMode = CullMode.Back,
-            // WinUI 的常见网格（含 examples/16 的二十面体）用逆时针绕序，
-            // CCW 为正面才能正确剔除背面；设 false 会把整个几何体剔掉。
             FrontCounterClockwise = true,
             DepthBias = 0,
             DepthBiasClamp = 0f,
@@ -772,7 +767,6 @@ internal static class Viewport3DSupport
             device.BaseColor = new Vector4(color.R / 255f, color.G / 255f, color.B / 255f, device.BaseColor.W);
         }
 
-        // mesh 里也可以直接带材质（单一来源时更方便）
         if (mesh["material"] is JsonObject inlineMaterial)
         {
             ApplyMaterial(device, inlineMaterial);
@@ -1016,7 +1010,6 @@ internal static class Viewport3DSupport
             CPUAccessFlags = CpuAccessFlags.None,
         });
 
-        // D3D11 纹理内存是从底行开始，Python 侧按顶行传入，这里逐行反转
         var rowBytes = width * 4;
         var flipped = new byte[pixels.Length];
         for (var y = 0; y < height; y++)
@@ -1083,7 +1076,6 @@ internal static class Viewport3DSupport
             return;
         }
 
-        // 相机与自转：都在宿主里按帧时间推进，不经过 Python
         var now = Environment.TickCount64;
         var dt = device.LastTick == 0 ? 0 : (now - device.LastTick) / 1000.0;
         device.LastTick = now;
@@ -1116,7 +1108,6 @@ internal static class Viewport3DSupport
 
         var constants = new Constants
         {
-            // HLSL 用行向量 × 矩阵，System.Numerics 是行主序，传转置即可对齐
             WorldViewProj = Matrix4x4.Transpose(wvp),
             World = Matrix4x4.Transpose(world),
             LightDirection = device.LightDirection with { W = device.Shininess },
@@ -1142,8 +1133,6 @@ internal static class Viewport3DSupport
         context.PSSetShader(device.PixelShader);
         context.PSSetConstantBuffer(0, device.ConstantBuffer);
 
-        // CCW 为正面（FrontCounterClockwise=true），剔除背面；
-        // 不设会用 D3D 默认的 CW 为正面，导致只看到几何体内表面（往里凹）。
         context.RSSetState(device.Wireframe
             ? (device.Cull == CullMode.None ? device.WireNoCullState : device.WireState)
             : (device.Cull == CullMode.None ? device.SolidNoCullState : device.SolidState));

@@ -62,7 +62,6 @@ internal sealed class ColorDialogWindow
         _window = new Window { Title = "编辑颜色" };
         _window.Closed += (_, _) => Closed?.Invoke();
 
-        // 固定尺寸、无最小化/最大化/缩放，符合系统对话框的形态
         var appWindow = _window.AppWindow;
         if (appWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -79,11 +78,10 @@ internal sealed class ColorDialogWindow
 
     public void Show()
     {
-        // AppWindow.Resize 直接对应物理像素（WinUI 无边框窗口客户区≈整窗），
         const int contentW = 527;
         const int contentH = 402;
         var scale = GetDpiScale();
-        var titleBar = 32.0; // WinUI 3 默认标题栏（DIP）
+        var titleBar = 32.0;
 
         _window.AppWindow.Resize(new SizeInt32(
             (int)Math.Round(contentW * scale),
@@ -143,7 +141,6 @@ internal sealed class ColorDialogWindow
     {
         var canvas = new Canvas { Width = 527, Height = 402 };
 
-        // ---- 左：基本颜色 ----
         AddText(canvas, "基本颜色(B):", 8, 16, 12);
         for (var i = 0; i < BasicColors.Length; i++)
         {
@@ -153,7 +150,6 @@ internal sealed class ColorDialogWindow
             canvas.Children.Add(cell);
         }
 
-        // ---- 左：自定义颜色 ----
         AddText(canvas, "自定义颜色(C):", 8, 232, 12);
         for (var i = 0; i < CustomSlots; i++)
         {
@@ -178,7 +174,6 @@ internal sealed class ColorDialogWindow
         Canvas.SetTop(specButton, 330);
         canvas.Children.Add(specButton);
 
-        // ---- 右：色相 / 亮度区 ----
         BuildSpectrum(canvas);
 
         _preview = new Border
@@ -232,7 +227,6 @@ internal sealed class ColorDialogWindow
         Canvas.SetTop(addCustom, 365);
         canvas.Children.Add(addCustom);
 
-        // ---- 底：确定 / 取消 ----
         var okButton = new Button
         {
             Content = "确定",
@@ -318,7 +312,6 @@ internal sealed class ColorDialogWindow
             var picked = ((SolidColorBrush)border.Background).Color;
             if (isCustom && index >= 0)
             {
-                // 空白自定义格（透明/白）不当作有效色
                 if (_customColors[index].A == 0)
                 {
                     return;
@@ -360,7 +353,6 @@ internal sealed class ColorDialogWindow
             IsHitTestVisible = false,
         };
 
-        // 圆角：Border 的 CornerRadius 会把子内容裁成圆角
         var imageBorder = new Border
         {
             Width = w,
@@ -383,8 +375,6 @@ internal sealed class ColorDialogWindow
         _cursor.Fill = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         _spectrum.Children.Add(_cursor);
 
-        // 按下时捕获指针 + 标记拖动源：按住本面板拖到别处（包括另一个面板）时，
-        // 事件仍然只发给本面板，另一个面板不会跟着响应。
         _spectrum.PointerPressed += (_, e) =>
         {
             _dragSource = "spectrum";
@@ -408,7 +398,6 @@ internal sealed class ColorDialogWindow
         Canvas.SetTop(_spectrum, SpectrumTop);
         canvas.Children.Add(_spectrum);
 
-        // 右侧亮度竖条：白 → 当前色 → 黑（随色相/饱和度变化）
         _valueBar = new Border
         {
             Width = 14,
@@ -419,7 +408,6 @@ internal sealed class ColorDialogWindow
         };
         Canvas.SetLeft(_valueBar, 492);
         Canvas.SetTop(_valueBar, SpectrumTop);
-        // 竖条也可拖动改亮度：Border 有渐变背景，本身能命中。
         _valueBar.PointerPressed += (_, e) =>
         {
             _dragSource = "valuebar";
@@ -441,7 +429,6 @@ internal sealed class ColorDialogWindow
         _valueBar.PointerCaptureLost += (_, _) => _dragSource = null;
         canvas.Children.Add(_valueBar);
 
-        // 竖条滑块：1 逻辑像素灰色描边 + 白色填充的圆角矩形
         _valueKnob = new Rectangle
         {
             Width = 18,
@@ -547,7 +534,6 @@ internal sealed class ColorDialogWindow
 
         if (changed is "h" or "s" or "l")
         {
-            // 程序回写 TextBox 会间接触发 TextChanged。若解析出的值与当前状态
             // 亮度时的不必要运算也变成状态变更。
             if (changed == "h")
             {
@@ -588,7 +574,6 @@ internal sealed class ColorDialogWindow
             var g = (byte)ReadBox(_greenBox, 0, 255);
             var b = (byte)ReadBox(_blueBox, 0, 255);
 
-            // TextChanged。此时解析出的 RGB 恰好等于当前颜色，直接忽略，
             if (r == _color.R && g == _color.G && b == _color.B)
             {
                 return;

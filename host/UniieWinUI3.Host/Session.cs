@@ -41,7 +41,6 @@ internal sealed class Session
 
     private readonly Dictionary<string, WindowContext> _contexts = new();
 
-    // main 的快捷访问：绝大多数单窗口代码路径不用改动
     private FormRenderer _renderer => _main.Renderer;
     private QueryExecutor _queries => _main.Queries;
     private MicroRuntime _micro => _main.Micro;
@@ -71,7 +70,6 @@ internal sealed class Session
 
         _window.Closed += OnWindowClosed;
 
-        // 托盘回调走 Win32 消息，复用主窗口句柄挂 WndProc 子类
         TraySupport.Initialize(_window, (id, what) => Send(Outbound.TrayEvent(id, what)));
     }
 
@@ -95,7 +93,6 @@ internal sealed class Session
             (nodeId, eventName, data, echo) => Emit(sessionId, nodeId, eventName, data, echo),
             line => Send(line));
 
-        // 自绘标题栏的三个按钮。行为按窗口类型分流：主窗口走系统的
         // 最小化/最大化，嵌入子窗口走折叠/填满父客户区。
         context.Renderer.CloseButtonPressed = () => RequestClose(context);
         context.Renderer.MinimizeButtonPressed = () => MinimizeOrCollapse(context);
@@ -114,28 +111,18 @@ internal sealed class Session
         };
 
         // 只有顶层窗口才切「无系统标题栏 + 透明背景」。
-        // 会让 XAML 内容不再绘制（窗口在、但整片空白）。
         var isTopLevel = string.IsNullOrEmpty(spec.Parent);
 
-        // 做 DWM 扩展帧和背景擦除——这些都要在窗口还没激活、表面还没建好时接进去，
-        // 等 Activate 之后再设就晚了，DWM 那一层会留下白色的窗口底色，
         // 表现是「圆角是圆的，但圆角外还是一圈白」。
         if (isTopLevel)
         {
-            // 框架已经把窗口表面建好，这套改动赶不上——窗口退回直角白块，
             // 圆角和透明全都没有。
             CustomChrome.EnableBackdrop(window);
             CustomChrome.Enable(window);
         }
         else
         {
-            // 子窗口也要把根 Visual 的默认底色换成透明。
-            // WinUI 的 Window 根 Visual 默认带一层不透明的底色（浅色主题下
-            // 是白色）。顶层窗口有 WinUIEx 的 backdrop 盖住它，子窗口没有——
-            // 于是整块客户区糊着一个**矩形白底**，哪怕里面的内容已经圆角
             // 裁剪过，矩形底色仍在四周露出来。
-            // 这里用只设透明画刷的那个，不走 WinUIEx：DWM 那套对 WS_CHILD
-            // 无效，而它的背景擦除会把子窗口客户区涂黑，反而多一块黑矩形。
             CustomChrome.EnableTransparentBackdrop(window);
         }
 
@@ -155,7 +142,6 @@ internal sealed class Session
                 {
                     context.ParentSession = spec.Parent;
                     context.Renderer.Embedded = true;
-                    // 自绘标题栏的两个按钮：关闭交给 Python，最小化收进父窗口左下角
                     context.Renderer.CloseButtonPressed = () => RequestClose(context);
                     context.Renderer.MinimizeButtonPressed = () =>
                     {
@@ -263,7 +249,6 @@ internal sealed class Session
 
         if (string.IsNullOrEmpty(context.RootId))
         {
-            // 还没 render 过（连根节点都没有），没什么可问的，直接淡出关掉
             BeginClose(context);
             return;
         }
@@ -305,10 +290,7 @@ internal sealed class Session
             return;
         }
 
-        // 最大化交给 Python 决定，宿主只负责把事件发回去。
         // 没挂回调时标题栏上的最大化按钮是禁用的，点不到；
-        // 挂了就由 Python 自己在回调里调 maximize() / restore()。
-        // 事件里带上当前是不是最大化，方便回调直接判断该还原还是该最大化。
         var maximized = false;
         if (context.Window.AppWindow?.Presenter is OverlappedPresenter presenter)
         {
@@ -370,7 +352,6 @@ internal sealed class Session
         void Finish()
         {
             // 淡出到全透明后先把窗口从屏幕上摘掉，再走销毁。
-            // （Opacity 动画停在 0，但布局/合成重算可能把根容器又画出来）。
             ShowWindowNative(context.Window, 0);
 
             if (ReferenceEquals(context, _main))
@@ -405,8 +386,6 @@ internal sealed class Session
         context.Closed = true;
         _contexts.Remove(context.SessionId);
 
-        // 子窗口跟随父窗口关闭：子 HWND 是父窗口的一部分，
-        // 父窗口没了它留着就是孤儿，Win32 那头还可能崩。
         CloseChildren(context.SessionId);
 
         try
@@ -502,7 +481,6 @@ internal sealed class Session
         }
         catch (Exception ex)
         {
-            // GetDouble 都可能抛别的异常。让它逃出读线程会被收尾成 Closed，
             HostLog.Write(ex, "[protocol] 解析异常");
             Send(Outbound.Error("bad-json", $"消息无法解析: {ex.Message}", null));
             return;
@@ -543,22 +521,15 @@ internal sealed class Session
 
             case RenderMessage render:
             {
-                // 新 session 的 render 就是「开一扇新窗口」；main 复用启动时那扇
                 var context = _contexts.TryGetValue(render.Session, out var existing)
                     ? existing
                     : CreateWindow(render.Session, render.Window);
 
                 context.Rev = render.Rev;
                 context.RootId = render.Root;
-                // 窗口能力（最大化/最小化）由 ApplyWindowSpec 在成功落地窗口属性时一并交还，
-                // 渲染失败时窗口保持加载态的小尺寸——那里能最大化毫无意义。
 
-                // 上游误判渲染成功（错误页被当成正常界面）。只有成功才回执。
                 if (context.Renderer.Render(render))
                 {
-                    // main 复用的是 App.xaml.cs 启动时那扇窗口：加载阶段它是原生系统
-                    // 再摘系统标题栏——早了会出现「系统栏已摘、自绘栏还没画」的空窗，
-                    // 用户看到一瞬没标题栏。非 main 窗口在 CreateWindow 里已做过。
                     if (ReferenceEquals(context, _main) && !context.FirstRenderNotified)
                     {
                         CustomChrome.EnableBackdrop(context.Window);
@@ -595,7 +566,6 @@ internal sealed class Session
 
                 context.Rev = patch.Rev;
                 context.Renderer.Apply(patch);
-                // 却要为每条付出一次 JSON 构造 + 管道 Flush + 对端 decode + 队列。
                 break;
             }
 
@@ -638,8 +608,6 @@ internal sealed class Session
                 break;
 
             case DialogMessage dialog:
-                // 模态对话框关闭后 Python 侧不做任何同步等待，回 ack 没有意义；
-                // 协议 2.2 也写明 dialog 不回 ack（它在 ShowDialog 里才结束时，
                 // 这条 ack 已经晚到，纯属多一条出站流量）。
                 ShowDialog(dialog);
                 break;
@@ -696,7 +664,6 @@ internal sealed class Session
             var render = Inbound.ParsePui(json);
             HostLog.Write($"[pui] import {message.Path} nodes={render.Nodes.Count} root={render.Root}");
             Handle(render);
-            // 只有根节点真的落地了才回报清单；render 失败时它自己已经发了 error
             if (_contexts.TryGetValue(render.Session, out var ctx)
                 && ctx.Renderer.TryGetElement(render.Root, out _))
             {
@@ -797,7 +764,6 @@ internal sealed class Session
 
                 case "scroll_to":
                     var index = ValueParsers.AsInt(invoke.Args?["index"]) ?? 0;
-                    // ListViewBase 同时覆盖 ListView 和 GridView
                     if (element is ListViewBase list && list.Items.Count > index && index >= 0)
                     {
                         list.ScrollIntoView(list.Items[index]);
@@ -842,7 +808,6 @@ internal sealed class Session
 
                     break;
 
-                // WebView2 的导航动作。降级占位是 Border，匹配不上就静默跳过：
                 // 运行时都没装，刷新/后退本来也没有意义。
                 case "navigate":
                     if (element is WebView2 navigateWeb
@@ -858,7 +823,6 @@ internal sealed class Session
                     if (element is WebView2 htmlWeb
                         && ValueParsers.AsString(invoke.Args?["html"]) is { } html)
                     {
-                        // 冷启动时 CoreWebView2 可能还没好，直接调会抛异常，见下方 helper
                         _ = NavigateToStringAsync(htmlWeb, html, invoke.Id);
                     }
 
@@ -965,7 +929,6 @@ internal sealed class Session
 
             if (method == "start_move")
             {
-                // 自绘标题栏按下时调用：把「按住标题栏拖动」的流程手动喂给系统，
                 // 之后窗口跟随鼠标直到松开左键。
                 EmbeddedWindow.StartMove(ctx.Window);
                 return true;
@@ -1050,9 +1013,6 @@ internal sealed class Session
             return;
         }
 
-        // 窗口 Content 刚切换完的那一帧 XamlRoot 可能还是 null，
-        // 此时直接放弃会让「启动后立刻弹提示」这种常见用法莫名失效。
-        // 等几帧再取，最多 500ms；ContentDialog 本来就是异步的，等得起。
         var xamlRoot = ctx.Window.Content?.XamlRoot;
         for (var attempt = 0; attempt < 10 && xamlRoot is null; attempt++)
         {
@@ -1069,7 +1029,6 @@ internal sealed class Session
 
         try
         {
-            // 这里用图标、颜色和按钮文字把级别显式区分开。
             var kind = (message.Kind ?? "info").ToLowerInvariant();
             var (glyph, accent, buttonText) = kind switch
             {
@@ -1157,7 +1116,6 @@ internal sealed class Session
             return;
         }
 
-        // 系统 ChooseFont 是模态的，同一会话串行即可
         if (!_dialogSessions.Add(message.Session))
         {
             Send(Outbound.FontDialogResult(message.Id, false, null, 0, false, false,
@@ -1229,7 +1187,6 @@ internal sealed class Session
             return;
         }
 
-        // 文件选择器是独立窗口，按会话串行即可，不同窗口可并发
         if (!_dialogSessions.Add(message.Session))
         {
             Send(Outbound.FileDialogResult(message.Id, false, null, "该窗口已有对话框未关闭"));
@@ -1308,7 +1265,6 @@ internal sealed class Session
 
     private void Warn(string sessionId, string message)
     {
-        // 日志写在去重**之后**：旧实现放在最前面，渲染循环里同一条告警
         // 每帧产生一次时，回传被挡住了，磁盘写却一次没少。
         if (_closed)
         {
@@ -1357,7 +1313,6 @@ internal sealed class Session
             ? "stdin closed (python side exited)"
             : $"stdin closed with error: {error}");
 
-        // 首帧还没出来就断开：界面上什么都没有，直接关窗等于「静默失败」。
         if (!_firstRenderNotified && StartupFailed is not null)
         {
             _dispatcher.TryEnqueue(() => StartupFailed.Invoke(error));
@@ -1394,14 +1349,11 @@ internal sealed class Session
         _exitCode = code;
         HostLog.Write($"shutdown (code={code})");
 
-        // 清理托盘图标：Shell_NotifyIcon 加的图标不会随进程退出自动消失，
-        // 不清会在通知区域留下僵尸图标，直到鼠标移上去才消失。
         foreach (var id in TraySupport.AllIds())
         {
             TraySupport.Destroy(id);
         }
 
-        // 先正常关窗口，让 closing 事件能发出去——Emit 会检查 _closed，
         try
         {
             _window.Close();
@@ -1413,7 +1365,6 @@ internal sealed class Session
 
         if (_closed)
         {
-            // Closed 事件已经把收尾做完（正常用户关窗走的就是这条路）
             return;
         }
 

@@ -18,13 +18,11 @@ from typing import Any
 from .errors import HostExited, HostStartError, HostTimeout
 from .protocol import decode, encode
 
-#: 宿主默认的可执行文件名。
 HOST_EXE_NAME = "UniieWinUI3.Host.exe"
 
 #: 队列里代表「读线程已结束」的哨兵。
 _CLOSED = object()
 
-#: 允许通过环境变量覆盖宿主路径，便于开发时指向自定义构建。
 HOST_PATH_ENV = "UNIIEWINUI3_HOST"
 
 INSTALL_HOST_COMMAND = 'python -c "import uniiewinui3; uniiewinui3.install_host()"'
@@ -92,8 +90,6 @@ class HostProcess:
         self._stderr_reader: threading.Thread | None = None
         self._closed = False
 
-    # ---- 生命周期 ----
-
     def start(self) -> None:
         if self._proc is not None:
             raise RuntimeError("宿主进程已经启动过了")
@@ -154,8 +150,6 @@ class HostProcess:
             if text:
                 self._stderr_tail.append(text)
 
-    # ---- 收发 ----
-
     def send(self, message: dict[str, Any]) -> None:
         if self._closed:
             raise HostExited("宿主已关闭，无法发送消息")
@@ -178,8 +172,6 @@ class HostProcess:
             raise HostTimeout(f"等待宿主消息超时（{timeout}s）") from exc
 
         if item is _CLOSED:
-            # 哨兵消费后放回：EOF 是持久状态，后续 recv 也该立刻失败。
-            # 只 put 一次的话，第二次 recv 会空等到超时，把「宿主没了」
             # 错报成「读取超时」。
             self._queue.put(_CLOSED)
             raise HostExited(
@@ -187,7 +179,7 @@ class HostProcess:
                 self._exit_code,
                 self.stderr_text,
             )
-        return item # type: ignore[return-value]
+        return item
 
     def close(self, timeout: float = 3.0) -> None:
         """尽力体面地关掉宿主，失败则强杀。"""
@@ -216,8 +208,6 @@ class HostProcess:
                     proc.wait(timeout=2.0)
                 except subprocess.TimeoutExpired:
                     pass
-
-    # ---- 状态 ----
 
     @property
     def pid(self) -> int | None:

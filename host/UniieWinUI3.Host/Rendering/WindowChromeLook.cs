@@ -20,7 +20,6 @@ internal static class WindowChromeLook
     public static int CornerRadius(bool maximized) =>
         maximized ? 0 : CustomChrome.IsWindows11 ? 9 : 0;
 
-    // 关闭按钮的红：透明态保留 RGB，淡入时才不会经黑色
     public static Windows.UI.Color CloseClear => Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
     public static Windows.UI.Color CloseHover => Windows.UI.Color.FromArgb(255, 0xC4, 0x2B, 0x1C);
     public static Windows.UI.Color ClosePressed => Windows.UI.Color.FromArgb(255, 0xF1, 0x70, 0x7A);

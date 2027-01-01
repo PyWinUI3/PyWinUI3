@@ -14,7 +14,6 @@ import os
 
 import uniiewinui3 as ui
 
-# 事件日志：所有回调都往这里写，方便观察事件是否真的回传了
 log_lines: list[str] = []
 
 def log(text: str) -> None:
@@ -41,7 +40,6 @@ ui.Separator(right)
 ui.Label(right, "事件日志", font_size=12, weight="semibold", foreground="#5A5A5A")
 log_view = ui.ListBox(right, items=[], height=92, font_size=12)
 
-# 页面构建器（每个函数往父容器里塞控件）
 def page_basic(parent: ui.Widget) -> None:
     ui.Label(parent, "文本与排版", font_size=20, weight="semibold")
     ui.Label(parent, "Label：一行普通文字，支持字号、颜色、粗细、换行。")

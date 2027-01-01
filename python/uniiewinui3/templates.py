@@ -42,7 +42,6 @@ class TNode:
         if not id or not isinstance(id, str):
             raise ValueError("模板节点 id 必须是非空字符串")
         self.id = id
-        # 允许传控件类（取 _type）或直接传类型名字符串
         if isinstance(widget, str):
             self.type = widget
         else:
@@ -50,7 +49,6 @@ class TNode:
             if self.type is None:
                 raise TypeError(f"{widget!r} 不是控件类或类型名")
         self.children = list(children) if children else None
-        # 位置参数 props 是 dict，合并进 kwargs
         merged: dict[str, Any] = {}
         for p in props:
             if not isinstance(p, dict):
@@ -91,7 +89,6 @@ class Template:
         if len(ids) != len(set(ids)):
             raise ValueError(f"模板 \"{name}\" 里有重复的局部 id")
 
-        # root 缺省：谁不作为别人的 child 就是根
         child_ids = {c for n in nodes for c in (n.children or [])}
         roots = [n.id for n in nodes if n.id not in child_ids]
         if root is None:
@@ -111,7 +108,6 @@ class Template:
                 if c not in ids:
                     raise ValueError(f"模板 \"{name}\" 的 {n.id} 引用了不存在的子节点 {c}")
 
-        # 登记到默认 App，mainloop 前统一下发 define
         from .app import App
 
         self._app = App.default()
@@ -143,7 +139,6 @@ class Template:
         app._template_seq += 1
         request_id = f"t{app._template_seq}"
 
-        # props 用 build_props 翻译 snake_case → camelCase
         from .widgets import build_props
 
         overrides = (
@@ -168,13 +163,10 @@ class Template:
         }
 
         if host is None or not app._rendered:
-            # 声明期：宿主还没起来/还没 render。先建代理并登记请求，
-            # 等 mainloop 在 render 之后统一展开。代理上的 configure 会把
             instance = self._make_proxies(app, session, id_map, record)
             app._deferred_templates.append((record, instance))
             return instance
 
-        # 运行期：宿主已就绪，走同步往返立即展开。
         app._flush_patches()
         host.send(protocol.template_instance(
             request_id,

@@ -164,7 +164,6 @@ public sealed class OutboundTests
     [Fact]
     public void Result_TopLevelNaN_BecomesNull()
     {
-        // NumberBox 的空值就是 double.NaN，query("value") 直接回它。
         var json = ParseObject(Outbound.Result("q1", true, JsonValue.Create(double.NaN)));
         Assert.Null(json["value"]);
     }
@@ -231,7 +230,6 @@ public sealed class OutboundTests
     [Fact]
     public void Sanitize_DoesNotMutateCallerPayload()
     {
-        // DeepClone 是刻意的：调用方还要继续用这个 JsonObject。
         var payload = new JsonObject { ["nan"] = JsonValue.Create(double.NaN) };
         _ = Outbound.Result("q1", true, payload);
 

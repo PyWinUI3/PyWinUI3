@@ -72,7 +72,7 @@ internal static class TemplateRegistry
                 {
                     events[eventName] = idMap.TryGetValue(handlerId, out var realHandler)
                         ? realHandler
-                        : handlerId; // handler id 是 Python 早已注册的，不需要重映射
+                        : handlerId;
                 }
             }
 

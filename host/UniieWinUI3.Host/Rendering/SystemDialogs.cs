@@ -46,10 +46,6 @@ internal static class SystemDialogs
         public IntPtr hInstance;
         public string? lpszStyle;
         public short nFontType;
-        // Win32 CHOOSEFONT 在 WORD nFontType 后有一个 2 字节对齐填充，
-        // 紧接着 nSizeMin/nSizeMax 是 INT（4 字节），不是 short。
-        // 少这 8 字节的话 sizeof=96，Windows 会因 lStructSize 不匹配直接
-        // 让 ChooseFont 返回 FALSE——表现为「对话框一闪而过/永远取消」。
         public short alignment;
         public int nSizeMin;
         public int nSizeMax;
@@ -71,7 +67,6 @@ internal static class SystemDialogs
             lfCharSet = 1, // DEFAULT_CHARSET
         };
         var pointSize = size is > 0 ? size.Value : 9.0;
-        // LOGFONT 高度是像素，负号表示按字符高度（含内部行距）映射到磅值
         lf.lfHeight = -(int)System.Math.Round(pointSize * dpi / 72.0);
 
         var logFontPtr = Marshal.AllocHGlobal(Marshal.SizeOf<LOGFONT>());
@@ -92,7 +87,6 @@ internal static class SystemDialogs
             }
 
             var result = Marshal.PtrToStructure<LOGFONT>(logFontPtr);
-            // iPointSize 是 1/10 磅；个别系统不填时回退到 lfHeight 反算
             var chosenSize = cf.iPointSize > 0
                 ? cf.iPointSize / 10.0
                 : System.Math.Abs(result.lfHeight) * 72.0 / dpi;

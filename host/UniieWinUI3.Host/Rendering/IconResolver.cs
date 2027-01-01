@@ -80,7 +80,6 @@ internal static class IconResolver
         return Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase)
             ? new SvgImageSource(new Uri(path))
             {
-                // 图标槽是 16 逻辑像素，32px 能覆盖 200% DPI，
                 RasterizePixelWidth = 32,
                 RasterizePixelHeight = 32,
             }

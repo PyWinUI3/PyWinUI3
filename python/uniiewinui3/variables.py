@@ -24,8 +24,6 @@ class Variable:
         self._widgets: list[Any] = []
         self._traces: list[Callable[[Any], None]] = []
 
-    # ---- 取值 / 赋值 ----
-
     def get(self) -> Any:
         return self._value
 
@@ -35,8 +33,6 @@ class Variable:
         self._value = value
         for widget in list(self._widgets):
             widget._apply_variable(self, value)
-
-    # ---- 与控件绑定 ----
 
     def _attach(self, widget: Any) -> None:
         if widget not in self._widgets:
@@ -63,8 +59,6 @@ class Variable:
                 callback(self._value)
             except Exception:
                 traceback.print_exc()
-
-    # ---- 监听 ----
 
     def trace(self, callback: Callable[[Any], None]) -> None:
         """值变化时回调。回调收到新值。"""

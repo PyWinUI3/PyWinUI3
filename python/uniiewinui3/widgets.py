@@ -21,7 +21,6 @@ from . import protocol
 
 _SNAKE_CASE = re.compile(r"_([a-z])")
 
-#: 宽度动画的默认步数与间隔。20 × 16ms ≈ 320ms，快起慢收。
 ANIM_STEPS = 20
 ANIM_INTERVAL = 16
 
@@ -56,17 +55,12 @@ class Widget:
 
     _type: ClassVar[str] = "Unknown"
 
-    #: 变量绑定时「写入控件」用的属性名；None 表示该控件不支持变量。
     _var_prop: ClassVar[str | None] = None
 
-    #: 宿主回传 change 事件时「读取值」用的字段名。
     _var_field: ClassVar[str | None] = None
 
     def __init__(self, master: Any, **kwargs: Any):
         self._app = master._app
-        # 控件属于 master 所在的会话（Window 及其后代都带 _session）。
-        # 少了这行，_register_node 会把所有普通控件登记成 main：子窗口里
-        # 的控件补丁打到主窗口，关窗时节点也不会跟着会话一起清理。
         self._session: str = getattr(master, "_session", "main")
         self._id: str = self._app._alloc_node_id()
         self._parent: Any = master
@@ -76,17 +70,13 @@ class Widget:
         self._handler_ids: dict[str, str] = {}
         self._destroyed = False
         self._variable: Any = None
-        # 多条 step 链同时读写 width，表现为抖动。
         self._anim_gen = 0
 
-        # command 是 tkinter 的惯用写法，映射到 click 事件
         command = kwargs.pop("command", None)
         variable = kwargs.pop("textvariable", None)
         if variable is None:
             variable = kwargs.pop("variable", None)
 
-        # 控件只保留显式属性。QSS 样式表由宿主 C# 端解析并作为默认值叠加，
-        # 这样 Python 端不持有任何样式语法知识，显式 kwargs 依然天然优先。
         if kwargs:
             self._props.update(build_props(kwargs))
 
@@ -97,8 +87,6 @@ class Widget:
             self._bind_variable(variable)
         if command is not None:
             self.bind("click", lambda _event=None: command())
-
-    # ---- 树结构 ----
 
     def _adopt(self, child: Widget) -> None:
         """把子控件收进自己名下。容器类会覆盖以改变布局行为。"""
@@ -134,8 +122,6 @@ class Widget:
         out.append(protocol.op_insert(parent_id, index, spec))
         for child_index, child in enumerate(self._children):
             child._collect_insert_ops(self._id, child_index, out)
-
-    # ---- 变量绑定 ----
 
     def _bind_variable(self, variable: Any) -> None:
         if self._var_prop is None:
@@ -184,8 +170,6 @@ class Widget:
         内部逻辑占了位置，用户就没法再绑同一个事件了。
         """
 
-    # ---- 属性 ----
-
     @classmethod
     def _proxy(
         cls, app: Any, node_id: str, type_name: str, session: str
@@ -233,11 +217,9 @@ class Widget:
     config = configure
 
     def __setattr__(self, name: str, value: Any) -> None:
-        # 下划线开头的内部属性走默认路径
         if name.startswith("_"):
             object.__setattr__(self, name, value)
             return
-        # 误当成「设置协议属性 value」而不是走 value 的 setter
         descriptor = getattr(type(self), name, None)
         if hasattr(descriptor, "__set__"):
             descriptor.__set__(self, value)
@@ -252,8 +234,6 @@ class Widget:
         if key in props:
             return props[key]
         raise AttributeError(f"{type(self).__name__} 没有属性 {name}")
-
-    # ---- 事件 ----
 
     def bind(self, event: str, handler: Callable[..., Any]) -> str:
         """绑定事件，返回 handler id。
@@ -425,12 +405,8 @@ class Widget:
         self.configure(**patch)
         return self
 
-    # ---- 杂项 ----
-
     def focus(self) -> None:
         self._app._send_invoke(self._id, "focus")
-
-    # ---- 运行时读取（协议 query/result） ----
 
     def query(self, key: str, *, timeout: float = 2.0, args: dict[str, Any] | None = None) -> Any:
         """向宿主读一个运行时值，见 ``App.query``。
@@ -523,7 +499,6 @@ class Widget:
             side.animate_width(56)     # 收起
             side.animate_width(200)    # 展开
         """
-        # 本地状态直接记终值：动画过程由宿主负责，Python 侧不再逐帧写。
         self._props["width"] = float(target)
         return self._app.micro(
             self._id,
@@ -584,19 +559,14 @@ class Widget:
             return
         self._destroyed = True
 
-        # 先递归销毁子节点：每个子节点会自己注销 handler / 解绑变量
         for child in list(self._children):
             child.destroy()
 
-        # 事件回调常捕获外部大对象（窗口、图片、整个模型），不注销就会
-        # 一直挂在 App._handlers 上。动态列表反复增删时这是主要泄漏源。
         for handler_id in self._handler_ids.values():
             self._app._unregister_handler(handler_id)
         self._handler_ids.clear()
         self._events.clear()
 
-        # 变量持有 widget 强引用；不解绑的话 var.set() 仍会遍历到这个
-        # 已移除的节点，发出针对不存在节点的 patch（unknown-node 警告）。
         if self._variable is not None:
             self._variable._detach(self)
             self._variable = None
@@ -1136,8 +1106,6 @@ class ListBox(Widget):
         start_open = (not auto_collapse) if expanded is None else expanded
         expanded_width = int(kwargs.get("width") or 0)
 
-        # 自动收缩并且一开始就收起时，初始宽度得直接给窄值。
-        # 只把文字藏起来不改宽度的话，它会以 200 宽的样子躺在那儿。
         if auto_collapse and not start_open and expanded_width:
             kwargs["width"] = collapsed_width
 
@@ -1149,8 +1117,6 @@ class ListBox(Widget):
             "pin_on_select": pin_on_select,
             "open": start_open,
         }
-        # 0 表示「没给展开宽度」，此时宿主回落到元素自身的 Width。
-        # 直接下发 0 会让宿主判定 expanded <= collapsed 而拒绝挂载。
         if expanded_width > 0:
             props["expanded_width"] = expanded_width
 
@@ -1165,8 +1131,6 @@ class ListBox(Widget):
         self._pinned = False
 
         if auto_collapse:
-            # 常驻订阅：宿主每次展开/收起都会回一条，用来同步 is_open。
-            # 空回调只占事件名，真正的同步写在 _sync_from_event（echo 也执行）。
             self.bind("openChanged", lambda _event: None)
 
     def _sync_from_event(self, event: Any) -> None:
@@ -1184,8 +1148,6 @@ class ListBox(Widget):
     @selected_index.setter
     def selected_index(self, index: int) -> None:
         self.configure(selectedIndex=index)
-
-    # ---- 折叠 ----
 
     @property
     def is_open(self) -> bool:
@@ -1413,7 +1375,6 @@ class WebView2(Widget):
     )
 
     def __init__(self, master: Any, source: str = "", **kwargs: Any):
-        # 设置项的协议名不是下划线直译（muted -> isMuted），先归一化
         for snake, camel in _WEBVIEW2_SETTINGS.items():
             if snake in kwargs:
                 kwargs[camel] = kwargs.pop(snake)
@@ -1471,8 +1432,6 @@ class WebView2(Widget):
         """前进。没有可前进的历史时宿主侧静默跳过。"""
         self._app._send_invoke(self._id, "go_forward")
 
-    # ---- 直接向宿主读状态（事件驱动之外的一条路） ----
-
     @property
     def browser_url(self) -> str:
         """立刻向宿主读一次浏览器地址，不等导航事件。冷启动 Core 未就绪时可能是空串。"""
@@ -1508,8 +1467,6 @@ class WebView2(Widget):
     def on_script_result(self, handler: Callable[..., Any]) -> str:
         return self.bind("scriptResult", handler)
 
-    # ---- 页面 ↔ 宿主消息 ----
-
     def post_message(self, message: Any) -> None:
         """宿主 → 页面：字符串走 PostWebMessageAsString，其它值按 JSON 发。"""
         self._app._send_invoke(self._id, "post_web_message", {"message": message})
@@ -1531,8 +1488,6 @@ class WebView2(Widget):
         """渲染进程崩溃；``e.data`` 含 kind / reason / exitCode。"""
         return self.bind("processFailed", handler)
 
-    # ---- 新窗口：由 Python 回执决定 ----
-
     def on_new_window_request(self, handler: Callable[..., Any]) -> str:
         """页面调用 ``window.open`` 时触发；用 :meth:`respond_new_window` 回执。
 
@@ -1553,8 +1508,6 @@ class WebView2(Widget):
             args["url"] = str(url)
         self._app._send_invoke(self._id, "respond_new_window", args)
 
-    # ---- 权限：可选回执 ----
-
     def on_permission_request(self, handler: Callable[..., Any]) -> str:
         """页面请求摄像头/麦克风/定位等权限时触发。
 
@@ -1571,8 +1524,6 @@ class WebView2(Widget):
             "respond_permission",
             {"requestId": str(request_id), "allow": bool(allow)},
         )
-
-    # ---- 证书错误：默认拒绝，可选逐次放行 ----
 
     def on_certificate_error(self, handler: Callable[..., Any]) -> str:
         """TLS 证书无效时触发（自签名、过期、域名不符等）。
@@ -1599,8 +1550,6 @@ class WebView2(Widget):
             "respond_certificate_error",
             {"requestId": str(request_id), "allow": bool(allow)},
         )
-
-    # ---- 资源拦截：可选回执 ----
 
     def on_web_resource_request(self, handler: Callable[..., Any]) -> str:
         """拦截页面的网络请求（广告过滤、改响应等）。
@@ -1633,8 +1582,6 @@ class WebView2(Widget):
         if body is not None:
             args["body"] = str(body)
         self._app._send_invoke(self._id, "respond_resource", args)
-
-    # ---- 下载：DownloadOperation 生命周期 ----
 
     def on_download_starting(self, handler: Callable[..., Any]) -> str:
         """下载开始前触发；用 :meth:`respond_download` 决定是否下载 / 改保存路径。"""
@@ -1675,8 +1622,6 @@ class WebView2(Widget):
     def on_download_state_changed(self, handler: Callable[..., Any]) -> str:
         """``e.data`` 含 state / interruptReason / filePath。"""
         return self.bind("downloadStateChanged", handler)
-
-    # ---- DevTools / 设置 ----
 
     def open_devtools(self) -> None:
         self._app._send_invoke(self._id, "open_devtools")

@@ -119,7 +119,6 @@ internal sealed class InputDialogWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ContentH) });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(ButtonBarH) });
 
-        // ---- 标题栏：与消息框同款 ----
         var bar = new Border
         {
             Height = TitleH,
@@ -209,7 +208,6 @@ internal sealed class InputDialogWindow : Window
         Grid.SetRow(bar, 0);
         root.Children.Add(bar);
 
-        // ---- 内容区：只有输入框 ----
         var blurShow = isDark ? 1.0 / 8 : 1.0 / 3;
         var coverAlpha = (byte)System.Math.Round(255 * (1.0 - blurShow));
         var contentTint = isDark
@@ -221,7 +219,6 @@ internal sealed class InputDialogWindow : Window
         Grid.SetRow(content, 1);
         root.Children.Add(content);
 
-        // ---- 按钮区：与消息框同款 ----
         var btnStack = new StackPanel
         {
             Orientation = Orientation.Horizontal,

@@ -30,10 +30,8 @@ from .errors import (
 from .event import Event
 from .transport import HostProcess
 
-#: 握手超时（秒）。宿主冷启动要初始化 WinUI，留足余量。
 DEFAULT_TIMEOUT = 10.0
 
-#: 事件循环的单次轮询间隔。足够跟上 60fps，又不会空转烧 CPU。
 POLL_INTERVAL = 0.05
 
 def _raise_timer_resolution() -> bool:
@@ -62,7 +60,6 @@ def _restore_timer_resolution(active: bool) -> None:
     except Exception:
         pass
 
-#: 同一帧内的多次属性赋值合并成一条 patch 的时间窗（毫秒）。
 MERGE_WINDOW_MS = 16
 
 class App:
@@ -107,28 +104,22 @@ class App:
         self._msgbox_seq = 0
         self._dialog_seq = 0 # 字体/输入/剪贴板等有应答对话框共用
         self._template_seq = 0
-        self._templates: list[Any] = [] # 已登记模板，mainloop 前统一下发 define
+        self._templates: list[Any] = []
         self._deferred_templates: list[tuple[dict[str, Any], Any]] = []
         self._pui_callbacks: dict[str, Callable[..., Any]] = {}
-        # mainloop 前调用 import_pui 时缓存绝对路径，宿主启动后统一发送
         self._pui_imports: list[str] = []
         self._pui_pending_paths: set[str] = set()
 
         self._nodes: dict[str, Any] = {}
-        #: 原始 QSS 样式表文本。解析、选择器匹配、层叠全在宿主 C# 端完成。
         self._stylesheet_text = ""
         self._handlers: dict[str, Callable[..., Any]] = {}
         self._window: Any = None
 
-        #: 多窗口：session id -> Window。main 是启动时那扇，
-        #: 其余由 Window(app, session="xxx") 创建。
         self._windows: dict[str, Any] = {}
         self._session_seq = 0
-        #: 节点 id -> 所属会话。render/patch/事件路由都靠它。
         self._session_of_node: dict[str, str] = {}
         self._trays: dict[str, Any] = {}
 
-        # 事件循环下一轮优先派发。回调里调 query 也安全（可重入）。
         self._inbox: collections.deque[dict[str, Any]] = collections.deque()
 
         self._rendered = False
@@ -137,7 +128,6 @@ class App:
         self._timers: dict[str, tuple[float, Callable[[], None]]] = {}
         self._timer_seq = 0
 
-        # 16ms 合并窗口：待发 patch 按节点聚合，窗口结束时一次性发出。
         self._pending: list[dict[str, Any]] = []
         self._pending_index: dict[str, int] = {}
         self._flush_token: str | None = None
@@ -145,7 +135,6 @@ class App:
         self._micro_seq = 0
         self._on_micro_done: Callable[[dict[str, Any]], None] | None = None
 
-        #: 宿主回报的能力位，握手后可用。
         self.capabilities: dict[str, Any] = {}
 
         App._default = self
@@ -228,7 +217,6 @@ class App:
     def _attach_window(self, window: Any) -> None:
         session = getattr(window, "_session", "main")
         self._windows[session] = window
-        # main 始终是 _window 快捷方式指向的那扇
         if session == "main" or self._window is None:
             self._window = window
 
@@ -262,21 +250,16 @@ class App:
         """启动宿主、渲染窗口、进入事件循环。阻塞直到窗口关闭。"""
         self._graceful = False
         self.start()
-        # 动画/拖动依赖 after() 的精度，默认 15.6ms 会让 16ms 间隔落成 31ms
         high_resolution = _raise_timer_resolution()
         try:
             self._send_template_defines()
-            # 渲染所有已创建的窗口：main 先渲染（触发 FirstRenderApplied），
-            # 其余会话窗口按创建顺序发送 render，宿主收到后各自建窗。
             self._render()
             for session, window in list(self._windows.items()):
                 if session != "main":
                     self._render(window)
 
-            # 模板实例是在宿主启动前声明的，父容器现已 render 完成，统一展开。
             self._flush_deferred_templates()
 
-            # mainloop 前缓存的 .pui 导入在宿主就绪后统一发出
             self._flush_pui_imports()
 
             self._loop()
@@ -332,7 +315,6 @@ class App:
         elif kind == "bye":
             self._graceful = True
             self._running = False
-        # ack 只在 render 时回一次，rev 只是序号，不做同步等待
 
     def _dispatch_tray_event(self, message: dict[str, Any]) -> None:
         icon_id = str(message.get("id", ""))
@@ -470,7 +452,6 @@ class App:
         if not due:
             return
 
-        # 先摘掉再执行：回调里可能重新 after，也可能 cancel 别人
         for token, _, _ in due:
             self._timers.pop(token, None)
 
@@ -495,7 +476,6 @@ class App:
         时必须保留这个键，否则该 op 会在 flush 时退化成 main。
         """
         for op in ops:
-            # 内部键：宿主解析 PatchOp 时忽略未知字段，flush 时用它分组
             target_id = op.get("id") or op.get("parent")
             if "_session" in op:
                 session = op["_session"]
@@ -697,7 +677,6 @@ class App:
                 return message.get("value")
 
             if message.get("t") == "bye":
-                # 宿主已经退出，继续等下去只会等到超时，把「进程没了」
                 # 误报成「读取超时」。
                 self._graceful = True
                 self._running = False
@@ -769,7 +748,6 @@ class App:
             if (message.get("t") == "fileDialogResult"
                     and message.get("id") == request_id):
                 if not message.get("ok", False):
-                    # 用户取消是正常的空结果，不是错误；只有真正的故障才带 error
                     error = message.get("error")
                     if error and error != "用户取消":
                         raise UiError("fileDialog", str(error))
@@ -1023,7 +1001,6 @@ class App:
         pending = self._deferred_templates
         self._deferred_templates = []
 
-        # 同一父容器的实例按顺序插入：基准 index 是声明时记录的父容器子数，
         parent_index: dict[tuple[str, str], int] = {}
         for record, _instance in pending:
             key = (record["session"], record["parent"])
@@ -1069,7 +1046,6 @@ class App:
                     raise RuntimeError("宿主在模板实例化期间退出")
                 self._inbox.append(message)
 
-            # 展开完成，清掉延迟标记：之后运行期的 configure 应直接发 patch，
             for proxy in _instance._proxies.values():
                 proxy.__dict__.pop("_template_deferred", None)
                 proxy.__dict__.pop("_template_local_id", None)
@@ -1208,7 +1184,6 @@ class App:
     def _send_invoke(self, node_id: str, method: str, args: dict[str, Any] | None = None) -> None:
         if self._host is None:
             return
-        # 不 flush 的话宿主会先执行 invoke、再看到节点，报 unknown-node。
         self._flush_patches()
         session = self._session_of_node.get(str(node_id), "main")
         self._host.send(protocol.invoke(node_id, method, args, session=session))

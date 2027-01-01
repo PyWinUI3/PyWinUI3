@@ -131,7 +131,6 @@ def main() -> int:
         host.send({"op": "hello", "protocol": PROTOCOL_VERSION, "client": "smoke/0.1"})
         check("握手", host.recv().get("t") == "ready")
 
-        # 按钮放在客户区左上角，位置可预测，方便算点击坐标
         host.send({
             "op": "render", "rev": 1,
             "window": {"title": "UniieWinUI3 事件测试", "width": 480, "height": 320},
@@ -159,7 +158,6 @@ def main() -> int:
         user32.SetForegroundWindow(hwnd)
         time.sleep(0.4)
 
-        # 标题栏约 32px，内容 padding 24，按钮高 72 → 点在按钮垂直中心
         target_x = left + 24 + 120
         target_y = top + 32 + 24 + 36
         print(f"        click at ({target_x}, {target_y})")

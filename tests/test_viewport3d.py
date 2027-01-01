@@ -33,7 +33,6 @@ class TestTextureHelpers(unittest.TestCase):
         self.assertEqual(t["width"], 4)
         self.assertEqual(t["height"], 4)
         self.assertEqual(len(t["data"]), 4 * 4 * 4)
-        # 首格白色 -> BGRA 全 255；第二格黑色 -> B/G/R=0, A=255
         self.assertEqual(t["data"][:4], [255, 255, 255, 255])
         self.assertEqual(t["data"][8:12], [0, 0, 0, 255]) # x=2 进入第二格
         self.assertEqual(t["data"][32:36], [0, 0, 0, 255]) # 字节 32 = 第 8 个像素 = y2,x0
@@ -48,7 +47,6 @@ class TestTextureHelpers(unittest.TestCase):
 
     def test_solid_texture(self):
         t = ui.solid_texture("#102030", width=2, height=2)
-        # #102030 -> R=16, G=32, B=48 -> BGRA 48,32,16,255
         self.assertEqual(t["data"], [48, 32, 16, 255] * 4)
 
     def test_png_rgb(self):
@@ -89,11 +87,11 @@ class TestViewport3DProps(unittest.TestCase):
     def test_material_property_routes_as_set(self):
         material = {"shading": "phong", "texture": ui.solid_texture("#FFFFFF")}
         self.app._flush_patches()
-        self.app._host.sent.clear() # type: ignore[attr-defined]
+        self.app._host.sent.clear()
         self.view.material = material
         self.assertEqual(self.view.material, material)
         self.app._flush_patches()
-        ops = self.app._host.sent[-1]["ops"] # type: ignore[attr-defined]
+        ops = self.app._host.sent[-1]["ops"]
         self.assertIn("material", ops[0]["props"])
 
     def test_camera_fov_passes_through(self):

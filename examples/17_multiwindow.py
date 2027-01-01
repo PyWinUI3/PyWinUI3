@@ -23,7 +23,6 @@ log = ui.Label(main, "操作：等待中…", font_size=12, foreground="#0F6CBD"
 
 btn_row = ui.Row(main, spacing=8)
 btn_row2 = ui.Row(main, spacing=8)
-# 副窗口还没创建，按钮回调先留空，等 second 建好再 bind
 
 # 副窗口（session = w1，自动分配）
 second = ui.Window(app, title="副窗口", width=480, height=320)

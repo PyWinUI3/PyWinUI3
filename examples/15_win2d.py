@@ -32,10 +32,8 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# 用 Canvas 叠两层：Canvas 支持绝对定位，天然可以重叠
 stage = ui.Canvas(col, width=W, height=H)
 
-# 背景层：5000 条随机线，只发一次
 random.seed(20261119)
 t0 = time.perf_counter()
 background = [
@@ -54,7 +52,6 @@ gen_ms = (time.perf_counter() - t0) * 1000
 
 bg_canvas = ui.Canvas2D(stage, left=0, top=0, width=W, height=H, shapes=background)
 
-# 前景层：800 个绕圈运动的小点，每帧重算
 COUNT = 800
 particles = [
     {
@@ -65,7 +62,6 @@ particles = [
     for _ in range(COUNT)
 ]
 
-# 前景层：800 个绕圈运动的小点。图元带 id，每帧只发变化的 cx / cy
 fg_shapes = [
     {
         "id": f"p{i}",
@@ -100,7 +96,6 @@ def tick() -> None:
 
     frame_start = time.perf_counter()
 
-    # 每帧只发变化的 cx / cy，而不是整个图元数组
     updates = []
     for i, p in enumerate(particles):
         angle = angle_base * p["speed"] + p["phase"]

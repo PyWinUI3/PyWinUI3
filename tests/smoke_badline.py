@@ -45,7 +45,6 @@ def main() -> int:
             "root": "n0",
             "nodes": [
                 {"id": "n0", "type": "Column", "children": ["n1"]},
-                # 不传 value：NumberBox.Value 默认就是 double.NaN
                 {"id": "n1", "type": "NumberBox"},
             ],
         })

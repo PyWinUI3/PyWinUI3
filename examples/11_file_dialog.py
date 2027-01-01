@@ -14,7 +14,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-# ---- pythonw 自重启：隐藏黑色控制台窗口（用户约定，原样抄录）----
 _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000

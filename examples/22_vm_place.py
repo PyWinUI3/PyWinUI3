@@ -93,7 +93,6 @@ def main() -> None:
 
     win = ui.Window(title="VMPlace 绝对定位", width=900, height=560)
 
-    # 最外层 VMPlace 放在窗口根里：用尺寸撑开，不对它自己调 place()
     stage = ui.VMPlace(win, width=860, height=460, background="#F3F3F3")
 
     # 绝对像素：距离容器左上 (40, 30)
@@ -113,7 +112,6 @@ def main() -> None:
         x=40, rely=1, relwidth=0.4, height=40, anchor="sw",
     )
 
-    # 嵌套：内层 VMPlace 用 place 定位到外层右下角，内部再绝对定位
     inner = ui.VMPlace(stage, width=220, height=120, background="#DDEEFF")
     inner.place(relx=1, rely=0, anchor="ne") # 外层右上角
     ui.Label(inner, "嵌套容器内部 (10, 10)", width=190, height=28).place(x=10, y=10)

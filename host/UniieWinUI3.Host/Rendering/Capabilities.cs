@@ -4,10 +4,8 @@ namespace UniieWinUI3.Host.Rendering;
 
 public static class Capabilities
 {
-    // Mica 与圆角是 Windows 11 (build 22000) 引入的视觉特性
     private const int Windows11Build = 22000;
 
-    // Acrylic 从 Windows 10 1803 起可用
     private const int AcrylicMinBuild = 17134;
 
     private static CapabilitiesInfo? _cached;

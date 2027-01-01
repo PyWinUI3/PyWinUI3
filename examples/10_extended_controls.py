@@ -40,7 +40,6 @@ def main() -> None:
     left = ui.Column(columns, spacing=8, width=470)
     right = ui.Column(columns, spacing=8, width=470)
 
-    # ---------------- 左列：表单输入 ----------------
     ui.Label(left, "表单输入", font_size=18, weight="semibold")
 
     number = ui.NumberBox(left, value=42, min=0, max=100, step_frequency=2, header="数量")
@@ -105,7 +104,6 @@ def main() -> None:
     commands = ui.CommandBar(right, items=["新建", "保存", "删除"])
     commands.bind("click", lambda e: note(f"命令点击 → {e.data.get('value')}"))
 
-    # 内置 ToolBar：工具项带 key/label 回执，切换项额外带 checked。
     toolbar = ui.ToolBar(
         right,
         items=[
@@ -149,7 +147,6 @@ def main() -> None:
     ui.Button(right, "隐藏提示", command=hint.hide)
     ui.Button(right, "显示提示", command=hint.show)
 
-    # ---------------- 底部：query 读回 ----------------
     ui.Separator(win)
 
     def read_state() -> None:

@@ -82,7 +82,7 @@ class TestFileDialogRoundTrip(unittest.TestCase):
         ])
         result = app.file_dialog("open")
         self.assertEqual(result, [r"D:\a.txt"])
-        self.assertEqual(app._host.sent[0]["mode"], "open") # type: ignore[attr-defined]
+        self.assertEqual(app._host.sent[0]["mode"], "open")
         app._host = None
 
     def test_multiple_returns_all_paths(self):
