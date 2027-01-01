@@ -14,19 +14,8 @@ using Path = System.IO.Path;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 独立的「编辑颜色」窗口：复刻经典 Windows 调色对话框布局。
-///
-/// 为什么是独立 Window 而不是 ContentDialog：
-/// - ContentDialog 会被 WinUI 限制为同一时刻只能有一个，且无法固定尺寸；
-/// - 独立窗口可以用 OverlappedPresenter 关掉最小化/最大化/缩放，
-///   并强制前置获得焦点，行为更接近系统级对话框。
-///
-/// 不使用任何加载态：窗口内容一次性构建完成后才 Activate，直接呈现最终界面。
-/// </summary>
 internal sealed class ColorDialogWindow
 {
-    // 经典色板：6 行 × 8 列，逐格从参考图采样得到
     private static readonly string[] BasicColors =
     {
         "#FF8080", "#FFFF80", "#80FF80", "#00FF80", "#80FFFF", "#0080FF", "#FF80C0", "#FF80FF",
@@ -41,7 +30,6 @@ internal sealed class ColorDialogWindow
     private const double CellSize = 22;
     private const double CellGap = 2;
 
-    /// <summary>色相面板/竖条的顶边位置。上移后底边 269 与预览块（275）留出间隙。</summary>
     private const double SpectrumTop = 11;
 
     private readonly Window _window;
@@ -59,20 +47,10 @@ internal sealed class ColorDialogWindow
     private Rectangle _valueKnob = null!;
     private bool _syncing;
 
-    /// <summary>
-    /// 当前拖动源："spectrum" / "valuebar"。指针捕获在某些情况下会失效，
-    /// 两个控件可能同时收到 PointerMoved；靠这个标记保证只有**按下时所在**的
-    /// 控件响应，避免拖竖条时色相面板跟着变。
-    /// </summary>
     private string? _dragSource;
 
-    /// <summary>
-    /// 权威的 HSL 状态。所有控件都从这三个值派生，而不是每次从 RGB 反算——
-    /// 否则亮度拖到 0（纯黑）时 h/s 信息会丢失，再拖回来色调/饱和度就被重置了。
-    /// </summary>
     private double _h, _s, _l;
 
-    /// <summary>窗口关闭时触发（确定 / 取消 / 右上角 × 都算）。</summary>
     public event Action? Closed;
 
     public ColorDialogWindow(Color initial, Action<Color> onConfirm)
@@ -99,17 +77,13 @@ internal sealed class ColorDialogWindow
         SetColorFromRgb(_color, includeSpectrumCursor: true);
     }
 
-    /// <summary>显示窗口并强制获取焦点。</summary>
     public void Show()
     {
-        // 参考图客户区是 527×402（总高 424 减掉 22px 经典标题栏）。
         // AppWindow.Resize 直接对应物理像素（WinUI 无边框窗口客户区≈整窗），
-        // 所以客户区宽度直接给 527——之前额外加 frame 补偿导致窗口宽了 18px，
-        // 右侧会多出留白，和用户标注的「数值框距右边 20px」对不上。
         const int contentW = 527;
         const int contentH = 402;
         var scale = GetDpiScale();
-        var titleBar = 32.0;  // WinUI 3 默认标题栏（DIP）
+        var titleBar = 32.0; // WinUI 3 默认标题栏（DIP）
 
         _window.AppWindow.Resize(new SizeInt32(
             (int)Math.Round(contentW * scale),
@@ -163,15 +137,10 @@ internal sealed class ColorDialogWindow
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr SetFocus(IntPtr hWnd);
 
-    // ------------------------------------------------------------------
     // 界面构建
-    // ------------------------------------------------------------------
 
     private FrameworkElement BuildContent()
     {
-        // 按参考图坐标绝对定位（客户区 527×402，坐标已减去 22px 标题栏）。
-        // 用 Canvas 而不是 StackPanel，是为了让每个组件的位置和尺寸
-        // 与截图严格对齐——StackPanel 会按内容自动撑开，做不到像素级一致。
         var canvas = new Canvas { Width = 527, Height = 402 };
 
         // ---- 左：基本颜色 ----
@@ -212,7 +181,6 @@ internal sealed class ColorDialogWindow
         // ---- 右：色相 / 亮度区 ----
         BuildSpectrum(canvas);
 
-        // ---- 右：预览块（圆角，宽 69，按标注 69×54）----
         _preview = new Border
         {
             Width = 69,
@@ -228,7 +196,6 @@ internal sealed class ColorDialogWindow
 
         AddText(canvas, "颜色|纯色(O)", 271, 340, 9);
 
-        // ---- 右：六个数值输入框（红框标注 31×25，行距 4~5px）----
         _hueBox = MakeNumberBox();
         _satBox = MakeNumberBox();
         _lumBox = MakeNumberBox();
@@ -236,7 +203,6 @@ internal sealed class ColorDialogWindow
         _greenBox = MakeNumberBox();
         _blueBox = MakeNumberBox();
 
-        // 预览块右缘 340，所以第二行「饱和度(S):」标签从 344 起，避让预览块
         // 标签右对齐到框左缘：左列 399、右列 476
         AddLabeledBox(canvas, "色调(E):", _hueBox, 399, 275);
         AddLabeledBox(canvas, "红(R):", _redBox, 476, 275);
@@ -252,7 +218,6 @@ internal sealed class ColorDialogWindow
         _greenBox.TextChanged += (_, _) => ApplyFromNumbers(changed: "g");
         _blueBox.TextChanged += (_, _) => ApplyFromNumbers(changed: "b");
 
-        // ---- 右：添加到自定义颜色（红框标注 246×26）----
         var addCustom = new Button
         {
             Content = "添加到自定义颜色(A)",
@@ -316,13 +281,6 @@ internal sealed class ColorDialogWindow
         canvas.Children.Add(block);
     }
 
-    /// <summary>
-    /// 标签 + 数字框。标签字号 12，固定 70px 宽、文字右对齐，右缘贴框左边。
-    ///
-    /// 不用 Measure(DesiredSize) 自适应宽度：窗口内容在布局前 Measure 出的宽度
-    /// 在 DPI 缩放下偏小，会导致长标签仍压到框上。固定 70 足够容纳「饱和度(S):」，
-    /// 且右对齐后所有标签右缘统一贴框，视觉整齐。
-    /// </summary>
     private static void AddLabeledBox(Canvas canvas, string label, TextBox box, double boxX, double y)
     {
         const double labelWidth = 70;
@@ -381,20 +339,11 @@ internal sealed class ColorDialogWindow
         return border;
     }
 
-    /// <summary>
-    /// 构建色相/饱和度面板与右侧亮度竖条。
-    ///
-    /// 面板用 WriteableBitmap 逐像素生成，而不是叠渐变层——因为正确模型是
-    /// HSL 的 H(横) × S(纵)，L 固定 50%：顶部饱和鲜艳、底部是 **50% 灰**，
-    /// 不是黑色。渐变层叠不出这种「彩色→灰」的过渡。
-    /// </summary>
     private void BuildSpectrum(Canvas canvas)
     {
         const int w = 215;
         const int h = 258;
 
-        // Canvas 默认 Background 为 null，不参与命中测试——必须给透明背景，
-        // 否则整个面板点不动（图片子元素还设了 IsHitTestVisible=false 穿透）。
         _spectrum = new Canvas
         {
             Width = w,
@@ -431,7 +380,6 @@ internal sealed class ColorDialogWindow
             StrokeThickness = 2,
             IsHitTestVisible = false,
         };
-        // 黑色外圈，保证在浅色区也看得见
         _cursor.Fill = new SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
         _spectrum.Children.Add(_cursor);
 
@@ -472,7 +420,6 @@ internal sealed class ColorDialogWindow
         Canvas.SetLeft(_valueBar, 492);
         Canvas.SetTop(_valueBar, SpectrumTop);
         // 竖条也可拖动改亮度：Border 有渐变背景，本身能命中。
-        // 同样标记拖动源，避免拖到色相面板时那边跟着变。
         _valueBar.PointerPressed += (_, e) =>
         {
             _dragSource = "valuebar";
@@ -509,7 +456,6 @@ internal sealed class ColorDialogWindow
         canvas.Children.Add(_valueKnob);
     }
 
-    /// <summary>逐像素生成 H×S（L=50%）色板。</summary>
     private static WriteableBitmap BuildSpectrumImage(int w, int h)
     {
         var bitmap = new WriteableBitmap(w, h);
@@ -523,7 +469,7 @@ internal sealed class ColorDialogWindow
                 var hue = (double)x / (w - 1) * 360.0;
                 var c = HslToRgb(hue, s, 0.5);
                 var i = (y * w + x) * 4;
-                pixels[i] = c.B;      // BGRA
+                pixels[i] = c.B; // BGRA
                 pixels[i + 1] = c.G;
                 pixels[i + 2] = c.R;
                 pixels[i + 3] = 255;
@@ -539,9 +485,6 @@ internal sealed class ColorDialogWindow
         return bitmap;
     }
 
-    /// <summary>竖条渐变随当前颜色更新：白 → 该色 → 黑。
-    /// 用权威的 _h/_s 而不是从 _color 反算——亮度为 0 时 _color 是黑，
-    /// 反算会得到 s=0，竖条就退化成白-灰-黑了。</summary>
     private void UpdateValueBar()
     {
         var h = _h;
@@ -572,9 +515,7 @@ internal sealed class ColorDialogWindow
         VerticalContentAlignment = VerticalAlignment.Center,
     };
 
-    // ------------------------------------------------------------------
     // 交互
-    // ------------------------------------------------------------------
 
     private void PickFromSpectrum(Windows.Foundation.Point p)
     {
@@ -586,7 +527,6 @@ internal sealed class ColorDialogWindow
         SyncFromHsl(includeSpectrumCursor: true);
     }
 
-    /// <summary>点击/拖动亮度竖条：只改 L，色调和饱和度保持不变。</summary>
     private void PickFromValueBar(Windows.Foundation.Point p)
     {
         if (p.Y < 0 || p.Y > _valueBar.Height)
@@ -608,7 +548,6 @@ internal sealed class ColorDialogWindow
         if (changed is "h" or "s" or "l")
         {
             // 程序回写 TextBox 会间接触发 TextChanged。若解析出的值与当前状态
-            // 一致（差异在取整误差内），说明只是回写，忽略——否则会把拖动
             // 亮度时的不必要运算也变成状态变更。
             if (changed == "h")
             {
@@ -649,9 +588,7 @@ internal sealed class ColorDialogWindow
             var g = (byte)ReadBox(_greenBox, 0, 255);
             var b = (byte)ReadBox(_blueBox, 0, 255);
 
-            // 关键保护：拖亮度条时 RGB 框会被回写成新颜色，从而触发这里的
             // TextChanged。此时解析出的 RGB 恰好等于当前颜色，直接忽略，
-            // 绝不能反算 HSL——那正是「调亮度时色调/饱和度被改掉」的来源。
             if (r == _color.R && g == _color.G && b == _color.B)
             {
                 return;
@@ -700,7 +637,6 @@ internal sealed class ColorDialogWindow
         }
     }
 
-    /// <summary>从 RGB 设定颜色：反算 HSL 后同步 UI（用于初始值、色块点击、RGB 输入）。</summary>
     private void SetColorFromRgb(Color color, bool includeSpectrumCursor)
     {
         var (h, s, l) = RgbToHsl(color);
@@ -710,10 +646,6 @@ internal sealed class ColorDialogWindow
         SyncFromHsl(includeSpectrumCursor);
     }
 
-    /// <summary>
-    /// 由权威 HSL 状态派生所有 UI。各控件只改自己那一维（面板改 h/s、竖条改 l），
-    /// 其余维度原样保留，所以调亮度不会影响色调和饱和度。
-    /// </summary>
     private void SyncFromHsl(bool includeSpectrumCursor)
     {
         _syncing = true;
@@ -736,7 +668,6 @@ internal sealed class ColorDialogWindow
                 Canvas.SetLeft(_cursor, _h / 360.0 * _spectrum.Width - 5);
                 Canvas.SetTop(_cursor, (1 - _s) * _spectrum.Height - 5);
 
-                // 竖条滑块：L=1 在顶部，L=0 在底部；滑块高于竖条，所以偏离中心
                 UpdateValueBar();
                 var knobY = SpectrumTop + (1 - _l) * _valueBar.Height - _valueKnob.Height / 2;
                 Canvas.SetLeft(_valueKnob, 492 + (_valueBar.Width - _valueKnob.Width) / 2);
@@ -750,9 +681,7 @@ internal sealed class ColorDialogWindow
         }
     }
 
-    // ------------------------------------------------------------------
     // 自定义颜色持久化（临时目录）
-    // ------------------------------------------------------------------
 
     private static string StorePath => Path.Combine(
         Path.GetTempPath(), "uniiewinui3-custom-colors.json");
@@ -804,13 +733,10 @@ internal sealed class ColorDialogWindow
         }
         catch
         {
-            // 写失败只影响下次记忆，不该打断关窗
         }
     }
 
-    // ------------------------------------------------------------------
     // 颜色换算
-    // ------------------------------------------------------------------
 
     private static Color ParseHex(string hex)
     {
@@ -825,7 +751,6 @@ internal sealed class ColorDialogWindow
         };
     }
 
-    /// <summary>RGB → HSL，H 单位度，S/L 单位 0..1。</summary>
     private static (double h, double s, double l) RgbToHsl(Color c)
     {
         double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;

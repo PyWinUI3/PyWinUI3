@@ -3,20 +3,6 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// WebView2 Runtime 探测。
-///
-/// 为什么必须在建树阶段拦下来：WebView2 控件本身能构造，但一旦开始初始化
-/// （EnsureCoreWebView2Async）而机器上没有 Evergreen Runtime，控件会抛异常，
-/// 那块区域直接变白，甚至拖累整个窗口。与其等它炸，不如先探测，
-/// 用灰色占位把这个位置顶上。
-///
-/// 探测只查注册表和文件系统，不加载 WebView2 的任何 Core 类型，
-/// 所以即便运行时彻底缺失，这段代码自己也能安全跑完。
-///
-/// 设环境变量 <c>UNIIEWINUI3_WEBVIEW2_FALLBACK=1</c> 可强制走降级分支（演示 / 测试用）。
-/// 结果缓存一次：同一个宿主进程里系统运行时状态不会变，没必要每个节点查一遍注册表。
-/// </summary>
 internal static class WebView2Runtime
 {
     internal const string ForceFallbackEnv = "UNIIEWINUI3_WEBVIEW2_FALLBACK";
@@ -29,15 +15,6 @@ internal static class WebView2Runtime
 
     public static bool IsAvailable => Available.Value;
 
-    /// <summary>
-    /// 用 WebView2 默认环境初始化，保留标准的证书校验。
-    ///
-    /// 以前这里全局注入 <c>--ignore-certificate-errors</c>，等于对一个进程里
-    /// 所有 WebView2 无条件放行自签名/过期证书——中间人攻击能在用户毫不知情时
-    /// 拿到全部页面数据。现在证书错误走 WebView2Support 的
-    /// <c>ServerCertificateErrorDetected</c>：默认显示错误页，同时向 Python
-    /// 发一条告警，只有应用显式回执 allow 才对那一次请求放行。
-    /// </summary>
     public static async Task EnsureCore(WebView2 web)
     {
         if (web.CoreWebView2 is not null)
@@ -75,11 +52,6 @@ internal static class WebView2Runtime
         return false;
     }
 
-    /// <summary>
-    /// 32/64 两个注册表视图、HKLM/HKCU 两个 hive 都试一遍。
-    /// Evergreen Runtime 通常落在 HKLM 的 WOW6432Node 下，
-    /// 但按用户安装时会写 HKCU，只看一处会漏判。
-    /// </summary>
     private static bool HasEvergreenRegistration()
     {
         foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
@@ -107,7 +79,6 @@ internal static class WebView2Runtime
         return false;
     }
 
-    /// <summary>固定版本（Fixed Version）运行时不写 EdgeUpdate 注册表，再扫一眼常见安装目录。</summary>
     private static bool HasRuntimeDirectory()
     {
         var candidates = new List<string>();

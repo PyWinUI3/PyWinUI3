@@ -8,11 +8,6 @@ using Windows.Graphics;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// WinUI 3 自绘输入对话框。骨架与 <see cref="MessageBoxWindow"/> 完全一致
-/// （标题栏配色/圆角/拖动、Acrylic 内容区、右对齐按钮区、主题跟随），
-/// 只把「图标 + 文字」换成输入框：内容区是单个 TextBox，初始值由调用方给出。
-/// </summary>
 internal sealed class InputDialogWindow : Window
 {
     private const double TitleH = 32;
@@ -93,7 +88,6 @@ internal sealed class InputDialogWindow : Window
             _input.Focus(FocusState.Programmatic);
             _input.SelectAll();
         };
-        // 回车 = 确定，Esc = 取消；与系统输入框习惯一致
         _input.KeyDown += (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Enter)

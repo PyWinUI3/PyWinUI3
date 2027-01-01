@@ -17,11 +17,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import app as app_module  # noqa: E402
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import app as app_module # noqa: E402
 
 HOST_DIR = ROOT / "host" / "UniieWinUI3.Host"
-
 
 class FakeHost:
     def __init__(self) -> None:
@@ -30,12 +29,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class PerfTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="perf", width=800, height=600)
         self.host.sent.clear()
@@ -51,7 +49,6 @@ class PerfTestCase(unittest.TestCase):
         """
         self.app._flush_patches()
         self.host.sent.clear()
-
 
 class TestMergeWindow(PerfTestCase):
     def test_window_is_at_most_one_frame(self):
@@ -88,7 +85,7 @@ class TestMergeWindow(PerfTestCase):
             progress.value = i * 2
             percent.text = f"{i * 2}%"
             swatch.background = "#3C3489"
-            self.app._flush_patches()  # 一帧结束，窗口到期
+            self.app._flush_patches() # 一帧结束，窗口到期
 
         self.assertEqual(len(self.host.sent), 20, "每帧应只发一条 patch")
         self.assertTrue(all(msg["op"] == "patch" for msg in self.host.sent))
@@ -124,7 +121,6 @@ class TestMergeWindow(PerfTestCase):
         self.app._flush_patches()
         self.assertEqual(len(self.host.sent), 2, "flush 之后的新写入必须另起一条 patch")
 
-
 class TestAnimationCost(PerfTestCase):
     def test_animate_width_is_a_single_message(self):
         panel = ui.Column(self.win, width=200)
@@ -148,7 +144,6 @@ class TestAnimationCost(PerfTestCase):
         self.host.sent.clear()
         self.app._flush_patches()
         self.assertEqual(self.host.sent, [])
-
 
 @unittest.skipUnless((HOST_DIR / "Session.cs").is_file(), "没有宿源码（已安装 wheel）")
 class TestHostHotPath(unittest.TestCase):
@@ -185,7 +180,6 @@ class TestHostHotPath(unittest.TestCase):
             self.session,
             "patch 又逐条回 ack 了：Python 侧根本不读，纯浪费一半出站流量",
         )
-
 
 if __name__ == "__main__":
     unittest.main()

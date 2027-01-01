@@ -5,23 +5,6 @@ using Windows.Foundation;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 虚拟绝对定位容器（Python 侧的 <c>vm_place</c>）。
-///
-/// 布局计算全在 C#：每个直接子控件用附加属性描述位置与尺寸，
-/// <see cref="ArrangeOverride"/> 按容器实际尺寸把坐标算出来。Python 只下发属性，
-/// 不监听尺寸变化、不算坐标——容器缩放时由 WinUI 自动重新 Arrange。
-///
-/// 语义对齐 tkinter <c>place()</c>：
-/// - <c>x</c> / <c>y</c>：绝对像素偏移
-/// - <c>relX</c> / <c>relY</c>：相对容器宽高的比例（0..1），与 x/y 相加
-/// - <c>width</c> / <c>height</c>：显式尺寸；没有则用 DesiredSize
-/// - <c>relWidth</c> / <c>relHeight</c>：相对容器宽高的比例，优先于显式尺寸
-/// - <c>anchor</c>：x/y 指向控件的哪个锚点（nw/n/ne/w/center/e/sw/s/se，默认 nw）
-///
-/// 可嵌套：本类本身是 Panel，放进另一个 VmPlacePanel 时同样用附加属性定位。
-/// 最外层（父为窗口根 StackPanel/Grid）不用这些属性，走普通布局。
-/// </summary>
 internal sealed class VmPlacePanel : Panel
 {
     // ---------------- 附加属性 ----------------
@@ -41,8 +24,6 @@ internal sealed class VmPlacePanel : Panel
             typeof(VmPlacePanel),
             new PropertyMetadata(defaultValue));
 
-    // 附加属性变化必须让父面板重新 Arrange，否则运行期 patch 改坐标不生效。
-    // DependencyProperty 默认不标记 AffectsArrange，这里在 setter 里显式触发。
     private static void SetAndInvalidate(UIElement e, DependencyProperty prop, object value)
     {
         e.SetValue(prop, value);
@@ -70,11 +51,6 @@ internal sealed class VmPlacePanel : Panel
 
     // ---------------- 布局 ----------------
 
-    /// <summary>
-    /// 有限方向撑满父容器（Grid 单元格、显式尺寸），这样 relX/relWidth
-    /// 相对容器宽高才有意义；无限方向（StackPanel 的堆叠轴）返回 0，
-    /// 交给显式 width/height 决定。子控件按可用空间量一次供 Arrange 用。
-    /// </summary>
     protected override Size MeasureOverride(Size availableSize)
     {
         foreach (var child in Children)

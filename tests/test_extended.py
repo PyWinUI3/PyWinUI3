@@ -8,11 +8,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.event import Event  # noqa: E402
-from uniiewinui3.extended import __all__ as EXTENDED_NAMES  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.event import Event # noqa: E402
+from uniiewinui3.extended import __all__ as EXTENDED_NAMES # noqa: E402
 
 class TestQueryMessage(unittest.TestCase):
     def test_shape(self):
@@ -43,14 +42,12 @@ class TestQueryMessage(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             ui.App().query("n0", "windowState")
 
-
 class TestExtendedExports(unittest.TestCase):
     def test_all_names_exported(self):
         for name in EXTENDED_NAMES:
             self.assertTrue(hasattr(ui, name), f"{name} 没有从包顶层导出")
 
     def test_extended_count(self):
-        # 0.2.2 起：Icon（35→36）、画布图元 +7（→43）、Canvas2D（→44）、Viewport3D（→45）
         self.assertEqual(len(EXTENDED_NAMES), 46)
 
     def test_no_duplicate_exports(self):
@@ -67,7 +64,6 @@ class TestExtendedExports(unittest.TestCase):
         }
         for class_name, type_name in expected.items():
             self.assertEqual(getattr(ui, class_name)._type, type_name)
-
 
 class TestExtendedProps(unittest.TestCase):
     def setUp(self):
@@ -176,7 +172,6 @@ class TestExtendedProps(unittest.TestCase):
         self.assertEqual(by_id[child._id]["props"]["below"], anchor._id)
         self.assertEqual(by_id[anchor._id]["props"]["alignLeftWithPanel"], True)
 
-
 class TestNewConveniences(unittest.TestCase):
     def setUp(self):
         self.app = ui.App()
@@ -212,7 +207,6 @@ class TestNewConveniences(unittest.TestCase):
 
     def test_dialog_kind_is_sent(self):
         self.assertEqual(protocol.dialog("a", "b", "error")["kind"], "error")
-
 
 if __name__ == "__main__":
     unittest.main()

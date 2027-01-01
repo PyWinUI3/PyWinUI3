@@ -24,7 +24,6 @@ HOST_EXE = "UniieWinUI3.Host.exe"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
-
 def default_exe() -> Path:
     root = Path(__file__).resolve().parents[1]
     candidates = sorted(
@@ -35,7 +34,6 @@ def default_exe() -> Path:
     if not candidates:
         raise SystemExit(f"找不到 {HOST_EXE}，先 dotnet build")
     return candidates[0]
-
 
 class Host:
     def __init__(self, exe: Path):
@@ -94,7 +92,6 @@ class Host:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
 
-
 def find_window(pid: int) -> tuple[int, int, int, int, int] | None:
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     result: list[tuple[int, int, int, int, int]] = []
@@ -111,14 +108,12 @@ def find_window(pid: int) -> tuple[int, int, int, int, int] | None:
     user32.EnumWindows(enum_proc(callback), 0)
     return result[0] if result else None
 
-
 def click(x: int, y: int) -> None:
     user32.SetCursorPos(x, y)
     time.sleep(0.15)
-    user32.mouse_event(0x0002, 0, 0, 0, 0)  # LEFTDOWN
+    user32.mouse_event(0x0002, 0, 0, 0, 0) # LEFTDOWN
     time.sleep(0.05)
-    user32.mouse_event(0x0004, 0, 0, 0, 0)  # LEFTUP
-
+    user32.mouse_event(0x0004, 0, 0, 0, 0) # LEFTUP
 
 def main() -> int:
     exe = default_exe()
@@ -191,7 +186,6 @@ def main() -> int:
         return 1
     print("ALL PASSED")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

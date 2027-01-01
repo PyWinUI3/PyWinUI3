@@ -20,21 +20,9 @@ using XamlPath = Microsoft.UI.Xaml.Shapes.Path;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 扩展属性分发：新控件的属性 + 首版漏掉的通用属性。
-///
-/// 调用约定：PropertyApplier 在每条属性上先问这里，返回 true 表示已消费，
-/// 返回 false 表示「这个 key / 控件组合不归我管」，交回原有 switch。
-/// 这样基础控件的既有行为一行都不用改。
-///
-/// 已识别但赋值失败的属性也返回 true（并打 warn），否则会掉回主 switch
-/// 触发一条误导性的「未知属性」告警。
-/// </summary>
 internal static class ExtendedProperties
 {
-    // ------------------------------------------------------------------
     // 图片解码提示
-    // ------------------------------------------------------------------
 
     private sealed class DecodeHints
     {
@@ -42,12 +30,6 @@ internal static class ExtendedProperties
         public int Height;
     }
 
-    /// <summary>
-    /// DecodePixelWidth/Height 必须在设置 UriSource 之前落到 BitmapImage 上，
-    /// 但 props 是字典，用户写 kwargs 的顺序不保证。所以先整包收集一遍，
-    /// ApplyImageSource 创建 BitmapImage 时再来取。
-    /// ConditionalWeakTable 让提示跟着控件走，节点销毁后自动回收。
-    /// </summary>
     private static readonly ConditionalWeakTable<FrameworkElement, DecodeHints> ImageHints = new();
 
     public static void Prepare(FrameworkElement element, JsonObject? props)
@@ -85,9 +67,7 @@ internal static class ExtendedProperties
         }
     }
 
-    // ------------------------------------------------------------------
     // 分发
-    // ------------------------------------------------------------------
 
     public static bool TryApply(
         FrameworkElement element,
@@ -113,7 +93,6 @@ internal static class ExtendedProperties
         Action<string> warn)
     {
         // TabPage（TabViewItem）与固定选项卡是新增元素，主 switch 不认识它们。
-        // 先在这里消费专有属性，避免掉回去报一条误导性的「未知属性」。
         // WebView2 的设置要等 CoreWebView2 初始化，先交给支持层缓存；
         // 降级占位是 Border，这里认下名字并静默忽略，别刷「未知属性」。
         if (WebView2Support.IsSettingKey(key))
@@ -167,7 +146,6 @@ internal static class ExtendedProperties
 
         switch (key)
         {
-            // ================= 通用 FrameworkElement =================
             case "name":
                 e.Name = ValueParsers.AsString(v) ?? "";
                 return true;
@@ -269,7 +247,6 @@ internal static class ExtendedProperties
                     horizontal.HorizontalScrollBarVisibility = ParseScrollBarVisibility(horizontalMode);
                 return true;
 
-            // ================= 扩展控件：与旧 switch 同名的 key =================
             // 只在这些扩展控件上接管；其他控件返回 false，原有逻辑照常生效。
             case "text":
                 return ApplyExtendedText(e, v, warn);
@@ -318,7 +295,6 @@ internal static class ExtendedProperties
 
             case "zIndex":
                 // 同一 Canvas 内的叠放次序：数值大的盖在上面。
-                // 拖动、选中高亮这类场景必须能把目标临时提到最前。
                 if (ValueParsers.AsInt(v) is { } zIndex)
                 {
                     Canvas.SetZIndex(e, zIndex);
@@ -327,9 +303,7 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // ================= vm_place 虚拟绝对定位容器 =================
             // 只是把 tkinter place() 的参数存成 VmPlacePanel 的附加属性；
-            // 真正的坐标计算全在 VmPlacePanel.ArrangeOverride，由容器尺寸驱动，
             // Python 端不监听尺寸变化、不算坐标。非 vm_place 的子节点设了也无害。
             case "x":
                 if (ValueParsers.AsDouble(v) is { } placeX)
@@ -415,7 +389,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "d":
-                // Path 的几何数据，直接吃 SVG 的 d 语法（XAML 路径标记与之基本兼容）
                 if (e is XamlPath pathNode)
                 {
                     var data = ValueParsers.AsString(v);
@@ -449,7 +422,6 @@ internal static class ExtendedProperties
 
                 return false;
 
-            // 完整变换：旋转 / 缩放 / 平移一次给齐，绕 originX/originY（0-1 比例）生效
             case "transform":
                 if (v is JsonObject transform)
                 {
@@ -615,8 +587,6 @@ internal static class ExtendedProperties
                 return false;
 
             case "view":
-                // 画布视图变换：一次给齐缩放和平移，避免三个属性互相覆盖。
-                // 同名双逻辑下 Canvas 可能是 XAML Panel 或 Win2D CanvasControl，两者都支持。
                 if ((e is Canvas || e is CanvasControl) && v is JsonObject view)
                 {
                     var scale = ValueParsers.AsDouble(view["scale"]) ?? 1;
@@ -881,8 +851,6 @@ internal static class ExtendedProperties
                         : TwoPaneViewPriority.Pane1;
                 return true;
             case "isMoreButtonVisible":
-                // 自绘调色框没有"更多"按钮这一概念，属性保留以兼容旧代码，
-                // 消费掉但不产生视觉效果（避免报未知属性告警）。
                 return e is CustomColorPicker;
 
             default:
@@ -890,9 +858,7 @@ internal static class ExtendedProperties
         }
     }
 
-    // ------------------------------------------------------------------
     // 与主 switch 同名的 key：只接管扩展控件
-    // ------------------------------------------------------------------
 
     private static PenLineCap ParsePenCap(string cap) => cap.ToLowerInvariant() switch
     {
@@ -901,16 +867,6 @@ internal static class ExtendedProperties
         _ => PenLineCap.Flat,
     };
 
-    /// <summary>
-    /// 把 SVG 路径标记（M / L / H / V / C / S / Q / T / A / Z）解析成 PathGeometry。
-    ///
-    /// 不用 XamlReader：WinUI 3 的 XamlReader 不接受 <c>Data="M0,0 L10,10"</c> 这种
-    /// 字符串（实测连最简单的路径都报 "Value does not fall within the expected range"），
-    /// 所以这里自己做词法 + 构造，既可靠也不依赖 XAML 解析器。
-    ///
-    /// 支持相对命令（小写）与隐式重复参数（如 "L 1 2 3 4" 等于两段）。
-    /// 弧命令 A 直接映射到 ArcSegment，不转成贝塞尔（WinUI 原生支持弧）。
-    /// </summary>
     private static Geometry? ParsePathData(string data)
     {
         if (string.IsNullOrWhiteSpace(data))
@@ -1267,10 +1223,6 @@ internal static class ExtendedProperties
         return geometry;
     }
 
-    /// <summary>
-    /// 把路径字符串拆成「命令字符 / 数字」混合 token。
-    /// 兼容 "M 1,2 L 3 4"、"M1,2L3,4"、"M1-2"（负号直接跟数字）等写法。
-    /// </summary>
     internal static List<object> TokenizePath(string data)
     {
         var tokens = new List<object>(data.Length / 2);
@@ -1321,7 +1273,6 @@ internal static class ExtendedProperties
 
             if (i == start)
             {
-                // 无法识别的字符，跳过，避免死循环
                 i++;
                 continue;
             }
@@ -1339,23 +1290,6 @@ internal static class ExtendedProperties
         return tokens;
     }
 
-    /// <summary>
-    /// 富文本：<c>richText</c> 接受 span 数组，逐段生成带格式的 Run。
-    ///
-    /// 每个元素（JsonObject）支持的字段：
-    /// <list type="bullet">
-    ///   <item>text / bold / italic / underline / size / color：文字与字形（原有）</item>
-    ///   <item>url：超链接——包成 Hyperlink，点击由系统打开浏览器</item>
-    ///   <item>image：内联图片路径 / data URI / http URL，生成一个内联 Image</item>
-    ///   <item>break：true 时结束当前段落、另起一段（多段落）</item>
-    /// </list>
-    /// 裸字符串按无格式片段处理，允许 ["普通", {"text":"粗","bold":true}] 混排。
-    /// 文本里的 \n 也当段落分隔。
-    ///
-    /// RichTextBlock 用 XAML Inline 树渲染；RichEditBox 用 ITextRange 逐段追加，
-    /// 文字格式生效，图片用 IntegrateServices.InsertImage 插入，超链接以带下划线的
-    /// 蓝色文字表达（可编辑区不做真正的超链接导航）。
-    /// </summary>
     private static bool ApplyRichText(FrameworkElement e, JsonNode? v, Action<string> warn)
     {
         if (v is not JsonArray spans)
@@ -1377,7 +1311,6 @@ internal static class ExtendedProperties
         return false;
     }
 
-    /// <summary>把一个 span（或裸字符串）变成一组 XAML Inline，遇到 break/\n 另起段落。</summary>
     private static void AppendInlines(
         Microsoft.UI.Xaml.Documents.Paragraph paragraph,
         JsonNode node,
@@ -1442,7 +1375,6 @@ internal static class ExtendedProperties
         }
     }
 
-    /// <summary>按 span 字段设置 Run 的字形（bold/italic/underline/size/color）。</summary>
     private static void ApplyRunFormat(Run run, JsonObject span)
     {
         if (ValueParsers.AsBool(span["bold"]) == true)
@@ -1467,10 +1399,6 @@ internal static class ExtendedProperties
         }
     }
 
-    /// <summary>
-    /// 文本里含 \n 时按段落切开，其余整段作为一个 Inline 加入。
-    /// 超链接的 \n 拆段退化成普通文本——链接跨段没有意义。
-    /// </summary>
     private static void AppendInlineWithBreaks(
         Microsoft.UI.Xaml.Documents.Paragraph paragraph,
         Inline inline,
@@ -1523,7 +1451,6 @@ internal static class ExtendedProperties
         }
     }
 
-    /// <summary>构造内联图片。path / data URI 用 BitmapImage，.svg 用 SvgImageSource。</summary>
     private static InlineUIContainer? BuildInlineImage(string source, JsonObject span, Action<string> warn)
     {
         try
@@ -1562,7 +1489,6 @@ internal static class ExtendedProperties
                 imageSource = bitmap;
             }
 
-            // WinUI 3 的 Inlines 没有 InlineImage，用 InlineUIContainer 包一个 Image
             var image = new Image { Source = imageSource };
             if (ValueParsers.AsDouble(span["width"]) is { } w && w > 0)
             {
@@ -1581,7 +1507,6 @@ internal static class ExtendedProperties
         }
     }
 
-    /// <summary>把 span 数组渲染进只读 RichTextBlock。</summary>
     private static bool ApplyRichTextBlock(
         RichTextBlock rich,
         JsonArray spans,
@@ -1608,10 +1533,6 @@ internal static class ExtendedProperties
         return true;
     }
 
-    /// <summary>
-    /// 把 span 数组渲染进可编辑 RichEditBox：逐段 SetText + 设 CharacterFormat。
-    /// 超链接以蓝色下划线文字表达（可编辑区不导航）；图片用 InsertImage 插入。
-    /// </summary>
     private static bool ApplyRichEditBox(
         RichEditBox edit,
         JsonArray spans,
@@ -1654,7 +1575,6 @@ internal static class ExtendedProperties
         return true;
     }
 
-    /// <summary>在当前文档末尾追加一段文字，并按 span 设置字形。</summary>
     private static void AppendEditText(
         Microsoft.UI.Text.RichEditTextDocument document,
         string text,
@@ -1695,7 +1615,6 @@ internal static class ExtendedProperties
         document.Selection.SetRange(start + normalized.Length, start + normalized.Length);
     }
 
-    /// <summary>RichEditBox 内联图片：路径 / data URI → 字节流 → ITextRange.InsertImage。</summary>
     private static void InsertEditImage(
         Microsoft.UI.Text.RichEditTextDocument document,
         string source,
@@ -1875,7 +1794,6 @@ internal static class ExtendedProperties
                 if (index >= 0 && index < tabs.TabItems.Count)
                     tabs.SelectedItem = tabs.TabItems[index];
                 return true;
-            // GridView / FlipView 都是 Selector，但原有 ComboBox / ListView
             // 的 selectedIndex 仍归主 switch，别在这里截走。
             case Selector selector when selector is not ComboBox and not ListView:
                 selector.SelectedIndex = index;
@@ -1885,9 +1803,7 @@ internal static class ExtendedProperties
         }
     }
 
-    // ------------------------------------------------------------------
     // items：不同控件的条目类型完全不同，集中在这里构造
-    // ------------------------------------------------------------------
 
     private static bool ApplyExtendedItems(FrameworkElement e, JsonArray array, Action<string> warn)
     {
@@ -1907,7 +1823,6 @@ internal static class ExtendedProperties
             case FlipView flip:
                 flip.ItemsSource = labels;
                 return true;
-            // ListView / ComboBox 的 items 由原 switch 处理（支持带图标的富项），
             // 这里刻意不接管。
             case AutoSuggestBox suggest:
                 suggest.ItemsSource = labels;
@@ -2012,9 +1927,7 @@ internal static class ExtendedProperties
         }
     }
 
-    // ------------------------------------------------------------------
     // 日期 / 时间 / 滚动条
-    // ------------------------------------------------------------------
 
     private static bool ApplyDate(FrameworkElement e, JsonNode? v, Action<string> warn)
     {

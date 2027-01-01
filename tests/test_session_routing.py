@@ -15,9 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
 
 class FakeHost:
     """只记录出站报文的假宿主，用来断言 patch 实际带哪个 session。"""
@@ -28,12 +27,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class SessionRoutingTest(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         # 建两扇窗：第一扇是 main，第二扇自动分到 w1
         self.main = ui.Window(self.app, title="主")
@@ -61,7 +59,7 @@ class SessionRoutingTest(unittest.TestCase):
     def test_set_op_on_subwindow_routes_to_w1(self):
         """新建的合并 set op 保留 _session，flush 后打到 w1 而非 main。"""
         label = ui.Label(self.sub, "x")
-        self.flush()  # 先落地 insert，避免混进断言
+        self.flush()
         label.configure(text="改了")
         patches = self.flush()
         self.assertEqual(len(patches), 1, patches)
@@ -85,7 +83,6 @@ class SessionRoutingTest(unittest.TestCase):
         sessions = [p.get("session", "main") for p in patches]
         self.assertIn("main", sessions, patches)
         self.assertIn("w1", sessions, patches)
-        # 绝不能出现一条 patch 同时带两个窗口的 title
         for p in patches:
             titles = [
                 op["props"]["title"]
@@ -120,10 +117,8 @@ class SessionRoutingTest(unittest.TestCase):
         self.assertEqual(len(invokes), 1)
         self.assertEqual(invokes[0]["method"], "respond_certificate_error")
         self.assertEqual(invokes[0]["args"], {"requestId": "cert1", "allow": True})
-        # main 会话在协议里省略 session 字段（与旧版报文兼容）
         self.assertNotIn("session", invokes[0])
         self.assertTrue(hasattr(web, "on_certificate_error"))
-
 
 if __name__ == "__main__":
     unittest.main()

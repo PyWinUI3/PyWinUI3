@@ -27,13 +27,11 @@ _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
 
-
 def is_running_as_pythonw() -> bool:
     if not sys.platform.startswith("win"):
         return True
     exe = os.path.basename(sys.executable or "").lower()
     return exe.startswith("pythonw")
-
 
 def find_pythonw() -> str | None:
     if not sys.executable:
@@ -52,7 +50,6 @@ def find_pythonw() -> str | None:
         pass
     return None
 
-
 def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if argv is not None:
         return list(argv)
@@ -62,7 +59,6 @@ def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if main_file and os.path.isfile(main_file):
         return [main_file] + list(sys.argv[1:])
     return None
-
 
 def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
     if not sys.platform.startswith("win"):
@@ -99,7 +95,6 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
         return False
 
     return True
-
 
 def main() -> None:
     import uniiewinui3 as ui
@@ -155,7 +150,6 @@ def main() -> None:
 
     def on_return(_event) -> None:
         # 宿主什么都不会替你做，这里只改状态文字；
-        # 真实应用里通常切回上一页，或者 win.close()。
         status.set_text("← 返回按钮被点击（示例里不关窗）")
 
     def on_more_menu(event) -> None:
@@ -171,7 +165,6 @@ def main() -> None:
     def on_submit(event) -> None:
         status.set_text("搜索：" + event.data.get("text", ""))
 
-    # command= 走 tkinter 语义：包装成无参 lambda，回调不能带事件参数
     def toggle_return() -> None:
         state["return"] = not state["return"]
         win.configure(return_button=state["return"])
@@ -183,7 +176,6 @@ def main() -> None:
         btn_input.configure(text="隐藏输入框" if state["input"] else "显示输入框")
 
     def toggle_icon() -> None:
-        # 图标写法和其它控件一致：字形或图片路径都能用
         state["icon"] = not state["icon"]
         win.configure(text_input_icon="\uE71B" if state["icon"] else "\uE721")
         btn_icon.configure(text="换回放大镜" if state["icon"] else "换成文件夹")
@@ -213,7 +205,6 @@ def main() -> None:
     )
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     if relaunch_with_pythonw():

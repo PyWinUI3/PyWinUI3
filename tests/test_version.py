@@ -6,7 +6,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-
 class TestVersionConsistency(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -43,7 +42,6 @@ class TestVersionConsistency(unittest.TestCase):
         m = re.search(r'^version = "([^"]+)"', self.pyproject, re.M)
         assert m is not None
         self.assertEqual(found, {m.group(1)})
-
 
 if __name__ == "__main__":
     unittest.main()

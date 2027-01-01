@@ -16,16 +16,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from smoke_render import Host, default_exe  # noqa: E402
+from smoke_render import Host, default_exe # noqa: E402
 
 FAILURES: list[str] = []
-
 
 def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  {detail}" if detail else ""))
     if not ok:
         FAILURES.append(name)
-
 
 def wait_ready(host: Host, timeout: float = 15.0) -> dict:
     deadline = time.monotonic() + timeout
@@ -35,7 +33,6 @@ def wait_ready(host: Host, timeout: float = 15.0) -> dict:
             return msg
     raise RuntimeError("没有收到 ready")
 
-
 def drain_until(host: Host, predicate, timeout: float = 10.0):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -43,7 +40,6 @@ def drain_until(host: Host, predicate, timeout: float = 10.0):
         if predicate(msg):
             return msg
     return None
-
 
 def main() -> None:
     host = Host(default_exe())
@@ -68,7 +64,6 @@ def main() -> None:
         ack = drain_until(host, lambda m: m.get("t") == "ack")
         check("render 收到 ack", ack is not None)
 
-        # query 读回：自绘控件必须给出同样的 #AARRGGBB
         host.send({"op": "query", "id": "q1", "node": "cp", "key": "color"})
         result = drain_until(host, lambda m: m.get("t") == "result" and m.get("id") == "q1")
         check("query color 读回成功", result is not None and result.get("ok"), str(result))
@@ -80,7 +75,7 @@ def main() -> None:
             "op": "patch", "rev": 2,
             "ops": [{"t": "set", "id": "cp", "props": {"color": "#FF00FF00"}}],
         })
-        time.sleep(0.4)  # 等 UI 线程应用 patch
+        time.sleep(0.4) # 等 UI 线程应用 patch
         host.send({"op": "query", "id": "q2", "node": "cp", "key": "color"})
         result2 = drain_until(host, lambda m: m.get("t") == "result" and m.get("id") == "q2")
         check("patch 后 color 更新", result2 is not None and result2.get("value") == "#FF00FF00",
@@ -95,7 +90,6 @@ def main() -> None:
         print(f"\n失败 {len(FAILURES)} 项: {FAILURES}")
         raise SystemExit(1)
     print("\n全部通过：自绘 ColorPicker 读写链正常")
-
 
 if __name__ == "__main__":
     main()

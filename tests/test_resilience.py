@@ -17,11 +17,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.errors import HostExited  # noqa: E402
-from uniiewinui3.transport import _CLOSED, HostProcess  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.errors import HostExited # noqa: E402
+from uniiewinui3.transport import _CLOSED, HostProcess # noqa: E402
 
 class TestEncodeRejectsNonFinite(unittest.TestCase):
     def test_nan_rejected(self):
@@ -42,10 +41,8 @@ class TestEncodeRejectsNonFinite(unittest.TestCase):
             protocol.encode({"value": float("nan")})
         self.assertIn("NaN", str(ctx.exception))
 
-
 class TestPersistentEof(unittest.TestCase):
     def setUp(self) -> None:
-        # 不 start()：只测队列语义，不拉起真实进程
         self.host = HostProcess(Path("does-not-exist.exe"))
         self.host._queue.put(_CLOSED)
 
@@ -61,7 +58,6 @@ class TestPersistentEof(unittest.TestCase):
         with self.assertRaises(HostExited):
             self.host.recv(timeout=5.0)
         self.assertLess(time.monotonic() - started, 0.5, "第二次 recv 又退化成等待超时了")
-
 
 class ByeHost(HostProcess):
     """一条 bye 之后就没有消息的假宿主。
@@ -84,24 +80,21 @@ class ByeHost(HostProcess):
     def recv(self, timeout: float | None = None) -> dict:
         return {"t": "bye", "code": 0}
 
-
 class TestQueryOnBye(unittest.TestCase):
     def test_query_raises_host_exited(self):
         app = ui.App()
         host = ByeHost()
-        app._host = host  # type: ignore[assignment]
+        app._host = host # type: ignore[assignment]
 
         started = time.monotonic()
         with self.assertRaises(HostExited) as ctx:
             app.query("n1", "text", timeout=5.0)
         self.assertLess(time.monotonic() - started, 0.5, "收到 bye 还在等超时")
 
-        # 异常必须真的从宿主状态里取到字段——这正是 AttributeError 那次
         # 回归漏掉的部分：只断言异常类型，读错属性同样会「抛出」，只是抛错类型。
         self.assertIsNone(ctx.exception.exit_code)
         self.assertEqual(ctx.exception.stderr, "")
         app._host = None
-
 
 class TestAppLifecycle(unittest.TestCase):
     def test_shutdown_clears_rendered_and_default(self):
@@ -119,7 +112,6 @@ class TestAppLifecycle(unittest.TestCase):
         app._shutdown()
         app._shutdown()
         self.assertFalse(app._rendered)
-
 
 if __name__ == "__main__":
     unittest.main()

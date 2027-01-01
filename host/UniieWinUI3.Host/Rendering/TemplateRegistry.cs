@@ -3,15 +3,6 @@ using UniieWinUI3.Host.Protocol;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 控件模板注册表：名字 → 一组带局部 id 的节点声明。
-///
-/// 模板由 Python 用 templateDefine 下发，宿主只保存，不做属性解析；真正展开在
-/// FormRenderer.InstantiateTemplate：按 idMap 把局部 id 换成真实 id、套用属性覆盖、
-/// 走和 render/insert 一样的建节点→应用属性→组装父子→挂事件管线。
-///
-/// 同名模板重复定义以最后一次为准，方便运行期替换整套 UI 片段。
-/// </summary>
 internal static class TemplateRegistry
 {
     private static readonly Dictionary<string, List<NodeSpec>> Templates =
@@ -30,10 +21,6 @@ internal static class TemplateRegistry
 
     public static IReadOnlyCollection<string> Names => Templates.Keys;
 
-    /// <summary>
-    /// 按 idMap 深拷贝一份模板节点，局部 id 换成真实 id，children/events 的引用同步重映射，
-    /// props 按 override 合并（override 优先）。返回的节点可以直接交给渲染管线。
-    /// </summary>
     public static List<NodeSpec> Expand(
         string name,
         Dictionary<string, string> idMap,
@@ -44,7 +31,6 @@ internal static class TemplateRegistry
             throw new KeyNotFoundException($"模板 \"{name}\" 未定义");
         }
 
-        // 先校验映射完整：模板里出现的每个局部 id 都必须有真实 id
         foreach (var spec in template)
         {
             if (!idMap.ContainsKey(spec.Id))

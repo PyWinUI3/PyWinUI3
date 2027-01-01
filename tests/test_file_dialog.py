@@ -16,11 +16,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.errors import HostTimeout, HostExited  # noqa: E402
-from uniiewinui3.transport import HostProcess  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.errors import HostTimeout, HostExited # noqa: E402
+from uniiewinui3.transport import HostProcess # noqa: E402
 
 class TestFileDialogMessage(unittest.TestCase):
     def test_open_mode(self):
@@ -53,7 +52,6 @@ class TestFileDialogMessage(unittest.TestCase):
         with self.assertRaises(ValueError):
             protocol.file_dialog("f1", "bogus")
 
-
 class FakeHost(HostProcess):
     """按脚本逐条回消息的假宿主，继承真实 HostProcess 以贴近接口。"""
 
@@ -71,11 +69,10 @@ class FakeHost(HostProcess):
             return self._replies.popleft()
         raise HostTimeout("no more replies")
 
-
 class TestFileDialogRoundTrip(unittest.TestCase):
     def _app_with(self, replies):
         app = ui.App()
-        app._host = FakeHost(replies)  # type: ignore[assignment]
+        app._host = FakeHost(replies) # type: ignore[assignment]
         return app
 
     def test_open_returns_paths(self):
@@ -85,7 +82,7 @@ class TestFileDialogRoundTrip(unittest.TestCase):
         ])
         result = app.file_dialog("open")
         self.assertEqual(result, [r"D:\a.txt"])
-        self.assertEqual(app._host.sent[0]["mode"], "open")  # type: ignore[attr-defined]
+        self.assertEqual(app._host.sent[0]["mode"], "open") # type: ignore[attr-defined]
         app._host = None
 
     def test_multiple_returns_all_paths(self):
@@ -104,7 +101,6 @@ class TestFileDialogRoundTrip(unittest.TestCase):
         app._host = None
 
     def test_unrelated_messages_stashed_then_matched(self):
-        # 对话框还开着时 arrival 的事件不能丢，要进 _inbox
         app = self._app_with([
             {"t": "event", "id": "n1", "event": "click", "data": {}},
             {"t": "fileDialogResult", "id": "f1", "ok": True, "paths": ["x"]},
@@ -124,7 +120,6 @@ class TestFileDialogRoundTrip(unittest.TestCase):
         with self.assertRaises(HostExited):
             app.file_dialog("open", timeout=1.0)
         app._host = None
-
 
 if __name__ == "__main__":
     unittest.main()

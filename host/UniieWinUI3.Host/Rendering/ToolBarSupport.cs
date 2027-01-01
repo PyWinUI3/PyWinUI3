@@ -4,17 +4,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 内置 ToolBar。
-///
-/// 不是把 MenuBar 改个名字：它有自己的工具项模型（label/icon/key/toggle/checked/
-/// disabled/separator），点和切都会带 index/key/label 回 Python。
-/// 底层用 WinUI CommandBar 的 PrimaryCommands，所以溢出、键盘可达、Fluent 视觉
-/// 都走系统实现，不自己画按钮。
-/// </summary>
 internal sealed class ToolBarStrip : CommandBar
 {
-    /// <summary>事件名是 click / change，data 里带 index/key/label/checked。</summary>
     public event Action<string, JsonObject>? ItemInvoked;
 
     internal void Raise(string eventName, JsonObject data) => ItemInvoked?.Invoke(eventName, data);

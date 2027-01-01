@@ -5,10 +5,8 @@ import unittest
 import uniiewinui3 as ui
 from uniiewinui3 import protocol
 
-
 class TestSessionProtocol(unittest.TestCase):
     def test_main_omits_session(self):
-        # main 不写 session 字段，保持与旧版宿主完全一样的报文形状
         self.assertNotIn("session", protocol.patch(1, [protocol.op_set("n1", {"text": "x"})]))
         self.assertNotIn(
             "session",
@@ -36,20 +34,16 @@ class TestSessionProtocol(unittest.TestCase):
         with self.assertRaises(ValueError):
             protocol.window_action("w1", "destroy")
 
-
 class TestMultiWindowApi(unittest.TestCase):
     def test_window_session_auto_alloc(self):
-        # 需要 App 才能构造 Window，这里只验证协议层与类属性，不构造真实窗口
         self.assertTrue(hasattr(ui.Window, "hide"))
         self.assertTrue(hasattr(ui.Window, "show"))
         self.assertTrue(hasattr(ui.Window, "focus"))
         self.assertTrue(hasattr(ui.Window, "close"))
         self.assertTrue(hasattr(ui.Window, "render"))
 
-
 if __name__ == "__main__":
     unittest.main()
-
 
 class TestTrayProtocol(unittest.TestCase):
     def test_tray_messages(self):

@@ -17,7 +17,6 @@ import time
 import uniiewinui3 as ui
 from uniiewinui3 import protocol
 
-
 def main() -> None:
     # 用 with 而不是 mainloop：这里没有控件树，只是想手工发一条协议消息
     with ui.App() as app:
@@ -44,7 +43,6 @@ def main() -> None:
         )
 
         time.sleep(3)
-
 
 if __name__ == "__main__":
     main()

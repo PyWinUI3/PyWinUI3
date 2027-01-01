@@ -16,9 +16,7 @@ win = ui.Window(title="富文本与子控件条目", width=720, height=600)
 
 col = ui.Column(win, padding=24, spacing=18)
 
-# ---------------------------------------------------------------------------
 # 1. 富文本
-# ---------------------------------------------------------------------------
 ui.Label(col, "富文本（RichTextBlock）", font_size=18, weight="semibold")
 
 ui.RichTextBlock(
@@ -36,9 +34,7 @@ ui.RichTextBlock(
 # 纯文本写法仍然有效，两者互不影响
 ui.RichTextBlock(col, text="这一行用 text 属性，等价于单个无格式片段。", wrap=True)
 
-# ---------------------------------------------------------------------------
 # 2. 子控件条目
-# ---------------------------------------------------------------------------
 ui.Label(col, "动态条目（items.children）", font_size=18, weight="semibold")
 
 ui.ListBox(

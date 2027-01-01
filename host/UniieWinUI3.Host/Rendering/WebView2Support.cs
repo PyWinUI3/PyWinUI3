@@ -8,18 +8,6 @@ using Windows.Foundation;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// WebView2 的 CoreWebView2 能力集合。
-///
-/// 为什么要单独一层：CoreWebView2 是**异步初始化**的，属性经常在它就绪之前
-/// 就写进来了；而这些事件（消息、下载、新窗口、进程崩溃）全挂在 Core 上，
-/// 不在 XAML 控件上。这里统一做三件事：
-/// 1. 缓存 Core 就绪前的设置，初始化完成后补写；
-/// 2. 只挂一次 Core 事件，按 Python 实际订阅的事件名过滤回传；
-/// 3. 管理需要 Python 回执的 deferral（新窗口 / 下载）和下载操作生命周期。
-///
-/// 降级占位（Border）不会走到这里，所有方法都要求真的是 WebView2。
-/// </summary>
 internal static class WebView2Support
 {
     private static readonly ConditionalWeakTable<WebView2, State> States = new();
@@ -54,10 +42,6 @@ internal static class WebView2Support
         public bool CoreWired;
     }
 
-    /// <summary>
-    /// 一次证书错误请求的 deferral。和权限/新窗口一样，把决定权交给 Python：
-    /// 默认显示 WebView2 的 TLS 错误页，只有显式回执 allow 才放行。
-    /// </summary>
     private sealed class CertificateErrorRequest
     {
         public WebView2 Web = null!;
@@ -102,9 +86,7 @@ internal static class WebView2Support
         public bool Started;
     }
 
-    // ------------------------------------------------------------------
     // 生命周期
-    // ------------------------------------------------------------------
 
     public static bool IsSettingKey(string key) => SettingKeys.Contains(key);
 
@@ -218,7 +200,6 @@ internal static class WebView2Support
         core.DownloadStarting += (_, e) => OnDownloadStarting(web, state, e);
         core.PermissionRequested += (_, e) => OnPermissionRequested(web, state, e);
         core.WebResourceRequested += (_, e) => OnWebResourceRequested(web, state, e);
-        // 证书错误默认显示 WebView2 的错误页；Python 可订阅 certificateError
         // 事件后按请求回执 allow，实现「可选的逐次放行」而不是全局关闭校验。
         core.ServerCertificateErrorDetected += (_, e) => OnCertificateError(web, state, e);
     }
@@ -261,9 +242,7 @@ internal static class WebView2Support
         return timer;
     }
 
-    // ------------------------------------------------------------------
     // 设置（Core 未就绪时先缓存）
-    // ------------------------------------------------------------------
 
     public static void SetSetting(WebView2 web, string key, JsonNode? value, Action<string> warn)
     {
@@ -288,7 +267,6 @@ internal static class WebView2Support
         {
             switch (key)
             {
-                // WinUI 3 的 WebView2 投影没有暴露 CoreWebView2Controller，
                 // 因此不提供程序化 zoomFactor；isZoomControlEnabled 只控制
                 // 用户能否用 Ctrl+滚轮缩放。不做「CSS zoom」假实现。
                 case "isMuted":
@@ -362,16 +340,13 @@ internal static class WebView2Support
         };
     }
 
-    // ------------------------------------------------------------------
     // 新窗口：Python 回执决定
-    // ------------------------------------------------------------------
 
     private static void OnNewWindow(
         WebView2 web,
         State state,
         CoreWebView2NewWindowRequestedEventArgs args)
     {
-        // GetDeferral 必须同步调用，否则事件处理器一返回就按默认行为弹窗了
         var deferral = args.GetDeferral();
         var id = NextId("w");
         var entry = new NewWindowRequest
@@ -386,8 +361,6 @@ internal static class WebView2Support
         {
             if (!state.Events.Contains("newWindowRequested"))
             {
-                // 没挂回调 = 浏览器最自然的默认行为：在原视图里打开目标地址。
-                // 之前是拒绝（window.open 静默失效），对浏览器场景不对。
                 RespondNewWindow(web, id, true, null);
                 return;
             }
@@ -400,7 +373,6 @@ internal static class WebView2Support
                 ["isUserInitiated"] = args.IsUserInitiated,
             });
 
-            // 不回执不能让 deferral 永远挂着：超时按「拒绝」处理
             entry.Timer = OneShot(
                 TimeSpan.FromSeconds(8),
                 () => RespondNewWindow(web, id, false, null));
@@ -439,9 +411,7 @@ internal static class WebView2Support
         });
     }
 
-    // ------------------------------------------------------------------
     // 权限：Python 可选回执
-    // ------------------------------------------------------------------
 
     private static void OnPermissionRequested(
         WebView2 web, State state, CoreWebView2PermissionRequestedEventArgs args)
@@ -460,7 +430,6 @@ internal static class WebView2Support
         {
             if (!state.Events.Contains("permissionRequested"))
             {
-                // 没挂回调：保留系统默认行为（WebView2 自己按站点权限决定）
                 CompletePermission(web, id, null);
                 return;
             }
@@ -480,7 +449,6 @@ internal static class WebView2Support
         });
     }
 
-    /// <summary>allow=null 表示不干预，交给 WebView2 默认行为。</summary>
     public static void RespondPermission(WebView2 web, string id, bool? allow)
     {
         if (!States.TryGetValue(web, out var state)
@@ -527,16 +495,13 @@ internal static class WebView2Support
         });
     }
 
-    // ------------------------------------------------------------------
     // 证书错误：默认拒绝，Python 逐次可选放行
-    // ------------------------------------------------------------------
 
     private static void OnCertificateError(
         WebView2 web,
         State state,
         CoreWebView2ServerCertificateErrorDetectedEventArgs args)
     {
-        // 必须同步调用 GetDeferral，否则事件处理返回后 WebView2 立即按默认行为
         // 显示 TLS 错误页，Python 还没收到告警就已经定性了。
         var deferral = args.GetDeferral();
         var id = NextId("cert");
@@ -551,7 +516,6 @@ internal static class WebView2Support
         var url = args.RequestUri ?? "";
         var error = args.ErrorStatus.ToString();
 
-        // 无论有没有订阅事件，都先给一条告警——证书问题不能静默吞掉。
         // 这是替代「全局 --ignore-certificate-errors」的关键：默认拒绝 +
         // 可见告警，放行要显式回执。
         OnUi(web, () =>
@@ -562,7 +526,6 @@ internal static class WebView2Support
 
             if (!state.Events.Contains("certificateError"))
             {
-                // 没订阅：保留 WebView2 默认行为（显示 TLS 错误页）
                 CompleteCertificate(web, id, null);
                 return;
             }
@@ -581,7 +544,6 @@ internal static class WebView2Support
         });
     }
 
-    /// <summary>allow=true 放行这一次证书错误；false/null 保持默认拒绝。</summary>
     public static void RespondCertificateError(WebView2 web, string id, bool allow)
     {
         if (!States.TryGetValue(web, out var state)
@@ -598,7 +560,6 @@ internal static class WebView2Support
     private static void CompleteCertificate(
         WebView2 web, string id, bool? allow, CertificateErrorRequest? entry = null)
     {
-        // 先取到 entry 再移除，不能像「先 Remove 再查」那样写——那样第二次
         // 查不到，deferral 就永远挂着，页面会卡在加载态。
         var request = entry;
         if (request is null)
@@ -629,9 +590,7 @@ internal static class WebView2Support
         });
     }
 
-    // ------------------------------------------------------------------
     // 资源拦截：Python 可选回执
-    // ------------------------------------------------------------------
 
     private static void OnWebResourceRequested(
         WebView2 web, State state, CoreWebView2WebResourceRequestedEventArgs args)
@@ -689,13 +648,11 @@ internal static class WebView2Support
         }
         catch
         {
-            // 枚举头文件失败不该影响请求本身
         }
 
         return obj;
     }
 
-    /// <summary>回执：action = continue / cancel / respond；后两者带 status/contentType/body。</summary>
     public static void RespondResource(
         WebView2 web, string id, string action,
         int? status, string? contentType, string? body)
@@ -763,8 +720,6 @@ internal static class WebView2Support
         CoreWebView2WebResourceRequestedEventArgs args,
         int status, string contentType, string body)
     {
-        // WebResourceRequested 的 args.Response 默认就是一个可写的空响应，
-        // 直接改它的字段即可——WinUI 3 投影没有 CreateWebResourceResponse。
         var response = args.Response;
         if (response is null)
         {
@@ -791,9 +746,7 @@ internal static class WebView2Support
         _ => "OK",
     };
 
-    // ------------------------------------------------------------------
     // 下载：DownloadOperation 生命周期
-    // ------------------------------------------------------------------
 
     private static void OnDownloadStarting(
         WebView2 web,
@@ -850,7 +803,7 @@ internal static class WebView2Support
         {
             try
             {
-                entry.Args.Handled = true;  // 关掉默认保存对话框
+                entry.Args.Handled = true; // 关掉默认保存对话框
                 if (!allow)
                 {
                     entry.Args.Cancel = true;
@@ -905,7 +858,7 @@ internal static class WebView2Support
         var now = Environment.TickCount64;
         if (!force && now - entry.LastProgressTick < 100)
         {
-            return;  // BytesReceivedChanged 非常密，100ms 节流
+            return; // BytesReceivedChanged 非常密，100ms 节流
         }
 
         entry.LastProgressTick = now;
@@ -938,9 +891,7 @@ internal static class WebView2Support
         }
     }
 
-    // ------------------------------------------------------------------
     // Core 尚未就绪时的 invoke
-    // ------------------------------------------------------------------
 
     public static async Task WithCore(WebView2 web, Action<CoreWebView2> action, Action<string> warn)
     {

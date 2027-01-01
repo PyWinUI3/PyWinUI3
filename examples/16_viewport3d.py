@@ -26,9 +26,7 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# ---------------------------------------------------------------------------
 # 一个二十面体：面数适中，能看清光照和遮挡
-# ---------------------------------------------------------------------------
 _t = (1 + math.sqrt(5)) / 2
 _vertices = [
     [-1, _t, 0], [1, _t, 0], [-1, -_t, 0], [1, -_t, 0],
@@ -71,18 +69,14 @@ status = ui.Label(
     foreground="#0F6CBD",
 )
 
-# ---------------------------------------------------------------------------
 # 拖动旋转：只改 camera 属性，宿主每帧自己插值
-# ---------------------------------------------------------------------------
 drag = {"active": False, "x": 0.0, "y": 0.0}
-
 
 def on_press(event) -> None:
     data = event.data
     drag["active"] = True
     drag["x"] = data["x"]
     drag["y"] = data["y"]
-
 
 def on_move(event) -> None:
     if not drag["active"]:
@@ -103,29 +97,23 @@ def on_move(event) -> None:
         f"distance={camera['distance']:.1f}"
     )
 
-
 def on_release(event) -> None:
     drag["active"] = False
-
 
 viewport.bind("pointerPressed", on_press)
 viewport.bind("pointerMoved", on_move)
 viewport.bind("pointerReleased", on_release)
 
-# ---------------------------------------------------------------------------
 # 缩放与自转
-# ---------------------------------------------------------------------------
 ui.Separator(col)
 
 row = ui.Row(col, spacing=12)
 ui.Label(row, "距离：", font_size=12)
 distance_slider = ui.Slider(row, minimum=1.8, maximum=8.0, value=camera["distance"], width=240)
 
-
 def on_distance(event) -> None:
     camera["distance"] = float(event.data.get("value", 4.0))
     viewport.camera = dict(camera)
-
 
 distance_slider.bind("change", on_distance)
 
@@ -133,11 +121,9 @@ row2 = ui.Row(col, spacing=12)
 ui.Label(row2, "自转：", font_size=12)
 auto_slider = ui.Slider(row2, minimum=0, maximum=120, value=camera["autoRotate"], width=240)
 
-
 def on_auto(event) -> None:
     camera["autoRotate"] = float(event.data.get("value", 0.0))
     viewport.camera = dict(camera)
-
 
 auto_slider.bind("change", on_auto)
 
@@ -149,9 +135,7 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# ---------------------------------------------------------------------------
 # 第二个视口：棋盘格纹理 + 无光照，演示材质切换
-# ---------------------------------------------------------------------------
 ui.Separator(col)
 ui.Label(col, "纹理与着色模型", font_size=15, weight="semibold")
 
@@ -190,6 +174,5 @@ for label, model in (("Lambert", "lambert"), ("Phong", "phong"), ("无光照", "
             "textureScaleV": 2,
         }),
     )
-
 
 win.mainloop()

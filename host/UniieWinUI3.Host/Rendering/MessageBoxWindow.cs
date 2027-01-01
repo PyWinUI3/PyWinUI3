@@ -8,15 +8,10 @@ using Windows.Graphics;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// WinUI 3 自绘消息框。标题栏沿用主窗口同一套逻辑（配色走 AppTheme、圆角走
-/// WindowChromeLook、指针拖动走 EmbeddedWindow），内容区用 Acrylic，
-/// 宽高按内容自适应，按钮右对齐。
-/// </summary>
 internal sealed class MessageBoxWindow : Window
 {
-    private const double TitleH = 32;          // 与主窗口 WindowChrome.TitleBarHeight 一致
-    private const double CloseW = 46;          // 与主窗口窗口按钮同宽
+    private const double TitleH = 32;
+    private const double CloseW = 46; // 与主窗口窗口按钮同宽
     private const double ContentMinH = 90;
     private const double IconSize = 32;
     private const double IconLeft = 26;
@@ -76,7 +71,6 @@ internal sealed class MessageBoxWindow : Window
 
         _isDark = AppTheme.IsDark;
         var root = BuildBody();
-        // 1px 外框：和主窗口同一套边框色 + 圆角，之前重写时丢了
         _frame = new Border
         {
             BorderBrush = new SolidColorBrush(AppTheme.FrameBorder),
@@ -128,11 +122,9 @@ internal sealed class MessageBoxWindow : Window
             Margin = new Thickness(12, 0, 0, 0),
         };
         inner.Children.Add(_titleTextElement);
-        // 关闭按钮：照主窗口用 Border + 指针事件，PointerPressed/Released 里
-        // e.Handled=true 阻断冒泡到 bar 的拖动——用 Button+Click 会让点击同时触发拖动。
         var closeGlyph = new FontIcon
         {
-            Glyph = "\uE8BB", // 与主窗口一致
+            Glyph = "\uE8BB",
             FontSize = 10,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
@@ -173,7 +165,6 @@ internal sealed class MessageBoxWindow : Window
         inner.Children.Add(close);
         bar.Child = inner;
 
-        // 拖动逻辑与主窗口一致：手动指针驱动 + 捕获 + 捕获丢失收尾
         bar.PointerPressed += (_, e) =>
         {
             e.Handled = true;
@@ -201,8 +192,6 @@ internal sealed class MessageBoxWindow : Window
         root.Children.Add(bar);
 
         // ---- 内容区：BLUR 透出比例 = 亮 1/3、暗 1/8 ----
-        // 透明度指「透出多少」，所以叠层不透明度 = 1 - 透出比例。
-        // 亮色透 1/3 → 叠 2/3 白；暗色透 1/8 → 叠 7/8 的 #1F1F1F（不是纯黑）。
         var blurShow = isDark ? 1.0 / 8 : 1.0 / 3;
         var coverAlpha = (byte)System.Math.Round(255 * (1.0 - blurShow));
         var contentTint = isDark
@@ -227,7 +216,6 @@ internal sealed class MessageBoxWindow : Window
             Stretch = Stretch.Uniform,
         };
         iconBox.Child = iconImage;
-        // 从 imageres.dll 取真实系统图标，异步解码后填进去
         _ = LoadIconAsync(iconImage);
         content.Children.Add(iconBox);
         var message = new TextBlock
@@ -246,7 +234,6 @@ internal sealed class MessageBoxWindow : Window
 
         // ---- 按钮区：右对齐、垂直居中、等间距、右边距统一 ----
         // 用 StackPanel；间距靠「左边距」实现（第一个为 0），这样最后一个按钮
-        // 不会多带一个 gap，右边缘只留 SideMargin。Grid 分列在此处 Measure(inf)
         // 下宽度算不准，会把最后一个按钮挤出窗口，故不用。
         var btnStack = new StackPanel
         {
@@ -285,7 +272,6 @@ internal sealed class MessageBoxWindow : Window
         return root;
     }
 
-    /// <summary>系统主题变化时重刷所有随主题变的配色。</summary>
     private void RefreshTheme()
     {
         var dark = AppTheme.IsDark;
@@ -361,7 +347,6 @@ internal sealed class MessageBoxWindow : Window
         };
     }
 
-    /// <summary>宽高按内容自适应：文字决定高度，按钮数量决定最小宽度。</summary>
     private void FitSize(Grid root)
     {
         root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));

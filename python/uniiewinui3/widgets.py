@@ -25,12 +25,9 @@ _SNAKE_CASE = re.compile(r"_([a-z])")
 ANIM_STEPS = 20
 ANIM_INTERVAL = 16
 
-
-
 def camelize(name: str) -> str:
     """``font_size`` -> ``fontSize``。已经是驼峰的串原样返回。"""
     return _SNAKE_CASE.sub(lambda m: m.group(1).upper(), name)
-
 
 def normalize_value(value: Any) -> Any:
     """把 Python 值转成协议可接受的形态。
@@ -46,21 +43,17 @@ def normalize_value(value: Any) -> Any:
         return {k: normalize_value(v) for k, v in value.items()}
     if isinstance(value, bool):
         return value
-    # 节点引用型属性（如 RelativePanel 的 above / below）可直接传 Widget 对象，
     # 协议里统一用节点 id 表达。
     if isinstance(value, Widget):
         return value._id
     return value
 
-
 def build_props(kwargs: dict[str, Any]) -> dict[str, Any]:
     return {camelize(k): normalize_value(v) for k, v in kwargs.items()}
-
 
 class Widget:
     """所有控件的基类。"""
 
-    #: 协议里的控件类型名，子类必须覆盖。
     _type: ClassVar[str] = "Unknown"
 
     #: 变量绑定时「写入控件」用的属性名；None 表示该控件不支持变量。
@@ -83,7 +76,6 @@ class Widget:
         self._handler_ids: dict[str, str] = {}
         self._destroyed = False
         self._variable: Any = None
-        # 宽度动画的代次。新动画一开就作废旧链，否则快速反复悬停会有
         # 多条 step 链同时读写 width，表现为抖动。
         self._anim_gen = 0
 
@@ -104,7 +96,6 @@ class Widget:
         if variable is not None:
             self._bind_variable(variable)
         if command is not None:
-            # command 保持无参语义，与 tkinter 一致
             self.bind("click", lambda _event=None: command())
 
     # ---- 树结构 ----
@@ -157,8 +148,6 @@ class Widget:
 
     def _apply_variable(self, variable: Any, value: Any) -> None:
         """变量被 set 时，把值写进控件属性。"""
-        # 已销毁的控件即使还被变量引用（例如别处漏了 detach），
-        # 也绝不能再发针对不存在节点的 patch
         if self._destroyed:
             return
         prop = self._var_prop
@@ -185,7 +174,6 @@ class Widget:
             self._props[camelize(self._var_prop)] = value
 
         if self._variable is not None:
-            # echo 事件只同步值，不触发 trace，否则会和程序侧的 set 形成回环
             self._variable._on_user_input(value, fire_trace=not event.echo)
 
     def _on_event(self, event: Any) -> None:
@@ -249,7 +237,6 @@ class Widget:
         if name.startswith("_"):
             object.__setattr__(self, name, value)
             return
-        # property 这类 data descriptor 必须优先，否则 Entry.value = x 会被
         # 误当成「设置协议属性 value」而不是走 value 的 setter
         descriptor = getattr(type(self), name, None)
         if hasattr(descriptor, "__set__"):
@@ -258,7 +245,6 @@ class Widget:
         self.configure(**{name: value})
 
     def __getattr__(self, name: str) -> Any:
-        # 只在正常查找失败后触发，避免遮蔽真实的方法
         if name.startswith("_"):
             raise AttributeError(name)
         props = self.__dict__.get("_props", {})
@@ -283,8 +269,6 @@ class Widget:
 
         self._app._send_patch([protocol.op_set(self._id, events=dict(self._handler_ids))])
         return handler_id
-
-    # ---- 常用事件的语义化快捷绑定 ----
 
     def on_key_down(self, handler: Callable[..., Any]) -> str:
         """按键按下；``e.data`` 含 ``key`` / ``keyCode`` / ``ctrl`` / ``shift`` / ``alt``。"""
@@ -328,8 +312,6 @@ class Widget:
             self._app._unregister_handler(handler_id)
             self._app._send_patch([protocol.op_set(self._id, events=dict(self._handler_ids))])
 
-    # ---- 布局糖（tkinter 兼容面） ----
-
     def pack(self, padx: int = 0, pady: int = 0, fill: str | None = None, **_: Any) -> "Widget":
         """tkinter 风格的 pack。
 
@@ -365,7 +347,6 @@ class Widget:
         from .layout import Grid
 
         parent = self._parent
-        # Window 在 layout="grid" 时根节点本身就是 Grid，但它不是 Grid 的实例
         is_grid = isinstance(parent, Grid) or getattr(parent, "_type", None) == "Grid"
 
         if not is_grid:
@@ -543,7 +524,6 @@ class Widget:
             side.animate_width(200)    # 展开
         """
         # 本地状态直接记终值：动画过程由宿主负责，Python 侧不再逐帧写。
-        # 不发 patch —— 否则又把 20 步往返请回来了。
         self._props["width"] = float(target)
         return self._app.micro(
             self._id,
@@ -629,9 +609,7 @@ class Widget:
             except ValueError:
                 pass
 
-
 _STICKY_MAP = {"w": "left", "e": "right", "n": "top", "s": "bottom"}
-
 
 def _sticky_to_align(sticky: str) -> dict[str, str]:
     """把 tkinter 的 sticky 字符翻译成对齐方式。返回 snake_case 键。"""
@@ -650,11 +628,7 @@ def _sticky_to_align(sticky: str) -> dict[str, str]:
         result["v_align"] = _STICKY_MAP[vertical]
     return result
 
-
-# --------------------------------------------------------------------------
 # 基础控件
-# --------------------------------------------------------------------------
-
 
 class Label(Widget):
     _type = "Label"
@@ -664,7 +638,6 @@ class Label(Widget):
 
     def set_text(self, text: str) -> None:
         self.configure(text=text)
-
 
 class Button(Widget):
     _type = "Button"
@@ -683,7 +656,6 @@ class Button(Widget):
     def set_icon(self, glyph: str | None) -> None:
         """换图标。``glyph`` 是 Segoe Fluent Icons 的码点，传 ``None`` 去掉图标。"""
         self.configure(icon=glyph)
-
 
 class HyperlinkButton(Widget):
     """超链接按钮。
@@ -715,7 +687,6 @@ class HyperlinkButton(Widget):
     @url.setter
     def url(self, value: str | None) -> None:
         self.configure(navigateUri=value)
-
 
 class ToggleButton(Widget):
     """双态按钮：按下去保持按下，再按一次弹回。
@@ -759,7 +730,6 @@ class ToggleButton(Widget):
     def toggle(self) -> None:
         self.value = not self.value
 
-
 class SplitButton(Widget):
     """两段式按钮：左边执行默认动作，右边箭头弹出相关动作。
 
@@ -798,7 +768,6 @@ class SplitButton(Widget):
         """设置右拉菜单。传 ``None`` 或空列表则去掉箭头。"""
         self.configure(menu=list(items) if items else None)
 
-
 class RepeatButton(Widget):
     """按住会连续触发的按钮，常见于数值增减。
 
@@ -828,7 +797,6 @@ class RepeatButton(Widget):
         if repeat_interval is not None:
             kwargs["repeat_interval"] = repeat_interval
         super().__init__(master, text=text, **kwargs)
-
 
 class Entry(Widget):
     _type = "Entry"
@@ -887,7 +855,6 @@ class Entry(Widget):
         """开关拼写检查红线；同时可用 ``accepts_return`` 控制多行回车。"""
         self.configure(is_spell_check_enabled=bool(enabled))
 
-
 class Checkbox(Widget):
     _type = "Checkbox"
     _var_prop = "checked"
@@ -909,7 +876,6 @@ class Checkbox(Widget):
 
     def toggle(self) -> None:
         self.value = not self.value
-
 
 class Radio(Widget):
     """单选框。
@@ -947,11 +913,9 @@ class Radio(Widget):
     def value(self, checked: bool) -> None:
         self.configure(checked=checked)
 
-
 class Switch(Widget):
     _type = "Switch"
     _var_prop = "on"
-    # 宿主回传的 change 事件统一用 checked 字段，和 Checkbox 一致
     _var_field = "checked"
 
     def __init__(self, master: Any, header: str = "", **kwargs: Any):
@@ -964,7 +928,6 @@ class Switch(Widget):
     @value.setter
     def value(self, on: bool) -> None:
         self.configure(on=on)
-
 
 class Slider(Widget):
     _type = "Slider"
@@ -988,7 +951,6 @@ class Slider(Widget):
     @value.setter
     def value(self, v: float) -> None:
         self.configure(value=v)
-
 
 class ScrollBar(Widget):
     """独立滚动条。
@@ -1050,7 +1012,6 @@ class ScrollBar(Widget):
     def maximum(self, v: float) -> None:
         self.configure(max=v)
 
-
 class ProgressBar(Widget):
     _type = "ProgressBar"
 
@@ -1080,7 +1041,6 @@ class ProgressBar(Widget):
     def indeterminate(self, value: bool) -> None:
         self.configure(indeterminate=value)
 
-
 class ProgressRing(Widget):
     """不确定态加载圈。
 
@@ -1102,7 +1062,6 @@ class ProgressRing(Widget):
     def active(self, value: bool) -> None:
         self.configure(active=value)
 
-
 class ComboBox(Widget):
     _type = "ComboBox"
 
@@ -1123,16 +1082,13 @@ class ComboBox(Widget):
         index = self.selected_index
         return items[index] if 0 <= index < len(items) else None
 
-
 def _item_text(item: Any) -> str:
     return item if isinstance(item, str) else item.get("text", "")
-
 
 def _item_glyph(item: Any) -> str | None:
     if isinstance(item, str):
         return None
     return item.get("glyph")
-
 
 class ListBox(Widget):
     """列表。既当普通列表用，也可以当会自动收缩的侧边导航。
@@ -1265,7 +1221,6 @@ class ListBox(Widget):
     def toggle(self) -> None:
         self.set_open(not self._opened)
 
-
 class Image(Widget):
     """图片。
 
@@ -1289,7 +1244,6 @@ class Image(Widget):
         值再创建 ``BitmapImage``，和 kwargs 的书写顺序无关。
         """
         self.configure(decode_pixel_width=width, decode_pixel_height=height)
-
 
 class Media(Widget):
     """媒体播放器（视频 / 音频）。
@@ -1346,8 +1300,6 @@ class Media(Widget):
         """
         self._app._send_invoke(self._id, "seek", {"seconds": max(0.0, float(seconds))})
 
-    # 下面这些是播放器运行时的真实状态，必须问宿主；
-    # ``position`` / ``volume`` / ``loop`` 是「设定值」，两者不要混用。
     @property
     def current_position(self) -> float:
         return float(self.query("position") or 0)
@@ -1407,15 +1359,12 @@ class Media(Widget):
         """停止并回到开头。宿主侧是「暂停 + 位置归零」。"""
         self._app._send_invoke(self._id, "stop")
 
-
 class Separator(Widget):
     _type = "Separator"
 
     def __init__(self, master: Any, **kwargs: Any):
         super().__init__(master, **kwargs)
 
-
-#: WebView2 设置的 snake_case → 协议 camelCase 映射（不是简单下划线转换）
 _WEBVIEW2_SETTINGS = {
     "muted": "isMuted",
     "user_agent": "userAgent",
@@ -1424,7 +1373,6 @@ _WEBVIEW2_SETTINGS = {
     "web_message_enabled": "isWebMessageEnabled",
     "zoom_control_enabled": "isZoomControlEnabled",
 }
-
 
 class WebView2(Widget):
     """WebView2 网页渲染控件。
@@ -1473,13 +1421,9 @@ class WebView2(Widget):
         self._current_url = str(source)
         self._script_seq = 0
 
-        # 常驻订阅 sourceChanged：宿主看到这个事件名才会去挂 CoreWebView2 的地址监听。
-        # 用空回调占住事件名，真正的同步写在 _sync_from_event 里，所以用户之后
-        # bind("sourceChanged", ...) 覆盖掉空回调也不会影响 current_url。
         self.bind("sourceChanged", lambda _event: None)
 
     def _sync_from_event(self, event: Any) -> None:
-        # 导航事件在 echo 抑制期间也可能到达，所以同步放在这里而不是 _on_event。
         if event.name in self._URL_EVENTS:
             url = event.data.get("url")
             if isinstance(url, str):

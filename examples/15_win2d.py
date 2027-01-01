@@ -35,9 +35,7 @@ ui.Label(
 # 用 Canvas 叠两层：Canvas 支持绝对定位，天然可以重叠
 stage = ui.Canvas(col, width=W, height=H)
 
-# ---------------------------------------------------------------------------
 # 背景层：5000 条随机线，只发一次
-# ---------------------------------------------------------------------------
 random.seed(20261119)
 t0 = time.perf_counter()
 background = [
@@ -56,9 +54,7 @@ gen_ms = (time.perf_counter() - t0) * 1000
 
 bg_canvas = ui.Canvas2D(stage, left=0, top=0, width=W, height=H, shapes=background)
 
-# ---------------------------------------------------------------------------
 # 前景层：800 个绕圈运动的小点，每帧重算
-# ---------------------------------------------------------------------------
 COUNT = 800
 particles = [
     {
@@ -97,7 +93,6 @@ status = ui.Label(
     foreground="#0F6CBD",
 )
 
-
 def tick() -> None:
     stats["t"] += 0.025
     angle_base = stats["t"]
@@ -134,7 +129,6 @@ def tick() -> None:
         stats["window_start"] = now
 
     win.after(16, tick)
-
 
 win.after(600, tick)
 win.mainloop()

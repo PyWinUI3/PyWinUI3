@@ -22,7 +22,6 @@ import zlib
 
 import uniiewinui3 as ui
 
-
 def _png(width: int, height: int) -> bytes:
     """生成一张 RGBA 渐变 PNG。
 
@@ -30,7 +29,7 @@ def _png(width: int, height: int) -> bytes:
     """
     rows = bytearray()
     for y in range(height):
-        rows.append(0)  # 每行的 filter type
+        rows.append(0) # 每行的 filter type
         for x in range(width):
             rows += bytes(((60 + x * 3) % 200, (110 + y * 2) % 180, 200, 255))
 
@@ -50,13 +49,11 @@ def _png(width: int, height: int) -> bytes:
         + chunk(b"IEND", b"")
     )
 
-
 def _ico(png: bytes, size: int = 32) -> bytes:
     """把 PNG 包成单图 ICO。Windows 支持 PNG 压缩的图标条目。"""
     header = struct.pack("<HHH", 0, 1, 1)
     entry = struct.pack("<BBBBHHII", size, size, 0, 0, 1, 32, len(png), 22)
     return header + entry + png
-
 
 def main() -> None:
     icon_path = os.path.join(tempfile.gettempdir(), "uniiewinui3-demo.ico")
@@ -141,7 +138,6 @@ def main() -> None:
         win.after(6000, win.quit)
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     main()

@@ -13,9 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3.extended import __all__ as EXTENDED_NAMES  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3.extended import __all__ as EXTENDED_NAMES # noqa: E402
 
 class FakeHost:
     def __init__(self) -> None:
@@ -24,12 +23,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class TabTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="tabs", width=800, height=600)
         self.tabs = ui.TabView(self.win)
@@ -44,7 +42,6 @@ class TabTestCase(unittest.TestCase):
         self.app._flush_patches()
         self.host.sent.clear()
 
-
 class TestExports(unittest.TestCase):
     def test_both_names_exported(self):
         for name in ("PinnedTab", "TabPage"):
@@ -54,7 +51,6 @@ class TestExports(unittest.TestCase):
     def test_protocol_type_names(self):
         self.assertEqual(ui.PinnedTab._type, "PinnedTab")
         self.assertEqual(ui.TabPage._type, "TabPage")
-
 
 class TestConstruction(TabTestCase):
     def test_pinned_tab_is_not_closable(self):
@@ -108,7 +104,6 @@ class TestConstruction(TabTestCase):
         self.assertIsInstance(pinned, ui.PinnedTab)
         self.assertEqual(self.tabs._children, [page, pinned])
 
-
 class TestActions(TabTestCase):
     def test_select_sends_invoke(self):
         page = ui.TabPage(self.tabs, "A")
@@ -150,7 +145,6 @@ class TestActions(TabTestCase):
         page.close()
         self.app._flush_patches()
         self.assertEqual(self.host.sent, [])
-
 
 class TestCloseRequested(TabTestCase):
     def _close_request(self, page: ui.TabPage) -> None:
@@ -195,7 +189,6 @@ class TestCloseRequested(TabTestCase):
         self._close_request(page)
         self.assertEqual(seen, ["A"])
 
-
 class TestRenderSpec(TabTestCase):
     def _specs(self) -> dict[str, dict]:
         out: list[dict] = []
@@ -205,7 +198,7 @@ class TestRenderSpec(TabTestCase):
     def test_tab_pages_render_as_children(self):
         pinned = self.tabs.add_pinned("首页")
         page = ui.TabPage(self.tabs, "A")
-        ui.Label(page, "内容")  # TabPage 能直接放子控件
+        ui.Label(page, "内容") # TabPage 能直接放子控件
 
         specs = self._specs()
         tabs_spec = specs[self.tabs._id]
@@ -219,7 +212,6 @@ class TestRenderSpec(TabTestCase):
         specs = self._specs()
         self.assertEqual(specs[pinned._id]["children"], [label._id])
         self.assertEqual(specs[label._id]["type"], "Label")
-
 
 if __name__ == "__main__":
     unittest.main()

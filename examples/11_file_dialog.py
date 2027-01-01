@@ -19,13 +19,11 @@ _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
 
-
 def is_running_as_pythonw() -> bool:
     if not sys.platform.startswith("win"):
         return True
     exe = os.path.basename(sys.executable or "").lower()
     return exe.startswith("pythonw")
-
 
 def find_pythonw() -> str | None:
     if not sys.executable:
@@ -44,7 +42,6 @@ def find_pythonw() -> str | None:
         pass
     return None
 
-
 def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if argv is not None:
         return list(argv)
@@ -54,7 +51,6 @@ def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if main_file and os.path.isfile(main_file):
         return [main_file] + list(sys.argv[1:])
     return None
-
 
 def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
     if not sys.platform.startswith("win"):
@@ -83,16 +79,11 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
         return False
     return True
 
-
-# ----------------------------------------------------------------------
-
 RESULT_FILE = Path(__file__).with_name("file_dialog_result.txt")
-
 
 def log(text: str) -> None:
     with RESULT_FILE.open("a", encoding="utf-8") as f:
         f.write(text + "\n")
-
 
 def main() -> None:
     import uniiewinui3 as ui
@@ -133,7 +124,6 @@ def main() -> None:
     log("窗口已打开，点按钮测试。结果实时写入本文件。")
     win.mainloop()
     log("窗口已关闭。")
-
 
 if __name__ == "__main__":
     if relaunch_with_pythonw():

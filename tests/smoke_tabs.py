@@ -18,18 +18,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from smoke_render import Host, default_exe, query_value  # noqa: E402
+from smoke_render import Host, default_exe, query_value # noqa: E402
 
 SVG_ICON = str(Path(__file__).resolve().parents[1] / "examples" / "assets" / "star.svg")
 
 FAILURES: list[str] = []
 
-
 def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  {detail}" if detail else ""))
     if not ok:
         FAILURES.append(name)
-
 
 def recv_until(host: Host, event: str, timeout: float = 5.0) -> dict:
     """读到指定事件为止，途中的 warning 一律打印出来。"""
@@ -42,7 +40,6 @@ def recv_until(host: Host, event: str, timeout: float = 5.0) -> dict:
         if kind == "warning":
             print(f"        [warning] {message.get('message')}")
     raise TimeoutError(f"等不到 {event}")
-
 
 def build_nodes() -> tuple[str, list[dict]]:
     return "n0", [
@@ -65,7 +62,6 @@ def build_nodes() -> tuple[str, list[dict]]:
         },
         {
             "id": "n4", "type": "TabPage",
-            # SVG 图标：渲染成功就不会有 warning，失败会在 ack 之前冒出来
             "props": {
                 "text": "一个特别长的标签页标题用来验证省略号",
                 "closable": True,
@@ -78,7 +74,6 @@ def build_nodes() -> tuple[str, list[dict]]:
         {"id": "n6", "type": "Label", "props": {"text": "预览页内容"}},
         {"id": "n7", "type": "Label", "props": {"text": "固定页内容"}},
     ]
-
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -134,7 +129,6 @@ def main() -> int:
             str(max_width),
         )
 
-        # Header 现在是 TextBlock，读回 text 仍应是完整标题（不带动省略号）
         long_text = query_value(host, "n4", "text").get("value")
         check(
             "长标题读回原文",
@@ -149,7 +143,6 @@ def main() -> int:
         check("来自被选中的页", selected.get("id") == "n3", str(selected.get("id")))
         check("携带标签文字", (selected.get("data") or {}).get("value") == "编辑", str(selected.get("data")))
 
-        # 已绑定 tabSelected 时由 SelectionChanged 触发，select_tab 不应再补一条
         try:
             extra = host.recv(timeout=0.4)
             check("没有重复的 tabSelected", extra.get("t") != "event", str(extra))
@@ -202,7 +195,6 @@ def main() -> int:
         return 1
     print("ALL PASSED")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

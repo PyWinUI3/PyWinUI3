@@ -24,13 +24,11 @@ _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
 
-
 def is_running_as_pythonw() -> bool:
     if not sys.platform.startswith("win"):
         return True
     exe = os.path.basename(sys.executable or "").lower()
     return exe.startswith("pythonw")
-
 
 def find_pythonw() -> str | None:
     if not sys.executable:
@@ -49,7 +47,6 @@ def find_pythonw() -> str | None:
         pass
     return None
 
-
 def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if argv is not None:
         return list(argv)
@@ -59,7 +56,6 @@ def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if main_file and os.path.isfile(main_file):
         return [main_file] + list(sys.argv[1:])
     return None
-
 
 def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
     if not sys.platform.startswith("win"):
@@ -96,7 +92,6 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
         return False
 
     return True
-
 
 def main() -> None:
     import uniiewinui3 as ui
@@ -164,7 +159,6 @@ def main() -> None:
     ui.Button(row, "清空选中", command=grid.clear_selection, width=110)
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     if relaunch_with_pythonw():

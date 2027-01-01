@@ -11,7 +11,6 @@ import sys
 
 import uniiewinui3 as ui
 
-
 def main() -> None:
     win = ui.Window(
         title="自动收缩侧栏",
@@ -62,7 +61,6 @@ def main() -> None:
         win.after(5000, win.quit)
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     main()

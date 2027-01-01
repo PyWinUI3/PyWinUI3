@@ -4,10 +4,6 @@ using System.Text.Json.Nodes;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 样式匹配所需的最小节点快照。样式引擎只认协议层信息，不直接碰 XAML 控件，
-/// 这样解析器可以在 UI 线程之外单测，也不会把 WinUI 类型泄漏进协议层。
-/// </summary>
 internal sealed record StyleNodeInfo(
     string Id,
     string Type,
@@ -89,10 +85,6 @@ internal sealed class StyleRule
     public required List<StyleDeclaration> Declarations { get; init; }
 }
 
-/// <summary>
-/// C# 端 QSS 样式引擎。Python 只负责把原始样式表文本送过来，
-/// 选择器、层叠、伪状态、值转换全部在这里完成。
-/// </summary>
 internal sealed class StyleEngine
 {
     private readonly List<StyleRule> _rules = new();
@@ -169,9 +161,6 @@ internal sealed class StyleEngine
         }
     }
 
-    /// <summary>
-    /// 计算某个节点最终生效的样式属性（不含 Python 显式属性）。
-    /// </summary>
     public JsonObject Compute(StyleNodeInfo node, IReadOnlyList<StyleNodeInfo> ancestors)
     {
         var chain = new List<StyleNodeInfo>(ancestors.Count + 1);
@@ -943,7 +932,6 @@ internal sealed class StyleEngine
                 }
                 else if (property.StartsWith("-qt-", StringComparison.OrdinalIgnoreCase))
                 {
-                    // Qt 内部属性在 UniieWinUI3 没有对应渲染语义，明确提示而不是假装修了。
                     issues.Add($"样式属性 '{property}' 在 UniieWinUI3 中没有对应实现，已忽略");
                 }
                 else

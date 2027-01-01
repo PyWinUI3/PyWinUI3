@@ -27,8 +27,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-# Windows runner 的 stdout 默认 cp1252，下面的中文提示会抛 UnicodeEncodeError。
-# 强制 stdout/stderr 用 UTF-8（与 tests/smoke_*.py 同款处理）。
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
@@ -45,7 +43,6 @@ TAG_BY_MACHINE = {v: k for k, v in MACHINE_BY_TAG.items()}
 
 HOST_EXE = "UniieWinUI3.Host.exe"
 
-
 def pe_machine(data: bytes) -> int:
     """从一个 PE 文件的字节里读出 COFF Machine 字段。"""
     if len(data) < 0x40 or data[:2] != b"MZ":
@@ -55,7 +52,6 @@ def pe_machine(data: bytes) -> int:
         raise ValueError("不是有效的 PE 文件（缺 PE\\0\\0 签名）")
     (machine,) = struct.unpack_from("<H", data, pe_offset + 4)
     return machine
-
 
 def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = False) -> list[str]:
     """校验 wheel；返回问题列表，空列表表示通过。"""
@@ -101,7 +97,6 @@ def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = Fal
                 if runtime_entries:
                     problems.append(f"PyPI wheel 里残留 runtime 可执行文件：{runtime_entries[:3]}")
             else:
-                # GitHub Release 的完整 wheel：exe 必须存在且 PE 架构与平台标签一致
                 if not exe_entries:
                     problems.append(f"完整 wheel 里没有 {HOST_EXE}")
                 for exe_entry in exe_entries:
@@ -126,7 +121,6 @@ def verify(wheel_path: Path, platform_tag: str, expect_host_in_wheel: bool = Fal
         problems.append(f"不是有效的 wheel（zip 损坏）：{wheel_path}")
 
     return problems
-
 
 def verify_host_zip(host_zip: Path, platform_tag: str) -> list[str]:
     """校验宿主 zip 的 exe 架构与 .sha256；返回问题列表，空列表表示通过。"""
@@ -176,7 +170,6 @@ def verify_host_zip(host_zip: Path, platform_tag: str) -> list[str]:
 
     return problems
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="校验 wheel 标签与宿主 zip 架构一致")
     parser.add_argument("wheel", type=Path)
@@ -202,7 +195,6 @@ def main() -> int:
     kind = "完整 wheel" if args.expect_host_in_wheel else "PyPI wheel（不含宿主）"
     print(f"[verify] OK: {args.wheel.name} {kind} 校验通过（{args.platform}）")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

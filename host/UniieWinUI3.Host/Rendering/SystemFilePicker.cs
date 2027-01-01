@@ -7,7 +7,6 @@ using Windows.Storage.Pickers;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>文件选择结果：Ok 为 false 表示用户取消。</summary>
 internal sealed record FileDialogOutcome(bool Ok, List<string> Paths)
 {
     public static FileDialogOutcome Cancelled => new(false, new List<string>());
@@ -16,13 +15,6 @@ internal sealed record FileDialogOutcome(bool Ok, List<string> Paths)
         new(true, new List<string>(paths));
 }
 
-/// <summary>
-/// 系统自带的文件选择器（FileOpenPicker / FileSavePicker / FolderPicker）。
-///
-/// 只做「把协议字段翻译成 picker 参数」这一件事：系统 picker 不支持自定义
-/// 标题和初始目录，所以 title / initialDir 会被忽略——这是用回系统对话框的
-/// 代价，换来的是一致的外观、最近位置记忆和完整的键盘/无障碍支持。
-/// </summary>
 internal static class SystemFilePicker
 {
     public static async Task<FileDialogOutcome> ShowAsync(
@@ -36,7 +28,6 @@ internal static class SystemFilePicker
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
 
         // 优先用系统 IFileDialog COM 接口：支持自定义标题、初始目录、按钮文字。
-        // 失败（COM 不可用、沙箱限制等）时回退到 WinRT picker，保证功能不丢。
         try
         {
             // IFileDialog.Show 本身就阻塞到用户关闭，且在 UI 线程（STA）调用
@@ -76,7 +67,6 @@ internal static class SystemFilePicker
         };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
-        // FileTypeFilter 不能为空，否则 picker 直接抛异常
         foreach (var ext in extensions)
         {
             picker.FileTypeFilter.Add(ext);
@@ -138,8 +128,6 @@ internal static class SystemFilePicker
         };
         WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
 
-        // FileTypeChoices 也必须非空；没有扩展名时用 .txt 兜底，
-        // 否则 PickSaveFileAsync 会抛 "File type choices must not be empty"。
         var choices = extensions.Count > 0 ? extensions : new List<string> { ".txt" };
         picker.FileTypeChoices.Add("文件", choices);
 
@@ -167,13 +155,6 @@ internal static class SystemFilePicker
             : FileDialogOutcome.Selected(folder.Path);
     }
 
-    /// <summary>
-    /// 把协议里的 filter 翻译成 picker 的扩展名列表。
-    ///
-    /// 协议支持两种写法：<c>"*.txt;*.py"</c> 和带标签的 <c>"图片|*.png;*.jpg"</c>。
-    /// 只保留带点的规范形式（<c>.txt</c>），因为 picker 只认这个；
-    /// <c>*</c> / <c>*.*</c> 表示不限类型，返回空列表由调用方补 <c>"*"</c>。
-    /// </summary>
     private static List<string> ParseExtensions(string? filter)
     {
         var result = new List<string>();

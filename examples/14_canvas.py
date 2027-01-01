@@ -21,9 +21,7 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# ---------------------------------------------------------------------------
 # 画布
-# ---------------------------------------------------------------------------
 canvas = ui.Canvas(root, width=850, height=420)
 
 # 背景网格：用折线画几条，顺便验证 Polyline
@@ -90,7 +88,6 @@ ui.Path(
 )
 ui.Label(canvas, "贝塞尔路径", left=40, top=320, font_size=12, foreground="#5C2E91")
 
-# 可拖动的方块：z_index 抬高，保证盖在网格线和文字之上
 box = ui.Rect(
     canvas,
     left=700,
@@ -107,9 +104,7 @@ box = ui.Rect(
 
 state_label = ui.Label(root, "拖动方块试试（按住并移动鼠标）", font_size=12)
 
-# ---------------------------------------------------------------------------
 # 拖动：按下记录偏移，移动只改 left / top
-# ---------------------------------------------------------------------------
 pos = {"x": 700.0, "y": 260.0}
 drag = {"active": False, "dx": 0.0, "dy": 0.0}
 
@@ -118,14 +113,12 @@ drag = {"active": False, "dx": 0.0, "dy": 0.0}
 CANVAS_W, CANVAS_H = 850, 420
 BOX_W, BOX_H = 90, 90
 
-
 def on_press(event) -> None:
     data = event.data
     drag["active"] = True
     drag["dx"] = data["x"] - pos["x"]
     drag["dy"] = data["y"] - pos["y"]
     state_label.text = f"按下 ({data['x']:.0f}, {data['y']:.0f})"
-
 
 def on_move(event) -> None:
     if not drag["active"]:
@@ -137,30 +130,24 @@ def on_move(event) -> None:
     box.top = pos["y"]
     state_label.text = f"拖动中 ({data['x']:.0f}, {data['y']:.0f}) → left={pos['x']:.0f}, top={pos['y']:.0f}"
 
-
 def on_release(event) -> None:
     drag["active"] = False
     state_label.text = f"放下 ({event.data['x']:.0f}, {event.data['y']:.0f})，left={pos['x']:.0f}, top={pos['y']:.0f}"
-
 
 box.bind("pointerPressed", on_press)
 box.bind("pointerMoved", on_move)
 box.bind("pointerReleased", on_release)
 
-# ---------------------------------------------------------------------------
 # 视图变换：一条属性控制整个画布的缩放和平移
-# ---------------------------------------------------------------------------
 ui.Separator(root)
 scale_row = ui.Row(root, spacing=12)
 ui.Label(scale_row, "缩放：", font_size=12)
 
 view_state = {"scale": 1.0}
 
-
 def apply_scale(value: float) -> None:
     view_state["scale"] = value
     canvas.view = {"scale": value, "offsetX": 0, "offsetY": 0}
-
 
 slider = ui.Slider(scale_row, minimum=0.3, maximum=2.5, value=1.0, width=320)
 slider.bind("change", lambda e: apply_scale(float(e.data.get("value", 1.0))))

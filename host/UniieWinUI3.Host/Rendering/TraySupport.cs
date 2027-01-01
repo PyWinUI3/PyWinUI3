@@ -5,18 +5,9 @@ using WinRT.Interop;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 系统托盘图标（Shell_NotifyIcon）。
-///
-/// 托盘回调是 Win32 消息，必须有一个 HWND 来接收。这里复用宿主主窗口的句柄
-/// 挂一个 WndProc 子类（SetWindowSubclass），而不是另建隐藏窗口——
-/// 少一个窗口，也避免额外的消息循环。
-///
-/// 一个应用可以有多个托盘图标（不同 id），每个回调都带自己的 id 回 Python。
-/// </summary>
 internal static class TraySupport
 {
-    private const uint WM_TRAYICON = 0x800;   // WM_APP + 0
+    private const uint WM_TRAYICON = 0x800; // WM_APP + 0
     private const uint WM_LBUTTONUP = 0x202;
     private const uint WM_RBUTTONUP = 0x205;
     private const uint WM_MBUTTONUP = 0x207;
@@ -58,14 +49,11 @@ internal static class TraySupport
     [DllImport("user32.dll")]
     private static extern bool DestroyIcon(IntPtr hIcon);
 
-    // comctl32 的这几个函数只有序号导出，没有名字。序号必须严格对应：
     //   410 = SetWindowSubclass
     //   411 = GetWindowSubclass
     //   412 = RemoveWindowSubclass
     //   413 = DefSubclassProc
-    // 之前 412 和 413 写反了：DefSubclassProc 实际调到了 RemoveWindowSubclass，
     // 于是每条窗口消息都没能继续往下传（返回的还是一个 BOOL 当 LRESULT 用）。
-    // 后果非常隐蔽：XAML 内容照常显示（走 DirectComposition 不依赖 WndProc），
     // 但 WM_NCCALCSIZE / WM_NCPAINT / WM_SETTEXT 全被吞掉——
     // 表现为窗口没有标题栏（没有标题文字、没有最小化/关闭按钮），
     // 而且设置 Window.Title 也不生效。
@@ -100,9 +88,6 @@ internal static class TraySupport
     private static IntPtr _hostHwnd;
     private static Action<string, string>? _emit;
 
-    /// <summary>
-    /// 初始化 WndProc 子类。必须传主窗口——托盘消息发到这个 HWND。
-    /// </summary>
     public static void Initialize(Window window, Action<string, string> emit)
     {
         _emit = emit;
@@ -117,7 +102,6 @@ internal static class TraySupport
         _hooked = true;
     }
 
-    /// <summary>列出所有图标 id，供退出时统一清理。</summary>
     public static IReadOnlyList<string> AllIds() => Icons.Keys.ToList();
 
     public static void Create(string id, JsonObject? spec)
@@ -198,7 +182,6 @@ internal static class TraySupport
 
     private static NotifyIconData BuildData(IconEntry entry, uint flags)
     {
-        // uID 用 id 的哈希，保证同一窗口下多个图标不冲突
         var uid = (uint)entry.Id.GetHashCode();
 
         return new NotifyIconData

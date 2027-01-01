@@ -4,20 +4,12 @@ using Xunit;
 
 namespace UniieWinUI3.Host.Tests;
 
-/// <summary>
-/// Host → Python 的消息构造。重点锁两件事：
-/// 1. 每条消息都是单行 JSON（分帧靠换行，消息体里绝不能有裸换行）；
-/// 2. NaN / Infinity 必须被换成 null——否则 System.Text.Json 直接抛异常，
-///    而 NumberBox 空值、Slider 中间态真的会产生非有限数。
-/// </summary>
 public sealed class OutboundTests
 {
     private static JsonObject ParseObject(string json) =>
         JsonNode.Parse(json)!.AsObject();
 
-    // ---------------------------------------------------------------
     // 消息形状
-    // ---------------------------------------------------------------
 
     [Fact]
     public void Ready_ContainsVersionHostOsAndCapabilities()
@@ -140,7 +132,6 @@ public sealed class OutboundTests
     [Fact]
     public void FileDialogResult_SingleLineWithBackslashes()
     {
-        // Windows 路径含反斜杠，JSON 里会被转义，但消息体不能有裸换行
         var line = Outbound.FileDialogResult("f1", true, new[] { @"C:\Users\测试\文件.txt" });
         Assert.DoesNotContain("\n", line);
         Assert.DoesNotContain("\r", line);
@@ -170,15 +161,10 @@ public sealed class OutboundTests
         }
     }
 
-    // ---------------------------------------------------------------
-    // NaN / Infinity 清洗：评审里两个真实踩过的坑
-    // ---------------------------------------------------------------
-
     [Fact]
     public void Result_TopLevelNaN_BecomesNull()
     {
         // NumberBox 的空值就是 double.NaN，query("value") 直接回它。
-        // Fix() 只遍历容器，顶层必须先单独判一次，否则序列化当场抛。
         var json = ParseObject(Outbound.Result("q1", true, JsonValue.Create(double.NaN)));
         Assert.Null(json["value"]);
     }

@@ -18,9 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
 
 class FakeHost:
     def __init__(self) -> None:
@@ -29,12 +28,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class MicroTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="micro", width=400, height=300)
         self.host.sent.clear()
@@ -47,7 +45,6 @@ class MicroTestCase(unittest.TestCase):
         """把建树时压下的 insert 先落地，避免它混进被测消息序列。"""
         self.app._flush_patches()
         self.host.sent.clear()
-
 
 class TestProtocolMicro(unittest.TestCase):
     def test_shape(self):
@@ -94,11 +91,9 @@ class TestProtocolMicro(unittest.TestCase):
 
     def test_limits_match_host(self):
         # 这三个数字同时写在 MicroRuntime.MaxOps / MaxDurationMs 里，
-        # 改一处必须改两处，否则 Python 放行、宿主拒绝，排查成本很高。
         self.assertEqual(protocol.MAX_MICRO_OPS, 64)
         self.assertEqual(protocol.MAX_MICRO_DURATION_MS, 5000)
         self.assertEqual(protocol.MICRO_ANIM_PROPS, {"width", "height", "opacity"})
-
 
 class TestAppMicro(MicroTestCase):
     def test_returns_incrementing_request_ids(self):
@@ -109,7 +104,7 @@ class TestAppMicro(MicroTestCase):
     def test_flushes_pending_patch_first(self):
         label = ui.Label(self.win, "a")
         self.settle()
-        label.text = "b"  # 还压在合并窗口里
+        label.text = "b" # 还压在合并窗口里
         self.app.micro(label._id, [{"i": "wait", "ms": 1}])
 
         self.assertEqual([m["op"] for m in self.host.sent], ["patch", "micro"])
@@ -146,7 +141,6 @@ class TestAppMicro(MicroTestCase):
         panel.animate_width(56)
         self.assertEqual(panel._props["width"], 56.0)
 
-
 class TestMicroDone(MicroTestCase):
     def test_callback_receives_message(self):
         seen: list[dict] = []
@@ -160,7 +154,7 @@ class TestMicroDone(MicroTestCase):
 
         self.app._on_micro_done = boom
         with contextlib.redirect_stderr(io.StringIO()):
-            self.app._dispatch({"t": "microDone", "id": "m1", "ok": True})  # 不应抛出
+            self.app._dispatch({"t": "microDone", "id": "m1", "ok": True}) # 不应抛出
 
     def test_failure_without_callback_is_not_fatal(self):
         # 默认实现只往 stderr 打一行，不应改变运行状态
@@ -168,7 +162,6 @@ class TestMicroDone(MicroTestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.app._dispatch({"t": "microDone", "id": "m1", "ok": False, "error": "坏指令"})
         self.assertTrue(self.app._running)
-
 
 if __name__ == "__main__":
     unittest.main()

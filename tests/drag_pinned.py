@@ -17,11 +17,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
+import uniiewinui3 as ui # noqa: E402
 
 try:
     ctypes.windll.shcore.SetProcessDpiAwareness(2)
-except Exception:  # noqa: BLE001
+except Exception: # noqa: BLE001
     ctypes.windll.user32.SetProcessDPIAware()
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -39,7 +39,6 @@ user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 LEFTDOWN, LEFTUP = 0x0002, 0x0004
 MOVE, ABSOLUTE = 0x0001, 0x8000
 
-
 class MOUSEINPUT(ctypes.Structure):
     _fields_ = [
         ("dx", wintypes.LONG),
@@ -50,14 +49,11 @@ class MOUSEINPUT(ctypes.Structure):
         ("dwExtraInfo", ctypes.c_size_t),
     ]
 
-
 class INPUT(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("mi", MOUSEINPUT)]
 
-
 user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
 user32.GetSystemMetrics.argtypes = [ctypes.c_int]
-
 
 def _absolute(x: int, y: int) -> tuple[int, int]:
     vx = user32.GetSystemMetrics(76)
@@ -66,7 +62,6 @@ def _absolute(x: int, y: int) -> tuple[int, int]:
     vh = user32.GetSystemMetrics(79) or 1080
     return int((x - vx) * 65535 / vw), int((y - vy) * 65535 / vh)
 
-
 def _send(flags: int, x: int, y: int | None = None) -> None:
     ax, ay = _absolute(x, y) if y is not None else (0, 0)
     packet = INPUT(type=0, mi=MOUSEINPUT(
@@ -74,12 +69,10 @@ def _send(flags: int, x: int, y: int | None = None) -> None:
     user32.SendInput(1, ctypes.byref(packet), ctypes.sizeof(INPUT))
 FAILURES: list[str] = []
 
-
 def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  {detail}" if detail else ""))
     if not ok:
         FAILURES.append(name)
-
 
 def find_window(pid: int) -> int:
     found: list[tuple[int, int]] = []
@@ -101,13 +94,11 @@ def find_window(pid: int) -> int:
     found.sort(reverse=True)
     return found[0][1] if found else 0
 
-
 def client_origin(hwnd: int) -> tuple[int, int, float]:
     point = wintypes.POINT(0, 0)
     user32.ClientToScreen(hwnd, ctypes.byref(point))
     scale = user32.GetDpiForWindow(hwnd) / 96.0
     return point.x, point.y, scale
-
 
 def drag(x1: int, y1: int, x2: int, y2: int, steps: int = 20, on_half=None) -> None:
     _send(MOVE | ABSOLUTE, x1, y1)
@@ -125,7 +116,6 @@ def drag(x1: int, y1: int, x2: int, y2: int, steps: int = 20, on_half=None) -> N
     _send(LEFTUP | ABSOLUTE, x2, y2)
     time.sleep(0.8)
 
-
 app = ui.App()
 win = ui.Window(title="tab-drag-test", width=860, height=260, x=100, y=100,
                 center=False, background="#F3F3F3")
@@ -138,13 +128,11 @@ page_b = tabs.add_page("页面乙", icon="\uE8B7")
 
 state: dict[str, object] = {}
 
-
 def points(rects: list[dict], text: str) -> tuple[float, float, float]:
     for rect in rects:
         if rect["text"] == text:
             return rect["x"] + rect["w"] / 2, rect["y"] + rect["h"] / 2, rect["w"]
     raise KeyError(text)
-
 
 def run_tests() -> None:
     try:
@@ -156,7 +144,6 @@ def run_tests() -> None:
                 break
             time.sleep(0.2)
 
-        # 拖拽必须落到最前面的窗口上，否则鼠标打的是别的程序
         user32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0, 0x0002 | 0x0001)
         user32.SetForegroundWindow(hwnd)
         time.sleep(1.0)
@@ -221,11 +208,10 @@ def run_tests() -> None:
             after_pages.startswith("固定甲,固定乙"),
             f"{after_pages}",
         )
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: # noqa: BLE001
         state["error"] = exc
     finally:
         win.quit()
-
 
 app.after(2200, run_tests)
 app.after(20000, win.quit)

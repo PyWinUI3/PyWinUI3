@@ -15,7 +15,6 @@ from typing import Any
 
 from .widgets import Widget
 
-
 class Column(Widget):
     """垂直堆叠容器。"""
 
@@ -23,7 +22,6 @@ class Column(Widget):
 
     def __init__(self, master: Any, spacing: int = 0, **kwargs: Any):
         super().__init__(master, spacing=spacing, **kwargs)
-
 
 class Row(Widget):
     """水平堆叠容器。"""
@@ -33,10 +31,8 @@ class Row(Widget):
     def __init__(self, master: Any, spacing: int = 0, **kwargs: Any):
         super().__init__(master, spacing=spacing, **kwargs)
 
-
 class Frame(Column):
     """tkinter 兼容别名。默认垂直堆叠，想要横向请用 ``Row``。"""
-
 
 class Scroll(Widget):
     """可滚动容器（纵向）。
@@ -81,7 +77,6 @@ class Scroll(Widget):
             vertical_scroll_bar_visibility=vertical,
             horizontal_scroll_bar_visibility=horizontal,
         )
-
 
 class Grid(Widget):
     """二维网格容器。

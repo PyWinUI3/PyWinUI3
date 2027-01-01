@@ -18,41 +18,15 @@ using Windows.UI;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 把协议属性写进 WinUI 控件。
-///
-/// 每个属性单独 try/catch：一条属性写错只丢这一条，其余照常渲染。
-/// 这是刻意的——调试界面时最怕的是「改了一个字，整个窗口全白」。
-///
-/// 属性名是 camelCase，与 protocol.md 第 3 节一一对应，
-/// 新增属性时先改协议文档，再改这里。
-/// </summary>
 internal sealed class PropertyApplier
 {
     private readonly Action<string> _warn;
     private readonly Action<string, string, JsonObject?, bool> _emit;
 
-    /// <summary>
-    /// 当前正在应用属性的节点 id。
-    ///
-    /// 放在字段里而不是逐层传参：六十多个属性分支里只有右键菜单和图片失败回调
-    /// 需要它，为这两处给所有分支加参数不划算。属性应用全程同步跑在 UI 线程，
-    /// 不存在重入，所以这个「当前」是安全的。
-    /// </summary>
     private string? _nodeId;
 
-    /// <summary>
-    /// 创建列表项内部子控件。参数：(父节点 id, 条目序号, 子控件序号, 节点描述)。
-    /// 由 FormRenderer 注入——它才有节点表，子控件必须注册进去，
-    /// 否则事件回传时按元素反查不到 id。
-    /// 为 null 表示宿主不支持（纯单元测试里可直接省略）。
-    /// </summary>
     private readonly Func<string, int, int, JsonObject, FrameworkElement?>? _createItemChild;
 
-    /// <summary>
-    /// 重建某个列表的 items 之前，清掉上一轮在该列表里创建的子节点。
-    /// 不清理的话旧元素会一直挂在节点表里，列表反复刷新就是稳定的内存泄漏。
-    /// </summary>
     private readonly Action<string>? _resetItemChildren;
 
     public PropertyApplier(
@@ -76,7 +50,6 @@ internal sealed class PropertyApplier
             return;
         }
 
-        // 图片解码尺寸要在 src 之前收集好，与 kwargs 的书写顺序无关
         ExtendedProperties.Prepare(element, props);
 
         foreach (var pair in props)
@@ -92,7 +65,6 @@ internal sealed class PropertyApplier
                 }
 
                 // RelativePanel 的附加属性由 FormRenderer 统一处理：
-                // 引用型属性要等整棵树组装完才能解析，避免前向引用和中途挂载出错。
                 if (RelativePanelSupport.IsKey(pair.Key))
                 {
                     continue;
@@ -112,7 +84,6 @@ internal sealed class PropertyApplier
             }
         }
 
-        // 组合行为放在最后：它依赖 collapsedWidth / expandedWidth 这些兄弟属性，
         // 逐个应用时读不到还没落地的值
         if (ValueParsers.AsBool(props["autoCollapse"]) == true)
         {
@@ -120,10 +91,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 样式表热更新时把「旧规则有、新规则没有、显式属性也没有」的属性清回默认值。
-    /// 不猜默认值：直接 ClearValue，让 WinUI 自己的依赖属性元数据决定回退值。
-    /// </summary>
     public void ResetStyleProps(
         FrameworkElement element,
         JsonObject previous,
@@ -298,7 +265,6 @@ internal sealed class PropertyApplier
                     if (element is Button gradientButton)
                     {
                         gradientButton.Background = background;
-                        // 按钮模板的视觉状态资源也要盖掉，否则 hover 又变回系统色。
                         gradientButton.Resources["ButtonBackground"] = background;
                         gradientButton.Resources["ButtonBackgroundPointerOver"] = background;
                         gradientButton.Resources["ButtonBackgroundPressed"] = background;
@@ -449,7 +415,6 @@ internal sealed class PropertyApplier
                 }
                 break;
             case "password":
-                // 真正的密码框由 NodeFactory 根据 password 属性直接造 PasswordBox，
                 // 这里再设一次说明是 patch 中途改的，不支持——需要重建节点
                 if (element is TextBox && ValueParsers.AsBool(value) is true)
                 {
@@ -652,14 +617,8 @@ internal sealed class PropertyApplier
         }
     }
 
-    // ------------------------------------------------------------------
     // 各属性族的落地实现
-    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// 按钮外观变体。目前只支持 <c>accent</c>（强调色按钮），
-    /// 靠切换成系统自带的 <c>AccentButtonStyle</c> 实现，视觉上跟系统一致。
-    /// </summary>
     private void ApplyVariant(FrameworkElement element, JsonNode? value)
     {
         if (element is not Button button)
@@ -669,7 +628,6 @@ internal sealed class PropertyApplier
 
         var variant = ValueParsers.AsString(value)?.Trim().ToLowerInvariant();
 
-        // normal / default：把之前设过的强调色样式清掉，回到控件默认外观。
         // 侧边栏切换选中项要靠它——只会设 Style 不会清，旧的选中项会一直亮着。
         if (variant is "normal" or "default" or "none")
         {
@@ -700,13 +658,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 给按钮上色。
-    ///
-    /// 只设 <c>Background</c> 是不够的：WinUI 的 Button 模板走主题资源而不是
-    /// TemplateBinding，鼠标移上去或按下时会切回系统默认色。必须把三个视觉状态
-    /// 的资源一起覆盖，颜色才是真的定住。
-    /// </summary>
     private static void ApplyButtonBackground(Button button, Color? color)
     {
         if (color is null)
@@ -741,7 +692,6 @@ internal sealed class PropertyApplier
             Mix(baseColor.B, target.B));
     }
 
-    /// <summary>判断颜色是否偏暗，用来决定按钮文字该用白还是黑。</summary>
     private static bool IsDark(Color color)
     {
         var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255.0;
@@ -851,8 +801,6 @@ internal sealed class PropertyApplier
             case TextBlock block:
                 block.FontSize = size;
                 break;
-            // FontIcon 不是 Control（继承自 IconElement），必须单独放行，
-            // 否则 Icon 节点的 fontSize 全部落空。
             case FontIcon icon:
                 icon.FontSize = size;
                 break;
@@ -960,10 +908,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 找能设置 Spacing 的对象。Scroll 节点外层是 ScrollViewer，
-    /// 真正堆叠子元素的是它里面那层 StackPanel。
-    /// </summary>
     private static StackPanel? SpacingHost(FrameworkElement element) => element switch
     {
         StackPanel stack => stack,
@@ -1022,10 +966,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 解析 Grid 的尺寸声明：数字为固定像素，<c>"auto"</c> 自适应，
-    /// <c>"*"</c> 等分剩余，<c>"2*"</c> 两倍权重。
-    /// </summary>
     private GridLength ToGridLength(JsonNode? node)
     {
         if (ValueParsers.AsDouble(node) is { } pixels)
@@ -1060,17 +1000,8 @@ internal sealed class PropertyApplier
         return GridLength.Auto;
     }
 
-    // ------------------------------------------------------------------
     // 按钮外观：图标 + 文字
-    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// 按钮内容的状态。
-    ///
-    /// WinUI 的 <c>Content</c> 只能整体替换，所以「文字」和「图标」必须各自留一份记录：
-    /// 只改文字时能把图标拼回去，只改图标时也不至于把文字抹掉。
-    /// 记录挂在 <see cref="FrameworkElement.Tag"/> 上，随控件生命周期走，不需要额外字典。
-    /// </summary>
     private sealed class ButtonFace
     {
         public string? Glyph;
@@ -1081,15 +1012,12 @@ internal sealed class PropertyApplier
     {
         var icon = ValueParsers.AsString(value);
 
-        // 标签页 / 固定选项卡用的是 IconSource，和按钮那套 FontIcon + Content
-        // 完全不同，必须在 ContentControl 分支之前拦下来。
         if (element is TabViewItem tab)
         {
             tab.IconSource = BuildTabIcon(icon);
             return;
         }
 
-        // 用 ContentControl 而不是 ButtonBase：SplitButton 不在 ButtonBase 家族里，
         // 但它同样靠 Content 显示内容
         if (element is not ContentControl)
         {
@@ -1103,18 +1031,12 @@ internal sealed class PropertyApplier
         RenderButtonFace(element, face);
     }
 
-    /// <summary>
-    /// 标签图标：既接受 Segoe Fluent Icons 的字形（如 <c>"\uE80F"</c>），
-    /// 也接受本地图片路径（.png / .jpg / .ico / .bmp / .svg）。
-    /// 传空字符串表示去掉图标。
-    /// </summary>
     private IconSource? BuildTabIcon(string? icon) => IconResolver.ResolveSource(icon, _warn);
 
     private void ApplyButtonText(FrameworkElement element, string text)
     {
         if (element.Tag is not ButtonFace face)
         {
-            // 没配图标时保持原来的轻量路径：Content 直接放字符串
             SetButtonContent(element, text);
             return;
         }
@@ -1144,7 +1066,6 @@ internal sealed class PropertyApplier
             return;
         }
 
-        // 图标 + 文字的横向组合。用 StackPanel 拼而不是 XAML DataTemplate，
         // 理由和富列表项一样：界面全是运行时代码构造的。
         var panel = new StackPanel
         {
@@ -1197,9 +1118,7 @@ internal sealed class PropertyApplier
         }
     }
 
-    // ------------------------------------------------------------------
     // 悬停提示与右键菜单
-    // ------------------------------------------------------------------
 
     private void ApplyTooltip(FrameworkElement element, JsonNode? value)
     {
@@ -1207,18 +1126,8 @@ internal sealed class PropertyApplier
         ToolTipService.SetToolTip(element, string.IsNullOrWhiteSpace(text) ? null : text);
     }
 
-    // ------------------------------------------------------------------
     // 自动收缩（悬停展开 / 焦点在内保持 / 失焦收起）
-    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// 自动收缩：悬停展开、选中保持、失焦收起。
-    ///
-    /// 实现整体在 <see cref="AutoCollapse"/> 里。以前宿主这份因为
-    /// collapsedWidth / expandedWidth 从未下发而永远不会执行，
-    /// 真正生效的是 Python 侧那套 20 步手搓动画；两套行为不一致，
-    /// 且 Python 那套带「收起后延时清字」的竞态。现在合并成宿主单点实现。
-    /// </summary>
     private void ApplyAutoCollapse(FrameworkElement element, JsonObject props)
     {
         if (_nodeId is null)
@@ -1229,15 +1138,6 @@ internal sealed class PropertyApplier
         AutoCollapse.Attach(element, props, _nodeId, _warn, _emit);
     }
 
-    /// <summary>
-    /// 右键菜单。数组元素形如
-    /// <c>{"label": "复制", "glyph": "\uE8C8", "value": "copy", "enabled": true}</c>，
-    /// 分隔线用字符串 <c>"-"</c> 或 <c>{"separator": true}</c>。
-    ///
-    /// 点击后以 <c>menu</c> 事件回传 <c>{"value": ..., "label": ...}</c>。
-    /// 用「一个事件 + value」而不是每条菜单一个事件名：菜单项是数据，
-    /// 让 Python 侧按 value 分派，比动态注册一堆事件好维护。
-    /// </summary>
     private void ApplyContextMenu(FrameworkElement element, JsonNode? value)
     {
         var flyout = BuildMenu(value, _nodeId);
@@ -1249,10 +1149,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// SplitButton 的下拉菜单。菜单项格式与 <c>contextMenu</c> 完全一致，
-    /// 点击同样回传 <c>menu</c> 事件。
-    /// </summary>
     private void ApplyDropDownMenu(FrameworkElement element, JsonNode? value)
     {
         if (element is not SplitButton split)
@@ -1265,12 +1161,6 @@ internal sealed class PropertyApplier
         HostLog.Write($"[props] splitButton menu {_nodeId}");
     }
 
-    /// <summary>
-    /// 把协议里的菜单数组变成 <see cref="MenuFlyout"/>。
-    ///
-    /// 右键菜单和 SplitButton 下拉共用这一份：菜单项是数据，两处的字段、
-    /// 分隔线写法、回传事件都一致，分开写迟早会漂移。
-    /// </summary>
     private MenuFlyout? BuildMenu(JsonNode? value, string? nodeId)
     {
         if (value is not JsonArray array || array.Count == 0)
@@ -1330,10 +1220,6 @@ internal sealed class PropertyApplier
         return node is JsonObject obj && ValueParsers.AsBool(obj["separator"]) == true;
     }
 
-    /// <summary>
-    /// 回传事件。节点 id 由调用方传入而不是读字段——菜单点击、图片加载失败
-    /// 都是异步发生的，那时字段早就指向别的节点了。
-    /// </summary>
     private void EmitTo(string? nodeId, string name, JsonObject data)
     {
         if (nodeId is { } id)
@@ -1347,7 +1233,6 @@ internal sealed class PropertyApplier
         var text = ValueParsers.AsString(value) ?? string.Empty;
 
         // 顺序要紧：CheckBox / RadioButton 也是 ToggleButton 的子类，
-        // 必须先按更具体的类型拦下来，否则会掉进 ButtonBase 分支。
         switch (element)
         {
             case TextBlock block:
@@ -1372,7 +1257,6 @@ internal sealed class PropertyApplier
             case SplitButton split:
                 split.Content = text;
                 break;
-            // Button / HyperlinkButton / ToggleButton / RepeatButton
             case ButtonBase button:
                 ApplyButtonText(button, text);
                 break;
@@ -1461,12 +1345,6 @@ internal sealed class PropertyApplier
         return list;
     }
 
-    /// <summary>
-    /// 用 children 数组描述一个列表项的内部布局。
-    ///
-    /// 单个子控件直接用；多个则包一层横向 StackPanel 并留 8px 间距
-    /// （想要纵向排布就在 children 里放一个 Column 节点，本层不替用户决定方向）。
-    /// </summary>
     private FrameworkElement BuildItemWithChildren(int index, JsonArray children)
     {
         if (_createItemChild is null)
@@ -1511,11 +1389,6 @@ internal sealed class PropertyApplier
         return panel;
     }
 
-    /// <summary>
-    /// 单个列表项：图标 + 文字的横向排列。
-    /// 用 StackPanel 拼而不是 DataTemplate，是因为 DataTemplate 需要 XAML，
-    /// 而我们的界面全是运行时代码构造的。
-    /// </summary>
     private static FrameworkElement BuildRichItem(string text, string? glyph)
     {
         var panel = new StackPanel
@@ -1541,7 +1414,6 @@ internal sealed class PropertyApplier
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        // 选中事件回传的 value 从这里取——此时 SelectedItem 是个 UIElement，
         // 没法直接当字符串用
         panel.Tag = text;
         return panel;
@@ -1586,8 +1458,6 @@ internal sealed class PropertyApplier
             case ToggleSwitch toggle:
                 toggle.IsOn = isChecked;
                 break;
-            // 注意：CheckBox / RadioButton 也是 ToggleButton 的子类，
-            // 所以这一条必须排在它们后面
             case ToggleButton toggleButton:
                 toggleButton.IsChecked = isChecked;
                 break;
@@ -1681,7 +1551,6 @@ internal sealed class PropertyApplier
             return;
         }
 
-        // 闭包会在图片异步加载完成后才跑，节点 id 必须先抓在手里
         var nodeId = _nodeId;
 
         if (source.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
@@ -1713,12 +1582,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 解码 <c>data:image/png;base64,...</c>。
-    ///
-    /// 给「图是程序生成的」场景用——截图、绘图结果直接塞进界面，
-    /// 不必先写一个临时文件再让宿主去读。
-    /// </summary>
     private async void LoadImageFromDataUri(Image image, string dataUri, string? nodeId)
     {
         try
@@ -1764,12 +1627,6 @@ internal sealed class PropertyApplier
         }
     }
 
-    /// <summary>
-    /// 取（必要时创建）MediaPlayerElement 的播放器。
-    ///
-    /// MediaPlayerElement 初始没有 MediaPlayer，必须显式 SetMediaPlayer 才能设音量、
-    /// 设置跳转位置这些属性——直接读 MediaPlayer 会拿到 null。
-    /// </summary>
     private static MediaPlayer EnsurePlayer(MediaPlayerElement element)
     {
         if (element.MediaPlayer is { } existing)
@@ -1782,10 +1639,6 @@ internal sealed class PropertyApplier
         return player;
     }
 
-    /// <summary>
-    /// 媒体源。本地路径和 http(s) URL 都能直接用 Uri 表达，
-    /// 所以统一走 <see cref="MediaSource.CreateFromUri"/>。
-    /// </summary>
     private void ApplyMediaSource(MediaPlayerElement element, JsonNode? value)
     {
         var source = ValueParsers.AsString(value);

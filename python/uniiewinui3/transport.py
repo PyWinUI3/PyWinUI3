@@ -27,9 +27,7 @@ _CLOSED = object()
 #: 允许通过环境变量覆盖宿主路径，便于开发时指向自定义构建。
 HOST_PATH_ENV = "UNIIEWINUI3_HOST"
 
-
 INSTALL_HOST_COMMAND = 'python -c "import uniiewinui3; uniiewinui3.install_host()"'
-
 
 def _locate_host() -> Path:
     """定位宿主可执行文件。
@@ -80,7 +78,6 @@ def _locate_host() -> Path:
         f"或设置环境变量 {HOST_PATH_ENV} 指向可执行文件。）"
     )
 
-
 class HostProcess:
     """一个宿主进程实例，提供线程安全的消息收发。"""
 
@@ -106,7 +103,6 @@ class HostProcess:
 
         creationflags = 0
         if sys.platform == "win32":
-            # 宿主是 WinExe，本来就没有控制台；加上这个标志是为了杜绝意外闪窗
             creationflags = subprocess.CREATE_NO_WINDOW
 
         try:
@@ -145,9 +141,8 @@ class HostProcess:
                 try:
                     self._queue.put(decode(text))
                 except Exception:
-                    # 单行坏掉不该拖垮整个会话；留痕即可
                     self._stderr_tail.append(f"[uniiewinui3] 无法解析的行: {text[:500]}")
-        except Exception as exc:  # noqa: BLE001 - 读线程不能让异常逃逸
+        except Exception as exc:
             self._stderr_tail.append(f"[uniiewinui3] 读线程异常: {exc}")
         finally:
             self._queue.put(_CLOSED)
@@ -192,7 +187,7 @@ class HostProcess:
                 self._exit_code,
                 self.stderr_text,
             )
-        return item  # type: ignore[return-value]
+        return item # type: ignore[return-value]
 
     def close(self, timeout: float = 3.0) -> None:
         """尽力体面地关掉宿主，失败则强杀。"""

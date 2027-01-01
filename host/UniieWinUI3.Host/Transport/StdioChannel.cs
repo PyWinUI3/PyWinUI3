@@ -2,15 +2,6 @@ using System.Text;
 
 namespace UniieWinUI3.Host.Transport;
 
-/// <summary>
-/// stdin/stdout 上的行分帧通道。
-///
-/// 为什么不直接用 <c>Console.In</c> / <c>Console.Out</c>：
-/// 那两个是带缓冲的文本包装，且受控制台代码页影响。这里显式指定 UTF-8 无 BOM，
-/// 和 Python 侧的 <c>encode()</c> 严格对齐，避免中文在管道里变成乱码。
-///
-/// 读在后台线程（阻塞读不能占 UI 线程），写在任意线程（加锁）。
-/// </summary>
 public sealed class StdioChannel : IDisposable
 {
     private readonly StreamReader _reader;
@@ -19,10 +10,8 @@ public sealed class StdioChannel : IDisposable
     private Thread? _thread;
     private volatile bool _disposed;
 
-    /// <summary>收到一整行（不含换行符）。在后台线程触发。</summary>
     public event Action<string>? LineReceived;
 
-    /// <summary>输入流结束。参数是异常信息，正常 EOF 时为 null。</summary>
     public event Action<string?>? Closed;
 
     public StdioChannel()
@@ -83,7 +72,6 @@ public sealed class StdioChannel : IDisposable
         }
     }
 
-    /// <summary>写一行消息（不含换行符）。线程安全。</summary>
     public void Send(string line)
     {
         if (_disposed)

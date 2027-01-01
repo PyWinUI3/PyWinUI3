@@ -16,7 +16,6 @@ from typing import Any, Iterable
 PROTOCOL_VERSION = 1
 CLIENT_ID = "uniiewinui3/1.0.6"
 
-#: 单行消息字节上限，与 C# 侧 Wire.MaxLineBytes 一致。
 MAX_LINE_BYTES = 8 * 1024 * 1024
 
 def _encode(obj: Any) -> str:
@@ -38,14 +37,12 @@ def _encode(obj: Any) -> str:
             "消息里有 NaN / Infinity，无法编码成 JSON（检查 Slider / NumberBox / 坐标等数值）"
         ) from exc
 
-
 def encode(message: dict[str, Any]) -> bytes:
     """把消息编码成一行字节（含换行符），可直接写入管道。"""
     line = _encode(message).encode("utf-8")
     if len(line) > MAX_LINE_BYTES:
         raise ValueError(f"消息长度 {len(line)} 超过上限 {MAX_LINE_BYTES}")
     return line + b"\n"
-
 
 def decode(line: str | bytes) -> dict[str, Any]:
     """解析一行消息。"""
@@ -70,11 +67,7 @@ def decode(line: str | bytes) -> dict[str, Any]:
         raise ProtocolError("消息必须是 JSON 对象")
     return message
 
-
-# --------------------------------------------------------------------------
 # Python -> Host
-# --------------------------------------------------------------------------
-
 
 def _session_field(message: dict[str, Any], session: str) -> dict[str, Any]:
     """main 会话不写 session 字段，保持与旧版宿主的报文完全一致。"""
@@ -82,10 +75,11 @@ def _session_field(message: dict[str, Any], session: str) -> dict[str, Any]:
         message["session"] = session
     return message
 
-
-def hello(pid: int, client: str = CLIENT_ID) -> dict[str, Any]:
-    return {"op": "hello", "protocol": PROTOCOL_VERSION, "client": client, "pid": pid}
-
+def hello(pid: int, client: str = CLIENT_ID, lang: str | None = None) -> dict[str, Any]:
+    msg: dict[str, Any] = {"op": "hello", "protocol": PROTOCOL_VERSION, "client": client, "pid": pid}
+    if lang:
+        msg["lang"] = lang
+    return msg
 
 def render(
     rev: int,
@@ -102,10 +96,8 @@ def render(
         "nodes": list(nodes),
     }, session)
 
-
 def patch(rev: int, ops: Iterable[dict[str, Any]], session: str = "main") -> dict[str, Any]:
     return _session_field({"op": "patch", "rev": rev, "ops": list(ops)}, session)
-
 
 def invoke(
     node_id: str,
@@ -117,7 +109,6 @@ def invoke(
     if args:
         message["args"] = args
     return _session_field(message, session)
-
 
 def query(
     request_id: str,
@@ -141,7 +132,6 @@ def query(
         message["args"] = args
     return _session_field(message, session)
 
-
 def dialog(
     title: str, body: str, kind: str = "info", session: str = "main"
 ) -> dict[str, Any]:
@@ -149,7 +139,6 @@ def dialog(
     return _session_field(
         {"op": "dialog", "title": title, "body": body, "kind": kind}, session
     )
-
 
 def message_box(
     request_id: str,
@@ -171,7 +160,6 @@ def message_box(
         },
         session,
     )
-
 
 def font_dialog(
     request_id: str,
@@ -198,7 +186,6 @@ def font_dialog(
         message["italic"] = bool(italic)
     return _session_field(message, session)
 
-
 def input_dialog(
     request_id: str,
     title: str,
@@ -223,7 +210,6 @@ def input_dialog(
         session,
     )
 
-
 def clipboard(
     request_id: str,
     action: str,
@@ -242,7 +228,6 @@ def clipboard(
         message["text"] = text if text is not None else ""
     return _session_field(message, session)
 
-
 def template_define(name: str, root: str, nodes: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """登记控件模板：一组带局部 id 的节点声明，由宿主 TemplateRegistry 保存。"""
     return {
@@ -251,7 +236,6 @@ def template_define(name: str, root: str, nodes: Iterable[dict[str, Any]]) -> di
         "root": root,
         "nodes": list(nodes),
     }
-
 
 def template_instance(
     request_id: str,
@@ -276,16 +260,13 @@ def template_instance(
         message["props"] = props
     return _session_field(message, session)
 
-
 def set_stylesheet(text: str | None) -> dict[str, Any]:
     """把原始 QSS 文本交给宿主解析。Python 端不做任何样式语法解释。"""
     return {"op": "setStylesheet", "text": text or ""}
 
-
 def import_pui(path: str) -> dict[str, Any]:
     """把 .pui 文件的绝对路径交给宿主导入；Python 端不解析文件内容。"""
     return {"op": "importPui", "path": os.path.abspath(path)}
-
 
 def file_dialog(
     request_id: str,
@@ -316,7 +297,6 @@ def file_dialog(
         message["defaultName"] = default_name
     return _session_field(message, session)
 
-
 def tray(action: str, icon_id: str, spec: dict[str, Any] | None = None) -> dict[str, Any]:
     """托盘图标操作：create / update / destroy。"""
     if action not in ("create", "update", "destroy"):
@@ -325,7 +305,6 @@ def tray(action: str, icon_id: str, spec: dict[str, Any] | None = None) -> dict[
     if spec is not None:
         msg["spec"] = spec
     return msg
-
 
 def window_action(session: str, action: str) -> dict[str, Any]:
     """窗口级控制：hide / show / focus / close。
@@ -336,15 +315,10 @@ def window_action(session: str, action: str) -> dict[str, Any]:
         raise ValueError(f"未知的窗口动作: {action!r}")
     return {"op": "windowAction", "session": session, "action": action}
 
-
 def close(code: int = 0) -> dict[str, Any]:
     return {"op": "close", "code": code}
 
-
-# --------------------------------------------------------------------------
 # patch 操作构造
-# --------------------------------------------------------------------------
-
 
 def op_set(
     node_id: str,
@@ -357,18 +331,14 @@ def op_set(
         op["events"] = events
     return op
 
-
 def op_insert(parent: str, index: int, node: dict[str, Any]) -> dict[str, Any]:
     return {"t": "insert", "parent": parent, "index": index, "node": node}
-
 
 def op_remove(node_id: str) -> dict[str, Any]:
     return {"t": "remove", "id": node_id}
 
-
 def op_move(node_id: str, parent: str, index: int) -> dict[str, Any]:
     return {"t": "move", "id": node_id, "parent": parent, "index": index}
-
 
 def op_window(
     props: dict[str, Any], session: str = "main"
@@ -381,23 +351,16 @@ def op_window(
     """
     return {"t": "window", "props": props, "_session": session}
 
-
-# --------------------------------------------------------------------------
 # 微代码（宿主内执行的受限指令）
-# --------------------------------------------------------------------------
 
-#: 单条 program 允许的指令数上限。与 C# MicroRuntime.MaxOps 一致。
 MAX_MICRO_OPS = 64
 
 #: 指令白名单。宿主只认这四个，不做任何动态编译 / 反射 / IO。
 MICRO_INSTRUCTIONS = frozenset({"set", "animate", "wait", "emit"})
 
-#: animate 允许改的数值属性。范围窄是为了不让微代码变成任意属性写入口。
 MICRO_ANIM_PROPS = frozenset({"width", "height", "opacity"})
 
-#: 单条动画最长时长（毫秒）。与 C# MicroRuntime.MaxDurationMs 一致。
 MAX_MICRO_DURATION_MS = 5000
-
 
 def micro(
     request_id: str,
@@ -436,11 +399,7 @@ def micro(
         message["notify"] = True
     return message
 
-
-# --------------------------------------------------------------------------
 # Host -> Python 的取值辅助
-# --------------------------------------------------------------------------
-
 
 def message_type(message: dict[str, Any]) -> str:
     """返回出站消息的 ``t`` 字段。"""
@@ -448,7 +407,6 @@ def message_type(message: dict[str, Any]) -> str:
     if not isinstance(value, str):
         raise ValueError(f"出站消息缺少 t 字段: {message!r}")
     return value
-
 
 def node(
     node_id: str,

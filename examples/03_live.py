@@ -46,7 +46,6 @@ ui.Separator(root)
 added_rows = ui.Column(root, spacing=6)
 added_count = {"n": 0}
 
-
 def add_row() -> None:
     added_count["n"] += 1
     ui.Label(
@@ -56,12 +55,10 @@ def add_row() -> None:
         foreground="#3C3489",
     )
 
-
 def clear_rows() -> None:
     for child in added_rows.children:
         child.destroy()
     added_count["n"] = 0
-
 
 controls = ui.Row(root, spacing=10)
 ui.Button(controls, "动态添加一行", width=150, height=36, command=add_row)
@@ -69,7 +66,6 @@ ui.Button(controls, "清空", width=90, height=36, variant="accent", command=cle
 
 start = time.monotonic()
 frames = {"n": 0, "paused": False}
-
 
 def tick() -> None:
     if frames["paused"]:
@@ -91,7 +87,6 @@ def tick() -> None:
     swatch.background = "#{:02X}{:02X}{:02X}".format(int(r * 255), int(g * 255), int(b * 255))
 
     win.after(50, tick)
-
 
 tick()
 win.mainloop()

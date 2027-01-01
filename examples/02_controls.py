@@ -17,7 +17,6 @@ import uniiewinui3 as ui
 
 ASSETS = Path(__file__).parent / "assets"
 
-
 def report(name: str, action: str, value: object = None) -> None:
     """统一的操作回报。所有控件都走这里，格式一致。"""
     body = f"控件：{name}\n事件：{action}"
@@ -25,10 +24,7 @@ def report(name: str, action: str, value: object = None) -> None:
         body += f"\n当前值：{value}"
     ui.dialog("控件事件", body)
 
-
-# ----------------------------------------------------------------------
 # 窗口
-# ----------------------------------------------------------------------
 
 win = ui.Window(title="UniieWinUI3 控件总览", width=980, height=900)
 
@@ -51,14 +47,10 @@ body = ui.Row(root, spacing=28)
 left = ui.Column(body, spacing=8, width=420)
 right = ui.Column(body, spacing=8, width=420)
 
-
 def section(parent: ui.Column, title: str) -> None:
     ui.Label(parent, title, font_size=13, weight="semibold", foreground="#0F6E56")
 
-
-# ----------------------------------------------------------------------
 # 左列：文本与输入
-# ----------------------------------------------------------------------
 
 section(left, "文本与输入")
 
@@ -121,9 +113,7 @@ ui.Switch(left, "Switch · 拨动我").bind(
     "change", lambda e: report("Switch", "change", f"checked={e.checked}")
 )
 
-# ----------------------------------------------------------------------
 # 右列：选择与数值
-# ----------------------------------------------------------------------
 
 section(right, "选择与数值")
 
@@ -140,11 +130,9 @@ ui.ProgressBar(right, indeterminate=True, width=380, height=6)
 
 _slider = {"armed": False, "value": 30.0}
 
-
 def flush_slider() -> None:
     _slider["armed"] = False
     report("Slider", "值变化", f"{_slider['value']:.0f}")
-
 
 def on_slider(event: ui.Event) -> None:
     value = float(event.value)
@@ -155,7 +143,6 @@ def on_slider(event: ui.Event) -> None:
     if not _slider["armed"]:
         _slider["armed"] = True
         win.after(600, flush_slider)
-
 
 ui.Slider(right, 0, 100, 30, width=380).bind("change", on_slider)
 
@@ -189,9 +176,7 @@ ring_row = ui.Row(right, spacing=12, height=32)
 ui.ProgressRing(ring_row, size=28)
 ui.Label(ring_row, "ProgressRing —— 不确定态加载圈", font_size=13)
 
-# ----------------------------------------------------------------------
 # 媒体播放器
-# ----------------------------------------------------------------------
 
 ui.Separator(root)
 ui.Label(root, "Media —— 视频播放器", font_size=13, weight="semibold", foreground="#0F6E56")
@@ -213,9 +198,7 @@ media.bind(
     lambda e: report("Media", "mediaFailed", e.data.get("error")),
 )
 
-# ----------------------------------------------------------------------
 # 底部：说明只读控件
-# ----------------------------------------------------------------------
 
 ui.Label(
     root,

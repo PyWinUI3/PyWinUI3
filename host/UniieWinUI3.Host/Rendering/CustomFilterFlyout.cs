@@ -4,12 +4,6 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 自绘过滤菜单，替代 WinUI.TableView 那个写死 250×300 的过滤弹出层。
-///
-/// 弹出时按窗口可用高度动态设置列表 MaxHeight：窗口矮，菜单跟着缩，
-/// 列表自身滚动——解决菜单顶出屏幕又没法滚的问题。
-/// </summary>
 internal static class CustomFilterFlyout
 {
     public static Flyout Create(CustomTableView.Column column, CustomTableView owner)

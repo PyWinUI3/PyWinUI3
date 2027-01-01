@@ -9,19 +9,8 @@ using Windows.UI.Core;
 
 namespace UniieWinUI3.Host.Interop;
 
-/// <summary>
-/// 扩展事件分发：首版只有 click / change / selectionChanged / 媒体 / 指针 / 导航
-/// 这十几类事件，键盘、焦点、加载、拖放、以及新控件自己的事件全是空白。
-///
-/// 和 ExtendedProperties 同样的约定：返回 true 表示已经订阅，
-/// 返回 false 表示不认识，交回 EventBridge 打「未知事件」告警。
-/// </summary>
 internal static class ExtendedEvents
 {
-    /// <summary>通用事件 + 扩展控件专属事件。</summary>
-    /// <param name="nodeId">绑定事件的节点 id（是标签自己，不是所属 TabView）。</param>
-    /// <param name="resolveId">把子元素反查成节点 id；标签关闭事件需要它来定位具体是哪一页。</param>
-    /// <param name="resolveOwner">按节点 id 取父元素；标签选中要挂到所属 TabView 上。</param>
     public static bool TryBind(
         FrameworkElement element,
         string nodeId,
@@ -43,7 +32,6 @@ internal static class ExtendedEvents
                 element.KeyUp += (_, e) => Post(KeyPayload(e));
                 return true;
 
-            // ---------------- 焦点（focus / blur 的别名，语义更贴近 WinUI） ----------------
             case "gotFocus":
                 element.GotFocus += (_, _) => Post();
                 return true;
@@ -287,9 +275,7 @@ internal static class ExtendedEvents
                 return false;
 
             case "tabSelected":
-                // 两类标签都是 TabViewItem，选中事件只能挂到所属 TabView 上。
                 // 每个绑定的标签各挂一个监听，只有「选中项正好是自己」时才回事件，
-                // 所以同一次切换只会产生一条 tabSelected。
                 if (element is TabViewItem tabItem
                     && resolveOwner?.Invoke(nodeId) is TabView owner)
                 {
@@ -389,7 +375,6 @@ internal static class ExtendedEvents
         }
     }
 
-    /// <summary>扩展控件的 change 事件；原有控件继续走 EventBridge.BindChange。</summary>
     public static bool TryBindChange(FrameworkElement element, Action<string, JsonObject?> raise)
     {
         void Change(JsonObject data) => raise("change", data);
@@ -477,7 +462,6 @@ internal static class ExtendedEvents
                 });
                 return true;
             case ToggleSplitButton toggleSplit:
-                // 可切换分体按钮的勾选态：不接这个事件，Python 侧只能自己数点击次数
                 toggleSplit.IsCheckedChanged += (_, _) =>
                     Change(new JsonObject { ["checked"] = toggleSplit.IsChecked });
                 return true;
@@ -486,7 +470,6 @@ internal static class ExtendedEvents
         }
     }
 
-    /// <summary>扩展控件的选择变化事件。</summary>
     public static bool TryBindSelectionChanged(FrameworkElement element, Action<string, JsonObject?> raise)
     {
         void Changed(int index, object? item) => raise("selectionChanged", new JsonObject
@@ -516,10 +499,6 @@ internal static class ExtendedEvents
         }
     }
 
-    /// <summary>
-    /// MenuBar / CommandBar 的条目是在 items 属性里动态造出来的，不是协议节点，
-    /// 所以它们的点击只能挂到父控件上，用 index + value 区分点的是哪一项。
-    /// </summary>
     public static bool TryBindClick(FrameworkElement element, Action<string, JsonObject?> raise)
     {
         switch (element)
@@ -573,9 +552,7 @@ internal static class ExtendedEvents
         }
     }
 
-    // ------------------------------------------------------------------
     // 负载辅助
-    // ------------------------------------------------------------------
 
     private static JsonObject KeyPayload(KeyRoutedEventArgs e)
     {
@@ -630,7 +607,6 @@ internal static class ExtendedEvents
                 element.Drop += (_, e) =>
                 {
                     // 解析拖进来的内容：文件路径 + 文本。
-                    // 之前只报 accepted=true，拿不到用户拖了什么，上传/打开文件的
                     // 场景完全做不了。解析失败也不影响 drop 本身。
                     var files = new JsonArray();
                     string? text = null;

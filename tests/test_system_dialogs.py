@@ -13,11 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.errors import HostTimeout  # noqa: E402
-from uniiewinui3.transport import HostProcess  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.errors import HostTimeout # noqa: E402
+from uniiewinui3.transport import HostProcess # noqa: E402
 
 class TestProtocolShapes(unittest.TestCase):
     def test_font_dialog_optional_fields(self):
@@ -57,7 +56,6 @@ class TestProtocolShapes(unittest.TestCase):
         self.assertEqual(protocol.font_dialog("d", session="w1")["session"], "w1")
         self.assertEqual(protocol.clipboard("d", "get", session="w1")["session"], "w1")
 
-
 class FakeHost(HostProcess):
     def __init__(self, replies: list[dict]):
         self._proc = None
@@ -73,11 +71,10 @@ class FakeHost(HostProcess):
             return self._replies.popleft()
         raise HostTimeout("no more replies")
 
-
 class TestRoundTrip(unittest.TestCase):
     def _app(self, replies):
         app = ui.App()
-        app._host = FakeHost(replies)  # type: ignore[assignment]
+        app._host = FakeHost(replies) # type: ignore[assignment]
         return app
 
     def test_font_dialog_ok(self):
@@ -124,7 +121,6 @@ class TestRoundTrip(unittest.TestCase):
         app = self._app([])
         with self.assertRaises(HostTimeout):
             app.font_dialog(timeout=0.05)
-
 
 if __name__ == "__main__":
     unittest.main()

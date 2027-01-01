@@ -13,8 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
 
 class FakeHost:
     def __init__(self) -> None:
@@ -23,12 +22,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class TestPlace(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="test", width=400, height=300)
 
@@ -86,7 +84,6 @@ class TestPlace(unittest.TestCase):
         self.assertNotIn("relHeight", p)
 
     def test_place_requires_vm_place_parent(self):
-        # 窗口根不是 VMPlace：最外层不能 place 自身
         with self.assertRaises(TypeError):
             ui.Button(self.win, "bad").place(x=1, y=2)
         # 普通容器也不行
@@ -108,7 +105,6 @@ class TestPlace(unittest.TestCase):
         stage = ui.VMPlace(self.win, width=800, height=600)
         btn = ui.Button(stage, "ok")
         self.assertIs(btn.place(x=1, y=2), btn)
-
 
 if __name__ == "__main__":
     unittest.main()

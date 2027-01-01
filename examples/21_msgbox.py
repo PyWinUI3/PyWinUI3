@@ -7,11 +7,9 @@ import os
 import subprocess
 import sys
 
-# ---- pythonw 自重启：隐藏黑色控制台窗口（原样抄录 ensure_pythonw.py）----
 _GUARD_ENV = "PYTHONW_RELAUNCHED"
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NO_WINDOW = 0x08000000
-
 
 def is_running_as_pythonw() -> bool:
     """当前解释器是否是 pythonw(.exe)。非 Windows 平台恒为 True。"""
@@ -19,7 +17,6 @@ def is_running_as_pythonw() -> bool:
         return True
     exe = os.path.basename(sys.executable or "").lower()
     return exe.startswith("pythonw")
-
 
 def find_pythonw() -> str | None:
     """在 sys.executable 同目录下找 pythonw.exe。找不到返回 None。"""
@@ -39,7 +36,6 @@ def find_pythonw() -> str | None:
         pass
     return None
 
-
 def _build_child_args(argv: list[str] | None) -> list[str] | None:
     """构造传给 pythonw 的参数（不含解释器路径）。拿不到脚本路径就返回 None。"""
     if argv is not None:
@@ -50,7 +46,6 @@ def _build_child_args(argv: list[str] | None) -> list[str] | None:
     if main_file and os.path.isfile(main_file):
         return [main_file] + list(sys.argv[1:])
     return None
-
 
 def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
     """若当前不是 pythonw 运行，就拉起 pythonw 子进程并返回 True；否则返回 False。"""
@@ -85,7 +80,6 @@ def relaunch_with_pythonw(argv: list[str] | None = None) -> bool:
     except OSError:
         return False
     return True
-
 
 def main() -> None:
     import uniiewinui3 as ui
@@ -125,7 +119,6 @@ def main() -> None:
     ui.Button(col, "写入剪贴板", command=copy_text, width=180)
     ui.Button(col, "读取剪贴板", command=paste_text, width=180)
     win.mainloop()
-
 
 if __name__ == "__main__":
     if relaunch_with_pythonw():

@@ -3,17 +3,6 @@ using System.Text;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 系统原生文件对话框。
-///
-/// 文件选择（open / openMultiple / save）走 comdlg32.GetOpenFileNameW /
-/// GetSaveFileNameW：这就是 explorer 的标准「打开文件」对话框，能自定义标题、
-/// 初始目录、过滤器，且 natively 支持多选（目录\0文件1\0文件2\0\0）。
-/// 文件夹选择（folder）没有对应的 comdlg32 函数，仍走 IFileDialog COM
-/// （FOS_PICKFOLDERS）。
-///
-/// 任何一步失败都抛异常，由 SystemFilePicker 决定要不要回退到 WinRT picker。
-/// </summary>
 internal static class NativeFileDialog
 {
     private const int SIGDN_FILESYSPATH = unchecked((int)0x80058000);
@@ -83,9 +72,7 @@ internal static class NativeFileDialog
         void Compare(IntPtr item, int hint, out int order);
     }
 
-    // ---- comdlg32 的 GetOpenFileNameW / GetSaveFileNameW ----
     // 文件选择用老牌 comdlg32：标准 explorer 对话框，原生支持多选。
-    // OPENFILENAMEW 的字段顺序与 Win32 头文件严格一致（含末尾三个保留字段）。
     private const uint OFN_EXPLORER = 0x00080000;
     private const uint OFN_FILEMUSTEXIST = 0x00001000;
     private const uint OFN_PATHMUSTEXIST = 0x00000800;
@@ -144,14 +131,6 @@ internal static class NativeFileDialog
 
     private static readonly Guid IID_IShellItem = new("43826D1E-E718-42EE-BC55-A1E261C37BFE");
 
-    /// <summary>
-    /// 用系统 IFileDialog 显示对话框，支持自定义标题。
-    /// 任何一步失败都抛异常，由调用方决定要不要回退到 WinRT picker。
-    /// </summary>
-    /// <summary>
-    /// 显示系统原生文件对话框。文件选择走 comdlg32，文件夹选择走 IFileDialog。
-    /// 任何一步失败都抛异常，由 SystemFilePicker 决定要不要回退到 WinRT picker。
-    /// </summary>
     public static FileDialogOutcome Show(
         IntPtr hwnd,
         string mode,
@@ -165,10 +144,6 @@ internal static class NativeFileDialog
             : ShowComdlg(hwnd, mode, title, initialDir, filter, defaultName);
     }
 
-    /// <summary>
-    /// 文件选择：comdlg32.GetOpenFileNameW / GetSaveFileNameW。
-    /// openMultiple 靠 OFN_ALLOWMULTISELECT，缓冲区里是"目录\0文件1\0文件2\0\0"。
-    /// </summary>
     private static FileDialogOutcome ShowComdlg(
         IntPtr hwnd,
         string mode,
@@ -180,7 +155,6 @@ internal static class NativeFileDialog
         var isSave = mode == "save";
         var multi = mode == "openMultiple";
 
-        // 过滤器：把协议的 "*.txt;*.py" 转成 Win32 的 "描述\0*.txt;*.py\0..." 双 NUL 结尾
         var filterText = BuildFilterString(filter);
 
         // 多选时缓冲区要够大：路径以 NUL 分隔，64 KB 足够数百个文件。
@@ -282,10 +256,6 @@ internal static class NativeFileDialog
         }
     }
 
-    /// <summary>
-    /// 把协议过滤器转成 Win32 的 NUL 分隔格式："描述\0*.zip\0所有文件\0*.*\0\0"。
-    /// 协议写法："*.txt;*.py" 或 "文本|*.txt;*.py"。
-    /// </summary>
     private static string BuildFilterString(string? filter)
     {
         var specs = ParseFilter(filter);
@@ -303,9 +273,6 @@ internal static class NativeFileDialog
         return sb.ToString();
     }
 
-    /// <summary>
-    /// 文件夹选择：comdlg32 没有对应函数，仍走 IFileDialog（FOS_PICKFOLDERS）。
-    /// </summary>
     private static FileDialogOutcome ShowFolder(
         IntPtr hwnd,
         string? title,
@@ -384,7 +351,6 @@ internal static class NativeFileDialog
         }
     }
 
-    /// <summary>把 "图片|*.png;*.jpg" 转成 COMDLG_FILTERSPEC 数组。</summary>
     private static ComdlgFilterSpec[] ParseFilter(string? filter)
     {
         var result = new List<ComdlgFilterSpec>();

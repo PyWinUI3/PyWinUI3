@@ -21,11 +21,9 @@ ui.Label(
 
 status = ui.Label(col, "还没有点过按钮", font_size=15)
 
-
 def on_click() -> None:
     print("clicked!")
     status.text = "按钮被点了 ✓"
-
 
 ui.Button(col, "点我", command=on_click, width=160, height=40)
 

@@ -9,9 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from smoke_render import Host, default_exe, list_windows, query_value  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-
+from smoke_render import Host, default_exe, list_windows, query_value # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -51,7 +50,7 @@ def main() -> int:
                     continue
                 return msg
 
-        ack = next_message()  # ack 先到，puiImported 紧随其后
+        ack = next_message() # ack 先到，puiImported 紧随其后
         check("导入成功并回 ack", ack.get("t") == "ack", str(ack))
         imported = next_message()
         check("无告警", not warnings, str(warnings))
@@ -97,7 +96,6 @@ def main() -> int:
 
     print(f"\n{'ALL PASSED' if not failures else 'FAILED: ' + str(failures)}")
     return 1 if failures else 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

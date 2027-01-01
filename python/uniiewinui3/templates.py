@@ -28,7 +28,6 @@ from .widgets import Widget
 
 __all__ = ["TNode", "Template", "TemplateInstance"]
 
-
 class TNode:
     """模板里的一个节点声明。``id`` 是局部 id，实例化时映射到真实节点 id。"""
 
@@ -69,7 +68,6 @@ class TNode:
         if self.children:
             spec["children"] = self.children
         return spec
-
 
 class Template:
     """一个控件模板：名字 + 节点声明。实例化走宿主的拆解展开。"""
@@ -141,7 +139,6 @@ class Template:
         host = app._host
         session = getattr(master, "_session", "main")
 
-        # 每个模板节点分配一个真实 id，建立局部→真实映射
         id_map = {n.id: app._alloc_node_id() for n in self.nodes}
         app._template_seq += 1
         request_id = f"t{app._template_seq}"
@@ -173,7 +170,6 @@ class Template:
         if host is None or not app._rendered:
             # 声明期：宿主还没起来/还没 render。先建代理并登记请求，
             # 等 mainloop 在 render 之后统一展开。代理上的 configure 会把
-            # 属性攒进 record["overrides"]，届时一起下发。
             instance = self._make_proxies(app, session, id_map, record)
             app._deferred_templates.append((record, instance))
             return instance
@@ -239,7 +235,6 @@ class Template:
 
         root = proxies[self.root]
         return TemplateInstance(self, None, root, proxies, id_map)
-
 
 class TemplateInstance:
     """一次模板实例化的结果。``node(局部id)`` 取子控件代理。"""

@@ -116,7 +116,6 @@ from .templates import TNode, Template, TemplateInstance
 
 __version__ = "1.0.6"
 
-
 def set_stylesheet(text: str | None) -> None:
     """设置全局 QSS 样式表，立即重刷所有控件。
 
@@ -133,7 +132,6 @@ def set_stylesheet(text: str | None) -> None:
     """
     App.default().set_stylesheet(text)
 
-
 def bind_pui(name: str, func: Callable[..., Any]) -> None:
     """按名挂接 ``.pui`` 顶层 ``callbacks`` 声明的回调。
 
@@ -146,18 +144,16 @@ def bind_pui(name: str, func: Callable[..., Any]) -> None:
     """
     App.default().bind_pui(name, func)
 
-
 def import_pui(path: str) -> None:
     """把 ``.pui`` 文件作为界面导入宿主。
 
     Python 端只把路径转成绝对路径传给宿主，不解析文件内容；文件读取、
-    结构解析与渲染全在 C# 宿主完成。``mainloop()`` 之前调用会缓存，
+    结构解析与渲染全在 C
     等宿主启动后发出::
 
         ui.import_pui("ui/main.pui")
     """
     App.default().import_pui(path)
-
 
 def dialog(title: str, message: str, kind: str = "info") -> None:
     """在当前窗口弹出模态对话框。
@@ -169,7 +165,6 @@ def dialog(title: str, message: str, kind: str = "info") -> None:
         ui.dialog("控件事件", "Button 被点击了")
     """
     App.default().dialog(title, message, kind)
-
 
 def messagebox(
     title: str,
@@ -188,7 +183,6 @@ def messagebox(
     """
     return App.default().messagebox(
         title, text, buttons, icon, timeout=timeout)
-
 
 def font_dialog(
     *,
@@ -209,7 +203,6 @@ def font_dialog(
     return App.default().font_dialog(
         family=family, size=size, bold=bold, italic=italic, timeout=timeout)
 
-
 def input_dialog(
     title: str,
     text: str = "",
@@ -226,16 +219,13 @@ def input_dialog(
     return App.default().input_dialog(
         title, text, buttons=buttons, timeout=timeout)
 
-
 def set_clipboard(text: str, *, timeout: float | None = 5.0) -> None:
     """把文本写入系统剪贴板。失败抛异常。"""
     App.default().clip_set(text, timeout=timeout)
 
-
 def get_clipboard(*, timeout: float | None = 5.0) -> str:
     """读取系统剪贴板文本；为空返回空字符串。"""
     return App.default().clip_get(timeout=timeout)
-
 
 def file_dialog(
     mode: str,
@@ -265,7 +255,6 @@ def file_dialog(
         default_name=default_name,
         timeout=timeout,
     )
-
 
 __all__ = [
     # 应用与窗口

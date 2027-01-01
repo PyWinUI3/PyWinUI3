@@ -3,10 +3,6 @@ using Xunit;
 
 namespace UniieWinUI3.Host.Tests;
 
-/// <summary>
-/// 协议数据模型。锁住解析器依赖的缺省值语义：
-/// 属性缺省交给渲染层决定，不在协议层预设默认值。
-/// </summary>
 public sealed class FormModelTests
 {
     [Fact]

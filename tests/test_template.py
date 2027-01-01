@@ -13,11 +13,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.app import App  # noqa: E402
-from uniiewinui3.transport import HostProcess  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.app import App # noqa: E402
+from uniiewinui3.transport import HostProcess # noqa: E402
 
 class TestProtocol(unittest.TestCase):
     def test_define_shape(self):
@@ -40,7 +39,6 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(msg["props"], {"a": {"text": "x"}})
         self.assertEqual(msg["session"], "w1")
 
-
 class TestTNode(unittest.TestCase):
     def test_widget_class_to_type(self):
         self.assertEqual(ui.TNode("x", ui.Label).type, "Label")
@@ -54,7 +52,6 @@ class TestTNode(unittest.TestCase):
     def test_bad_id(self):
         with self.assertRaises(ValueError):
             ui.TNode("", ui.Label)
-
 
 class TestTemplateDecl(unittest.TestCase):
     def setUp(self):
@@ -92,7 +89,6 @@ class TestTemplateDecl(unittest.TestCase):
         self.assertEqual(msg["op"], "templateDefine")
         self.assertEqual([n["id"] for n in msg["nodes"]], ["box", "a"])
 
-
 class FakeHost(HostProcess):
     def __init__(self, replies):
         self._proc = None
@@ -108,7 +104,6 @@ class FakeHost(HostProcess):
             return self._replies.popleft()
         raise TimeoutError("no more replies")
 
-
 class TestInstantiate(unittest.TestCase):
     def setUp(self):
         App._default = None
@@ -122,7 +117,7 @@ class TestInstantiate(unittest.TestCase):
             {"t": "templateInstanceResult", "id": "t1", "ok": True},
         ])
         app._rendered = True
-        app._node_seq = 1  # n0 留给假父节点
+        app._node_seq = 1 # n0 留给假父节点
         tpl = ui.Template("c",
             ui.TNode("box", ui.Column, children=["a"]),
             ui.TNode("a", ui.Label))
@@ -169,7 +164,7 @@ class TestInstantiate(unittest.TestCase):
         app = ui.App()
         host = FakeHost([])
         app._host = host
-        app._rendered = False  # mainloop 之前
+        app._rendered = False
 
         class Parent:
             _app = app
@@ -183,8 +178,7 @@ class TestInstantiate(unittest.TestCase):
         inst = tpl.instantiate(Parent(), props={"a": {"text": "hi"}})
 
         self.assertEqual(len(app._deferred_templates), 1)
-        self.assertEqual(host.sent, [])  # 没提前发
-        # 代理已建好，声明期 configure 攒进 overrides 而不是丢弃
+        self.assertEqual(host.sent, []) # 没提前发
         inst.node("a").configure(foreground="#F00")
         rec = app._deferred_templates[0][0]
         self.assertEqual(rec["overrides"]["a"]["text"], "hi")
@@ -198,7 +192,7 @@ class TestInstantiate(unittest.TestCase):
             {"t": "templateInstanceResult", "id": "t2", "ok": True},
         ])
         app._host = host
-        app._rendered = False  # 声明期
+        app._rendered = False # 声明期
         app._node_seq = 1
 
         class Parent:
@@ -213,7 +207,7 @@ class TestInstantiate(unittest.TestCase):
         i1 = tpl.instantiate(Parent())
         i2 = tpl.instantiate(Parent())
 
-        app._rendered = True  # render 完成
+        app._rendered = True # render 完成
         app._flush_deferred_templates()
 
         insts = [m for m in host.sent if m.get("op") == "templateInstance"]
@@ -226,7 +220,6 @@ class TestInstantiate(unittest.TestCase):
         # 展开后代理 configure 不再走延迟标记
         self.assertNotIn("_template_deferred", i1.node("a").__dict__)
         self.assertNotIn("_template_deferred", i2.node("a").__dict__)
-
 
 if __name__ == "__main__":
     unittest.main()

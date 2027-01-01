@@ -13,9 +13,6 @@ from . import protocol
 from .app import App
 from .widgets import Widget, camelize, normalize_value
 
-
-#: 标题栏两个新属性的别名。早期示例把 ReturnButton 写成了 RetrunButtom，
-#: 这里一并收下，避免用户照着旧代码写时静默失效。
 _TITLE_BAR_KEYS = {
     "returnbutton": "returnButton",
     "retrunbuttom": "returnButton",
@@ -26,11 +23,9 @@ _TITLE_BAR_KEYS = {
     "hidetitlebar": "hideTitleBar",
 }
 
-
 def _window_key(name: str) -> str:
     """窗口属性名 → 协议里的驼峰名。"""
     return _TITLE_BAR_KEYS.get(name.replace("_", "").lower(), camelize(name))
-
 
 class Window(Widget):
     """顶层窗口。
@@ -81,7 +76,6 @@ class Window(Widget):
     ``win.configure(hide_titlebar=False)`` 在运行期恢复。
     """
 
-    #: 窗口内容根就是垂直容器，所以直接子控件默认从上往下排列。
     _type = "Column"
 
     #: 这些属性属于窗口本身，走 ``window`` 操作；其余走节点 ``set``。
@@ -130,8 +124,6 @@ class Window(Widget):
     #: 窗口根节点可用的布局类型。默认 Column：直接子控件从上往下排。
     _LAYOUTS = {"column": "Column", "row": "Row", "grid": "Grid"}
 
-    #: 嵌入子窗口的层级。子 HWND 调 SetWindowPos 只认 HWND_TOP / HWND_BOTTOM，
-    #: TOPMOST / NOTOPMOST 对 WS_CHILD 窗口无效，所以只开放这两种。
     _LAYERS = frozenset({"highest", "lowest"})
 
     def __init__(
@@ -148,7 +140,6 @@ class Window(Widget):
         layer: str = "highest",
         **kwargs: Any,
     ):
-        # 不走 super().__init__：Window 没有 master，初始化路径与普通控件不同
         self._app = app if app is not None else App.default()
 
         # 嵌入层级：子窗口的 z 序只有"最上/最下"两档
@@ -175,7 +166,6 @@ class Window(Widget):
         self._destroyed = False
         # Window 不绑定变量，但事件分发会统一调用 _sync_from_event，需要这个占位
         self._variable: Any = None
-        # 关闭按钮的接管回回调；None 表示默认行为（直接关）
         self._close_request_handler: Callable[..., Any] | None = None
         self._maximize_request_handler: Callable[..., Any] | None = None
         self._return_request_handler: Callable[..., Any] | None = None
@@ -205,7 +195,6 @@ class Window(Widget):
 
             self._props.update(build_props(kwargs))
 
-        # Grid 根节点默认给一个 "*" 行，否则没有行定义时子控件会按内容高度排
         if self._type == "Grid" and "rows" not in self._props:
             self._props["rows"] = ["*"]
 
@@ -251,7 +240,6 @@ class Window(Widget):
 
     def configure(self, **kwargs: Any) -> None:
         # 父子关系是建窗时定死的：子 HWND 已经 SetParent 到父窗口上，
-        # 运行期换父需要销毁重建，超出 configure 的语义。
         for fixed in ("parent", "layer"):
             if fixed in kwargs:
                 raise ValueError(f"{fixed} 只能在构造 Window 时指定，运行期不支持修改")
@@ -367,7 +355,6 @@ class Window(Widget):
         """
         self._maximize_request_handler = callback
 
-        # 告诉宿主按钮该不该启用：没回调就禁用
         requestable = callback is not None
         self._window_props["maximizeRequestable"] = requestable
 
@@ -458,7 +445,6 @@ class Window(Widget):
             return
 
         self._window_props[key] = False
-        # 必须立刻 flush：configure() 走 16ms 合并窗口，
         # 紧接着的 render()/事件循环会让隐藏晚一帧，看起来像没生效。
         if self._app is not None and self._app._host is not None:
             self._app._send_patch(

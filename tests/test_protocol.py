@@ -15,9 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.errors import ProtocolError  # noqa: E402
-
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.errors import ProtocolError # noqa: E402
 
 class TestEncode(unittest.TestCase):
     def test_single_line_with_trailing_newline(self):
@@ -40,7 +39,6 @@ class TestEncode(unittest.TestCase):
         data = protocol.encode({"op": "close", "code": 0})
         self.assertNotIn(b", ", data)
         self.assertNotIn(b": ", data)
-
 
 class TestDecode(unittest.TestCase):
     def test_roundtrip(self):
@@ -69,7 +67,6 @@ class TestDecode(unittest.TestCase):
         with self.assertRaises(ProtocolError):
             protocol.decode(b"\xff\xfe\x00")
 
-
 class TestMessages(unittest.TestCase):
     def test_hello(self):
         msg = protocol.hello(pid=1234)
@@ -97,7 +94,6 @@ class TestMessages(unittest.TestCase):
 
     def test_close(self):
         self.assertEqual(protocol.close(), {"op": "close", "code": 0})
-
 
 class TestPatchOps(unittest.TestCase):
     def test_op_set_without_events(self):
@@ -138,12 +134,10 @@ class TestPatchOps(unittest.TestCase):
             protocol.op_window({"title": "X"}),
             {"t": "window", "props": {"title": "X"}, "_session": "main"},
         )
-        # window op 必须带会话：它没有节点 id，无法在合并阶段从节点表推断，
         # 子窗口的改动若归到 main 就会改到主窗口标题。
         self.assertEqual(
             protocol.op_window({"title": "子"}, session="w1")["_session"], "w1"
         )
-
 
 class TestNodeBuilder(unittest.TestCase):
     def test_omits_empty_fields(self):
@@ -157,7 +151,6 @@ class TestNodeBuilder(unittest.TestCase):
         self.assertEqual(node["children"], ["n2"])
         self.assertEqual(node["events"], {"click": "h1"})
 
-
 class TestMessageType(unittest.TestCase):
     def test_returns_t(self):
         self.assertEqual(protocol.message_type({"t": "ack"}), "ack")
@@ -165,7 +158,6 @@ class TestMessageType(unittest.TestCase):
     def test_missing_t(self):
         with self.assertRaises(ValueError):
             protocol.message_type({"op": "close"})
-
 
 class TestImportPui(unittest.TestCase):
     def test_only_converts_path_to_absolute(self):
@@ -222,7 +214,6 @@ class TestImportPui(unittest.TestCase):
 
             self.assertTrue(any("on_missing" in w and "未挂接" in w for w in warnings))
             self.assertTrue(any("on_extra" in w and "未声明" in w for w in warnings))
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

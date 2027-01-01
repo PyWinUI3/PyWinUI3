@@ -3,10 +3,8 @@ using System.Text;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>系统级对话框/剪贴板：Win32 ChooseFont 与 CF_UNICODETEXT。</summary>
 internal static class SystemDialogs
 {
-    // ------------------------------------------------------------- 字体对话框
 
     private const int CF_SCREENFONTS = 0x00000001;
     private const int CF_INITTOLOGFONTSTRUCT = 0x00000040;
@@ -62,7 +60,6 @@ internal static class SystemDialogs
 
     public sealed record FontChoice(string Family, double Size, bool Bold, bool Italic);
 
-    /// <summary>打开系统字体对话框。返回 null 表示用户取消。</summary>
     public static FontChoice? ChooseFont(
         IntPtr owner, string? family, double? size, bool? bold, bool? italic, int dpi)
     {
@@ -111,8 +108,6 @@ internal static class SystemDialogs
         }
     }
 
-    // ------------------------------------------------------------- 剪贴板
-
     private const uint CF_UNICODETEXT = 13;
     private const uint GMEM_MOVEABLE = 0x0002;
 
@@ -140,7 +135,6 @@ internal static class SystemDialogs
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GlobalUnlock(IntPtr hMem);
 
-    /// <summary>写文本到系统剪贴板。失败返回错误信息，成功返回 null。</summary>
     public static string? SetText(string text)
     {
         // 剪贴板可能被别的进程短暂占用，重试几次再放弃
@@ -184,7 +178,6 @@ internal static class SystemDialogs
             {
                 return $"写入剪贴板失败: Win32 {Marshal.GetLastWin32Error()}";
             }
-            // SetClipboardData 成功后系统接管 hMem，不能再 GlobalFree
             return null;
         }
         finally
@@ -193,7 +186,6 @@ internal static class SystemDialogs
         }
     }
 
-    /// <summary>从系统剪贴板读取文本。失败返回错误信息，成功返回 null + out 文本。</summary>
     public static string? GetText(out string text)
     {
         text = "";
@@ -232,7 +224,6 @@ internal static class SystemDialogs
         }
     }
 
-    /// <summary>取窗口 DPI，用于磅值转像素。</summary>
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 

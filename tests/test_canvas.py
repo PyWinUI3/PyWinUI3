@@ -8,7 +8,6 @@ import unittest
 
 import uniiewinui3 as ui
 
-
 class TestCanvasExports(unittest.TestCase):
     def test_types(self):
         expected = {
@@ -29,13 +28,11 @@ class TestCanvasExports(unittest.TestCase):
             self.assertTrue(hasattr(ui, name))
 
     def test_shape_shares_fill_stroke(self):
-        # 所有图元都应继承 _Shape，保证 fill / stroke / stroke_width 一致
         for cls in [ui.Rect, ui.Ellipse, ui.Line, ui.Path, ui.Polygon, ui.Polyline]:
             self.assertTrue(
                 any(base.__name__ == "_Shape" for base in cls.__mro__),
                 f"{cls.__name__} 没有继承 _Shape",
             )
-
 
 class TestCamelizeProps(unittest.TestCase):
     """图元参数名到协议 key 的映射。"""
@@ -52,7 +49,6 @@ class TestCamelizeProps(unittest.TestCase):
         self.assertEqual(camelize("left"), "left")
         self.assertEqual(camelize("d"), "d")
         self.assertEqual(camelize("points"), "points")
-
 
 if __name__ == "__main__":
     unittest.main()

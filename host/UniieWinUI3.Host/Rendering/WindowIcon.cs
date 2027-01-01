@@ -7,22 +7,6 @@ using Windows.Storage.Streams;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 从窗口的 Win32 属性里取**实际图标**，转成 WinUI 能用的 ImageSource。
-///
-/// 之前标题栏画的是硬编码的 Segoe 字形（\uE71D），跟窗口真实图标无关——
-/// 用户设了 icon= 也只在系统任务栏/切换器里生效，标题栏上一个样。
-///
-/// 取值顺序：
-///   1. WM_GETICON / ICON_SMALL — AppWindow.SetIcon 设进去的
-///   2. WM_GETICON / ICON_BIG
-///   3. GCLP_HICONSM / GCLP_HICON — 窗口类默认图标（exe 图标），
-///      没设过 icon= 时走这条，这样标题栏至少有东西
-///
-/// 窗口上全拿不到时，回退到 imageres.dll 里的默认 exe 图标
-///（%SystemRoot%\system32\imageres.dll，资源 ID 15 / 索引 -15）——
-/// 这样标题栏永远有一个像样的图标，不会空着。
-/// </summary>
 internal static class WindowIcon
 {
     private const uint WM_GETICON = 0x007F;
@@ -96,7 +80,6 @@ internal static class WindowIcon
     private struct BITMAPINFO
     {
         public BITMAPINFOHEADER bmiHeader;
-        // 32bpp 用不到颜色表，但结构上留 1 项，避免越界
         public uint bmiColors;
     }
 
@@ -121,11 +104,6 @@ internal static class WindowIcon
         return icon;
     }
 
-    /// <summary>
-    /// imageres.dll 里的默认 exe 图标。
-    ///
-    /// 这个 HICON 是 ExtractIconEx **新建**的，调用方用完要 DestroyIcon。
-    /// </summary>
     private static IntPtr GetDefaultIconHandle()
     {
         try
@@ -150,7 +128,6 @@ internal static class WindowIcon
         }
     }
 
-    /// <summary>指定 HICON → BGRA 像素。</summary>
     private static bool TryGetPixels(IntPtr hwnd, IntPtr icon, int size, out byte[] pixels)
     {
         pixels = Array.Empty<byte>();
@@ -178,7 +155,7 @@ internal static class WindowIcon
                 {
                     biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
                     biWidth = size,
-                    biHeight = -size,   // 负数 = 自上而下的 DIB
+                    biHeight = -size, // 负数 = 自上而下的 DIB
                     biPlanes = 1,
                     biBitCount = 32,
                     biCompression = BI_RGB,
@@ -195,7 +172,6 @@ internal static class WindowIcon
 
             oldBitmap = SelectObject(memDc, bitmap);
 
-            // DI_IMAGE = 0x0002，不要 DI_MASK，否则透明处会变成黑白棋盘
             if (!DrawIconEx(memDc, 0, 0, icon, size, size, 0, IntPtr.Zero, 0x0002))
             {
                 return false;
@@ -227,11 +203,6 @@ internal static class WindowIcon
         }
     }
 
-    /// <summary>
-    /// 从窗口属性取图标并转成 ImageSource。
-    ///
-    /// 取不到（窗口还没有图标、或者句柄失效）返回 null。
-    /// </summary>
     public static async Task<ImageSource?> LoadAsync(IntPtr hwnd, int size = 16)
     {
         if (hwnd == IntPtr.Zero)
@@ -239,7 +210,6 @@ internal static class WindowIcon
             return null;
         }
 
-        // 窗口上的图标归系统所有，不能 DestroyIcon；
         // 回退的那个是 ExtractIconEx 新建的，用完要销毁。
         var icon = GetIconHandle(hwnd);
         var ownsIcon = false;
@@ -273,8 +243,6 @@ internal static class WindowIcon
         }
     }
 
-    /// <summary>BGRA 像素 → PNG → BitmapImage。不走行序翻转：负高度 DIB 已是自上而下，
-    /// BitmapEncoder 同样自上而下读，翻转会让图标上下颠倒（对称图标会掩盖这个 bug）。</summary>
     private static async Task<ImageSource?> IconToImageSourceAsync(
         IntPtr hwnd, IntPtr icon, int size, byte[]? pixels = null)
     {
@@ -306,11 +274,6 @@ internal static class WindowIcon
         return bitmap;
     }
 
-    /// <summary>
-    /// 高质量缩小 32bpp BGRA 图像（box filter 区域平均），带抗锯齿。
-    /// 比交给 Image 控件缩放平滑得多——后者在缩放大倍率时边缘有锯齿。
-    /// 用预乘 alpha 求平均再还原，避免半透明像素边缘出现黑边。
-    /// </summary>
     private static byte[] DownscaleBgra(byte[] src, int srcSize, int dstSize)
     {
         if (srcSize == dstSize)
@@ -338,7 +301,7 @@ internal static class WindowIcon
                     var i = (sy * srcSize + sx) * 4;
                     var a = src[i + 3] / 255.0;
                     aSum += a;
-                    rSum += src[i] * a;      // 预乘
+                    rSum += src[i] * a; // 预乘
                     gSum += src[i + 1] * a;
                     bSum += src[i + 2] * a;
                     count++;
@@ -383,14 +346,8 @@ internal static class WindowIcon
     private static extern IntPtr LoadImageResource(
         IntPtr hInst, IntPtr lpszName, uint uType, int cx, int cy, uint fuLoad);
 
-    /// <summary>
-    /// 从 imageres.dll 取消息框的真实系统图标（不是字体字形）。
-    /// 用 SHGetStockIconInfo 动态解析所在 dll 与资源索引，跨 Windows 版本稳定；
-    /// 索引本身是负数（资源 ID），直接交给 ExtractIconEx。
-    /// </summary>
     public static async Task<ImageSource?> LoadMessageBoxIconAsync(string icon, int size = 32)
     {
-        // SHSTOCKICONID: WARNING=78, INFO=79, ERROR=80, 无 QUESTION 用 HELP=23
         var siid = icon switch
         {
             "warning" => 78,
@@ -407,7 +364,6 @@ internal static class WindowIcon
             return null;
         }
 
-        // 2) 从 imageres.dll 按资源 ID 取图标。imageres.dll 里同一图标含 16/32/48/256
         //    多个尺寸，用 LoadImage 指定 256 拿最高清那份，再让 Image 控件缩小显示——
         //    这样高 DPI 屏上不会因源图只有 32px 而糊。
         const uint IMAGE_ICON = 1;
@@ -433,7 +389,6 @@ internal static class WindowIcon
             }
 
             // 取 256px 像素 → box filter 抗锯齿缩小到目标尺寸 → 编码 PNG。
-            // 自己缩放而不是交给 Image 控件，避免缩小锯齿。
             if (!TryGetPixels(IntPtr.Zero, handle, hiRes, out var hiPixels))
             {
                 return null;

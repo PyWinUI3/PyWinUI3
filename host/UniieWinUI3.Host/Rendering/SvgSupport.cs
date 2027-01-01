@@ -10,26 +10,12 @@ using Windows.Foundation;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 完整 SVG 控件。
-///
-/// 不自己手写半个 SVG 渲染器：Win2D 的 <see cref="CanvasSvgDocument"/> 走 Direct2D
-/// SVG 文档模型，支持路径、形状、渐变、裁剪、mask、filter、文本和 textPath。
-/// 这里负责三件 WinUI/协议侧的事：
-/// 1. 从文件路径 / data URI / 原始 XML 得到 SVG 文本；
-/// 2. 解析 viewBox 和尺寸，按 preserveAspectRatio 算出绘制矩形；
-/// 3. 在 CanvasControl.Draw 里把文档绘制到目标区域。
-/// </summary>
 internal static class SvgSupport
 {
     private sealed class Holder
     {
         public CanvasSvgDocument? Document;
 
-        /// <summary>
-        /// Win2D 文档必须在 CanvasDevice 已就绪后创建，所以属性阶段只缓存 XML，
-        /// 真正的 LoadFromXml 推迟到 Draw。
-        /// </summary>
         public string? PendingXml;
         public string? FailedXml;
         public Action<string>? Warn;
@@ -56,10 +42,6 @@ internal static class SvgSupport
     public static bool IsSvg(FrameworkElement element) =>
         element is CanvasControl control && Equals(control.Tag, Tag);
 
-    /// <summary>
-    /// source 支持文件路径、data URI（base64 / URL 编码）和原始 <svg>...</svg>。
-    /// 空串表示清空。解析失败不抛给渲染层，只记录错误并在下一次绘制时给出占位提示。
-    /// </summary>
     public static void SetSource(
         FrameworkElement element,
         string? source,
@@ -78,7 +60,6 @@ internal static class SvgSupport
 
         try
         {
-            // 读文件 / 解 data URI 可以现在做；Win2D 文档必须等 Draw 阶段再建。
             QueueXml(control, holder, ResolveXml(source), warn);
         }
         catch (Exception ex)
@@ -204,7 +185,6 @@ internal static class SvgSupport
             return;
         }
 
-        // CanvasControl 在属性设置阶段还没有 CanvasDevice；必须等 Draw 回调里
         // 从 DrawingSession 拿资源创建器，再构造 CanvasSvgDocument。
         if (holder.PendingXml is { } pending && holder.Document is null)
         {

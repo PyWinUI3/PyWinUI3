@@ -13,7 +13,6 @@ from __future__ import annotations
 import traceback
 from typing import Any, Callable, ClassVar
 
-
 class Variable:
     """所有变量类型的基类。"""
 
@@ -62,7 +61,7 @@ class Variable:
         for callback in list(self._traces):
             try:
                 callback(self._value)
-            except Exception:  # noqa: BLE001 - 回调异常不能拖垮事件循环
+            except Exception:
                 traceback.print_exc()
 
     # ---- 监听 ----
@@ -78,13 +77,11 @@ class Variable:
     def __repr__(self) -> str:
         return f"<{type(self).__name__} {self._value!r}>"
 
-
 class StringVar(Variable):
     _default = ""
 
     def get(self) -> str:
         return str(self._value)
-
 
 class IntVar(Variable):
     _default = 0
@@ -92,13 +89,11 @@ class IntVar(Variable):
     def get(self) -> int:
         return int(self._value)
 
-
 class DoubleVar(Variable):
     _default = 0.0
 
     def get(self) -> float:
         return float(self._value)
-
 
 class BooleanVar(Variable):
     _default = False

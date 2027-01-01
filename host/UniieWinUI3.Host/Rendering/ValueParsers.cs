@@ -10,17 +10,9 @@ using Windows.UI.Text;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 把协议里的 JSON 值翻译成 WinUI 类型。
-///
-/// 原则：**解析失败不抛异常**，返回 null 让调用方决定用默认值。
-/// 一个属性写错不该让整个界面消失，用户应该看到其余部分正常渲染 + 一条错误日志。
-/// </summary>
 internal static class ValueParsers
 {
-    // ------------------------------------------------------------------
     // 基础标量
-    // ------------------------------------------------------------------
 
     public static double? AsDouble(JsonNode? node)
     {
@@ -101,14 +93,8 @@ internal static class ValueParsers
         return list;
     }
 
-    // ------------------------------------------------------------------
     // 结构
-    // ------------------------------------------------------------------
 
-    /// <summary>
-    /// 外边距 / 内边距。接受三种写法：
-    /// <c>12</c>（四边）、<c>[l, t, r, b]</c>、<c>{l, t, r, b}</c>。
-    /// </summary>
     public static Thickness? AsThickness(JsonNode? node)
     {
         switch (node)
@@ -119,7 +105,6 @@ internal static class ValueParsers
             case JsonValue value when value.TryGetValue<double>(out var uniform):
                 return new Thickness(uniform, uniform, uniform, uniform);
 
-            // 允许 "12" / "12,8" / "12,8,4,8" 这种字符串写法（设计器/属性表都传字符串）
             case JsonValue value when value.TryGetValue<string>(out var text):
             {
                 var parts = text.Split([',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
@@ -181,7 +166,6 @@ internal static class ValueParsers
         }
     }
 
-    /// <summary>圆角。接受 <c>4</c> 或 <c>[tl, tr, br, bl]</c>。</summary>
     public static CornerRadius? AsCornerRadius(JsonNode? node)
     {
         switch (node)
@@ -233,9 +217,7 @@ internal static class ValueParsers
         }
     }
 
-    // ------------------------------------------------------------------
     // 颜色
-    // ------------------------------------------------------------------
 
     private static readonly Dictionary<string, Color> NamedColors = BuildNamedColorTable();
 
@@ -276,10 +258,6 @@ internal static class ValueParsers
         return color is null ? null : new SolidColorBrush(color.Value);
     }
 
-    /// <summary>
-    /// QSS 的 linear-gradient / qlineargradient / radial-gradient 在样式解析阶段
-    /// 被转成这个 JSON 结构，再在这里落地成 WinUI Brush。
-    /// </summary>
     private static Brush? AsGradientBrush(JsonObject obj, string kind)
     {
         if (!obj.TryGetPropertyValue("stops", out var stopsNode)
@@ -487,9 +465,7 @@ internal static class ValueParsers
         return null;
     }
 
-    // ------------------------------------------------------------------
     // 枚举
-    // ------------------------------------------------------------------
 
     private static TEnum? AsEnum<TEnum>(JsonNode? node)
         where TEnum : struct, Enum
@@ -500,7 +476,6 @@ internal static class ValueParsers
             return null;
         }
 
-        // 允许 "uniformToFill" / "uniform-to-fill" / "UNIFORMTOFILL"
         var normalized = text.Replace("-", "").Replace("_", "");
         return Enum.TryParse<TEnum>(normalized, ignoreCase: true, out var value) ? value : null;
     }
@@ -520,7 +495,6 @@ internal static class ValueParsers
     public static Stretch? AsStretch(JsonNode? node) =>
         AsEnum<Stretch>(node);
 
-    /// <summary>字体粗细。WinUI 的 FontWeight 是结构不是枚举，只能查表。</summary>
     public static FontWeight? AsFontWeight(JsonNode? node)
     {
         var text = AsString(node)?.Trim().ToLowerInvariant().Replace("-", "").Replace(" ", "");

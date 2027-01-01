@@ -11,19 +11,6 @@ using Windows.System;
 
 namespace UniieWinUI3.Host.Interop;
 
-/// <summary>
-/// 把 WinUI 控件事件翻译成协议事件回传给 Python。
-///
-/// 两个设计要点：
-///
-/// 1. **事件不带 handler id**。协议里 <c>event</c> 消息只有 nodeId 和事件名，
-///    handler 的映射由 Python 侧维护。这样 Python 改绑回调不需要通知宿主，
-///    少一次往返，也避免了「宿主里存着一份可能过期的映射」这种状态同步问题。
-///
-/// 2. **回声抑制**。程序设置 <c>entry.text = "x"</c> 时，宿主给 TextBox 赋值
-///    同样会触发 TextChanged，Python 侧无法区分「用户敲的」和「自己设的」。
-///    做法是赋值期间给元素打标记，期间产生的事件带 <c>echo: true</c>。
-/// </summary>
 internal sealed class EventBridge
 {
     private readonly Action<string, string, JsonObject?, bool> _emit;
@@ -32,27 +19,14 @@ internal sealed class EventBridge
     private readonly Func<string, FrameworkElement?>? _resolveOwner;
     private readonly HashSet<FrameworkElement> _suppressed = new();
 
-    /// <summary>已经挂过处理器的 (节点, 事件) 组合，避免重复订阅。</summary>
     private readonly HashSet<(string NodeId, string EventName)> _bound = new();
 
-    /// <summary>窗口级事件单独记一份：它们挂在 Window 上，不挂在根元素上。</summary>
     private readonly HashSet<(string NodeId, string EventName)> _boundWindow = new();
 
-    /// <summary>
-    /// 每个节点上一次发出 pointerMoved 的时间戳（TickCount64）。
-    ///
-    /// 鼠标移动事件能到 120Hz 以上，而一次「改路径 + 重绘」在宿主侧要几毫秒
-    /// （40 段路径实测约 7ms）。全量转发时 125 × 7ms ≈ 875ms/s，UI 线程直接打满。
-    /// 这里按 16ms 节流对齐 60fps 刷新节奏：62 × 7ms ≈ 44%，留出余量给其他绘制。
-    /// 拖动结束的最终位置由 pointerReleased 补上，不受节流影响。
-    /// </summary>
     private readonly Dictionary<string, long> _lastPointerMoveTick = new();
 
     private const int PointerMoveThrottleMs = 16;
 
-    /// <param name="emit">参数依次为 nodeId、事件名、数据、是否回声。</param>
-    /// <param name="resolveId">把子元素反查成节点 id，用于标签关闭这类「事件属于子节点」的场景。</param>
-    /// <param name="resolveOwner">按节点 id 取协议层的父元素，用于标签选中这类需要父容器事件的场景。</param>
     public EventBridge(
         Action<string, string, JsonObject?, bool> emit,
         Action<string> warn,
@@ -65,21 +39,16 @@ internal sealed class EventBridge
         _resolveOwner = resolveOwner;
     }
 
-    // ------------------------------------------------------------------
     // 回声抑制
-    // ------------------------------------------------------------------
 
     public void BeginSuppress(FrameworkElement element) => _suppressed.Add(element);
 
     public void EndSuppress(FrameworkElement element) => _suppressed.Remove(element);
 
-    /// <summary>这个 (节点, 事件) 是否已经订阅过。</summary>
     public bool IsBound(string nodeId, string eventName) =>
         _bound.Contains((nodeId, eventName));
 
-    // ------------------------------------------------------------------
     // 绑定
-    // ------------------------------------------------------------------
 
     public void Bind(FrameworkElement element, string nodeId, IEnumerable<string> eventNames)
     {
@@ -88,7 +57,6 @@ internal sealed class EventBridge
             if (!_bound.Add((nodeId, eventName)))
             {
                 // 已经挂过了。WinUI 无法移除匿名委托，重复订阅会导致一次点击发多条事件，
-                // 所以这里必须跳过。
                 continue;
             }
 
@@ -103,12 +71,6 @@ internal sealed class EventBridge
         }
     }
 
-    /// <summary>
-    /// 绑定窗口级事件。
-    ///
-    /// 窗口事件挂在 <see cref="Window"/> 上而不是根元素上，但协议里它们同样以
-    /// 根节点的 <c>events</c> 形式传下来，所以这里单独开一条路径。
-    /// </summary>
     public void BindWindow(Window window, string nodeId, string eventName)
     {
         if (!_boundWindow.Add((nodeId, eventName)))
@@ -146,7 +108,6 @@ internal sealed class EventBridge
 
                 case "windowStateChanged":
                     // OverlappedPresenter 没有 StateChanged 事件。最大化/最小化
-                    // 一定伴随尺寸变化，所以在 SizeChanged 里比较 presenter 状态，
                     // 只在状态真的改变时发一条，拖拽窗口不会刷屏。
                     var lastState = WindowStateOf(window);
                     window.SizeChanged += (_, _) =>
@@ -238,7 +199,6 @@ internal sealed class EventBridge
 
             case "submit":
                 // Enter 提交：TextBox 和 PasswordBox 是两套完全无关的类型，
-                // 以前只认 TextBox，导致 Entry(password=True) 的 submit 永远不触发。
                 switch (element)
                 {
                     case TextBox submitBox:
@@ -277,8 +237,6 @@ internal sealed class EventBridge
 
             case "focus":
             case "blur":
-                // GotFocus / LostFocus 在 UIElement 上就有，不限于 Control。
-                // 用 FrameworkElement 兜住 Border、TextBlock 这类也能拿到焦点的元素。
                 if (eventName == "focus")
                 {
                     element.GotFocus += (_, _) => Raise("focus", new JsonObject());
@@ -311,7 +269,6 @@ internal sealed class EventBridge
                 BindPointer(element, nodeId, eventName, Raise);
                 break;
 
-            // WebView2 导航事件：协议没有「读回」通道，真实地址只能靠事件主动推给 Python。
             // 只在真的订阅了这些事件时才挂，不为读地址白拉起 CoreWebView2。
             case "navigationStarting":
             case "navigationCompleted":
@@ -332,7 +289,6 @@ internal sealed class EventBridge
             case "permissionRequested":
             case "webResourceRequested":
             case "certificateError":
-                // 必须在这里登记订阅：WebView2Support 的 Emit 只往「已订阅」的
                 // 事件名推数据。少登记一个，对应能力（含证书错误告警）就静默失效。
                 if (element is WebView2 coreEventWeb)
                 {
@@ -342,7 +298,6 @@ internal sealed class EventBridge
                 break;
 
             // 这几个事件的订阅时机不在绑定阶段：menu 由 contextMenu 的菜单项自行回传，
-            // imageFailed 跟着 BitmapImage 的加载走，scriptResult 是脚本 invoke 的异步回执。
             // 这里认下名字，免得刷「未知事件」。
             case "menu":
             case "imageFailed":
@@ -351,7 +306,6 @@ internal sealed class EventBridge
             case "openChanged":
                 break;
 
-            // 标题栏事件由 Session / FormRenderer 直接发给根节点，不经过这里的订阅。
             // on_more_menu_click() 等方法会把事件名写进根节点 events，认下名字，
             // 免得刷一条误导性的「未知事件」告警。
             case "closeRequested":
@@ -413,7 +367,6 @@ internal sealed class EventBridge
                     raise("change", new JsonObject { ["checked"] = toggle.IsOn });
                 break;
 
-            // CheckBox / RadioButton 已在上面的分支里处理掉了，这里轮到 ToggleButton
             case ToggleButton toggleButton:
                 void OnToggle(object sender, RoutedEventArgs e) =>
                     raise("change", new JsonObject { ["checked"] = toggleButton.IsChecked ?? false });
@@ -500,7 +453,6 @@ internal sealed class EventBridge
                 element.PointerPressed += (_, e) =>
                 {
                     // 同时绑了 pointerMoved 说明这是一个拖动手势：
-                    // 按下时捕获指针，否则鼠标一移出图元事件就断了。
                     if (IsBound(nodeId, "pointerMoved"))
                     {
                         element.CapturePointer(e.Pointer);
@@ -510,7 +462,6 @@ internal sealed class EventBridge
                 };
                 break;
 
-            // 拖动三件套：只有 pressed 没法做画布拖拽，必须有 moved / released
             case "pointerMoved":
                 element.PointerMoved += (_, e) =>
                 {
@@ -552,11 +503,6 @@ internal sealed class EventBridge
         }
     }
 
-    /// <summary>
-    /// 指针事件负载：坐标取相对**父容器**（Canvas）而不是图元自身。
-    /// 图元在拖动过程中自己就在移动，用相对自身的坐标会一直漂，
-    /// 没法直接换算成 left / top。
-    /// </summary>
     private static JsonObject PointerPayload(PointerRoutedEventArgs e, FrameworkElement element)
     {
         UIElement reference = element.Parent as UIElement ?? element;
@@ -583,7 +529,6 @@ internal sealed class EventBridge
             return;
         }
 
-        // 没设 src 时控件还没有 MediaPlayer，补一个，否则事件永远绑不上
         var player = media.MediaPlayer;
         if (player is null)
         {
@@ -613,14 +558,6 @@ internal sealed class EventBridge
         }
     }
 
-    /// <summary>
-    /// WebView2 的导航事件。协议里 invoke 没有返回值，宿主没法被「问」当前网址，
-    /// 所以由这里主动把浏览器地址推回 Python，Python 侧记进 WebView2.current_url。
-    ///
-    /// sourceChanged 挂在 CoreWebView2 而不是 XAML 控件上：它连 history.pushState /
-    /// location.hash 这类没走 NavigationStarting 的地址变化也能覆盖。CoreWebView2 是
-    /// 异步初始化的，早了拿不到，所以要么直接挂、要么等 CoreWebView2Initialized。
-    /// </summary>
     private static void BindWebView2Navigation(
         FrameworkElement element,
         string nodeId,
@@ -633,8 +570,6 @@ internal sealed class EventBridge
             return;
         }
 
-        // XAML 控件的事件在 UI 线程，但 CoreWebView2 的回调不保证。
-        // 统一调度回 UI 线程再 emit，避免跨线程碰控件和 _suppressed 集合。
         void Post(JsonObject data)
         {
             var queue = web.DispatcherQueue;
@@ -726,10 +661,6 @@ internal sealed class EventBridge
         return payload;
     }
 
-    /// <summary>
-    /// 从选中项里取出可回传的字符串。
-    /// 带图标的列表项是 StackPanel，真正的文字存在它的 Tag 上。
-    /// </summary>
     private static string? ExtractItemValue(object? item) => item switch
     {
         null => null,

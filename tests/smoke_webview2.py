@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from smoke_render import Host, default_exe  # noqa: E402
+from smoke_render import Host, default_exe # noqa: E402
 
 FAILURES: list[str] = []
 SEEN: list[dict] = []
@@ -29,11 +29,10 @@ window.chrome.webview.addEventListener('message', function (e) {
 window.chrome.webview.postMessage('hello');
 </script></body></html>"""
 
-PAYLOAD = b"uniiewinui3-download-probe" * 4096  # ~100KB
-
+PAYLOAD = b"uniiewinui3-download-probe" * 4096 # ~100KB
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self) -> None:  # noqa: N802
+    def do_GET(self) -> None: # noqa: N802
         if self.path.startswith("/file.bin"):
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
@@ -52,16 +51,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *_args: object) -> None:
         pass
 
-
 def check(name: str, ok: bool, detail: str = "") -> None:
     print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"  {detail}" if detail else ""))
     if not ok:
         FAILURES.append(name)
 
-
 def events(name: str) -> list[dict]:
     return [m for m in SEEN if m.get("t") == "event" and m.get("event") == name]
-
 
 def wait_for(host: Host, name: str, timeout: float = 15.0) -> dict | None:
     deadline = time.monotonic() + timeout
@@ -75,7 +71,6 @@ def wait_for(host: Host, name: str, timeout: float = 15.0) -> dict | None:
             continue
     return None
 
-
 def wait_condition(host: Host, predicate, timeout: float = 15.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -86,7 +81,6 @@ def wait_condition(host: Host, predicate, timeout: float = 15.0) -> bool:
         except TimeoutError:
             continue
     return predicate()
-
 
 def main() -> int:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -257,7 +251,6 @@ def main() -> int:
         return 1
     print("ALL PASSED")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

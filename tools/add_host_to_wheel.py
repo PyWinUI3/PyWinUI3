@@ -23,10 +23,8 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 RUNTIME_PREFIX = "uniiewinui3/runtime/UniieWinUI3.Host/"
 
-
 def record_hash(data: bytes) -> str:
     return "sha256=" + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
-
 
 def inject_host(wheel_path: Path, host_dir: Path) -> None:
     if not wheel_path.is_file():
@@ -66,7 +64,6 @@ def inject_host(wheel_path: Path, host_dir: Path) -> None:
 
     print(f"[full-wheel] 已注入宿主：{wheel_path.name}（{len(entries) - 1} 个文件）")
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="向 wheel 注入宿主目录并重算 RECORD")
     parser.add_argument("wheel", type=Path)
@@ -74,7 +71,6 @@ def main() -> int:
     args = parser.parse_args()
     inject_host(args.wheel, args.host_dir)
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

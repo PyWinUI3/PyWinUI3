@@ -12,31 +12,14 @@ using Windows.UI;
 
 namespace UniieWinUI3.Host;
 
-/// <summary>
-/// 应用对象。<c>partial</c> 是必须的——XAML 编译器会生成另一半，
-/// 里面有 <c>InitializeComponent</c> 和类型元数据提供器。
-/// </summary>
 public sealed partial class HostApp : Application
 {
-    /// <summary>加载圈边长（DIP）。初始窗口按它的 3 倍见方来定。</summary>
     private const double RingSize = 56;
 
-    /// <summary>
-    /// 加载态至少显示这么久。
-    ///
-    /// 宿主初始化本身就要几百毫秒，Python 的 render 往往在窗口刚出现时就已经
-    /// 在管道里排队了。不设下限的话加载圈只闪一两帧，看起来像界面抖了一下。
-    /// 延迟的是「开始读 stdin」而不是「开始渲染」——管道有缓冲，消息不会丢。
-    /// </summary>
     private const int LoadingFloorMs = 500;
 
-    /// <summary>
-    /// 静默模式下等首帧的上限。超时仍没收到 render 就弹失败提示，
-    /// 不能让窗口一直不出现——那样用户只会看到「点了没反应」。
-    /// </summary>
     private const int SilentTimeoutMs = 8000;
 
-    /// <summary>静默初始尺寸（DIP）。首帧后会被协议里的 width/height 覆盖。</summary>
     private const int SilentWidth = 880;
     private const int SilentHeight = 600;
 
@@ -58,7 +41,6 @@ public sealed partial class HostApp : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         // 静默弹窗模式：--silent（Python 侧 App(popup=True) 会带上）。
-        // 不显示加载动画、窗口先不亮，等首帧界面准备好后一次跳出。
         _silent = Array.Exists(
             Environment.GetCommandLineArgs(),
             a => a.Equals("--silent", StringComparison.OrdinalIgnoreCase));
@@ -115,7 +97,6 @@ public sealed partial class HostApp : Application
         }
     }
 
-    /// <summary>首帧界面已应用：静默模式下这时才把窗口亮出来。</summary>
     private void OnFirstRenderApplied()
     {
         _silentTimer?.Stop();
@@ -131,10 +112,6 @@ public sealed partial class HostApp : Application
         HostLog.Write("[silent] first frame applied, window shown");
     }
 
-    /// <summary>
-    /// 静默模式看门狗：迟迟等不到首帧（或 Python 侧提前断开）就把失败原因显示出来。
-    /// 静默不等于「什么都不说」——失败必须看得见。
-    /// </summary>
     private void StartSilentWatchdog(DispatcherQueue dispatcher)
     {
         _silentTimer = dispatcher.CreateTimer();
@@ -148,12 +125,11 @@ public sealed partial class HostApp : Application
             }
 
             HostLog.Write("[silent] watchdog timeout, showing failure view");
-            ShowStartupFailure("宿主在预期时间内没有收到界面描述。");
+            ShowStartupFailure(L10n.Get("宿主在预期时间内没有收到界面描述。"));
         };
         _silentTimer.Start();
     }
 
-    /// <summary>启动阶段就失败了（如 Python 侧退出）：显示失败界面而不是静默关窗。</summary>
     private void OnStartupFailed(string? error)
     {
         _silentTimer?.Stop();
@@ -169,21 +145,16 @@ public sealed partial class HostApp : Application
         }
 
         _windowShown = true;
-        _window.Title = "启动失败";
+        _window.Title = L10n.Get("启动失败");
         _window.Content = BuildErrorView(
-            "加载失败",
+            L10n.Get("加载失败"),
             string.IsNullOrWhiteSpace(detail)
-                ? "宿主与 Python 侧的连接在界面渲染前就断开了。"
+                ? L10n.Get("宿主与 Python 侧的连接在界面渲染前就断开了。")
                 : detail!);
         CenterWindow();
         _window.Activate();
     }
 
-    /// <summary>
-    /// 等加载圈显示满 <see cref="LoadingFloorMs"/> 再开始读协议。
-    /// 用 DispatcherQueueTimer 而不是 Thread.Sleep：睡眠会冻住 UI 线程，
-    /// 加载圈自己也不转了。
-    /// </summary>
     private void StartSessionAfterFloor(DispatcherQueue dispatcher)
     {
         var timer = dispatcher.CreateTimer();
@@ -197,12 +168,6 @@ public sealed partial class HostApp : Application
         timer.Start();
     }
 
-    /// <summary>
-    /// 初始窗口：3 个加载环见方，居中到主显示器。
-    ///
-    /// 这一步只在加载阶段有效——Python 发来 render 后，窗口尺寸会被
-    /// 协议里的 window.width / window.height 覆盖。
-    /// </summary>
     private void ApplyInitialGeometry(bool silent)
     {
         if (_window is null)
@@ -233,8 +198,6 @@ public sealed partial class HostApp : Application
             if (silent)
             {
                 // 静默模式：先停到屏幕外，首帧后再移回中央。
-                // 用「屏幕外」而不是 Hide()：Hide 后 XamlRoot 可能失效，
-                // 而且 Activate/Hide 之间会有可见闪烁。
                 appWindow.Move(new PointInt32(-32000, -32000));
             }
             else
@@ -250,7 +213,6 @@ public sealed partial class HostApp : Application
         }
     }
 
-    /// <summary>把窗口居中到主显示器工作区。</summary>
     private void CenterWindow() => MoveToCenter();
 
     private void MoveToCenter()
@@ -294,9 +256,6 @@ public sealed partial class HostApp : Application
         }
     }
 
-    /// <summary>
-    /// 等待 Python 发来 render 之前的占位界面：居中转圈的加载指示器 + 一行说明。
-    /// </summary>
     private FrameworkElement BuildLoadingView()
     {
         var ring = new ProgressRing
@@ -309,7 +268,7 @@ public sealed partial class HostApp : Application
 
         var caption = new TextBlock
         {
-            Text = "正在加载环境...",
+            Text = L10n.Get("正在加载环境..."),
             FontSize = 14,
             HorizontalAlignment = HorizontalAlignment.Center,
             Opacity = 0.72,
@@ -328,10 +287,6 @@ public sealed partial class HostApp : Application
         return stack;
     }
 
-    /// <summary>
-    /// 启动失败界面：明确告诉用户没起来，并给出原因。
-    /// 静默模式尤其需要它——否则失败就是「窗口不出现」，用户完全不知道发生了什么。
-    /// </summary>
     private FrameworkElement BuildErrorView(string title, string detail)
     {
         var icon = new FontIcon

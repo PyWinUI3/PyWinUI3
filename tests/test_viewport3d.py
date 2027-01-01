@@ -11,11 +11,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3 import protocol  # noqa: E402
-from uniiewinui3.app import App  # noqa: E402
-from uniiewinui3.window import Window  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3 import protocol # noqa: E402
+from uniiewinui3.app import App # noqa: E402
+from uniiewinui3.window import Window # noqa: E402
 
 class FakeHost:
     def __init__(self) -> None:
@@ -28,7 +27,6 @@ class FakeHost:
     def exit_code(self) -> int | None:
         return None
 
-
 class TestTextureHelpers(unittest.TestCase):
     def test_checker_size_and_layout(self):
         t = ui.checker_texture(4, 4, cell=2, color_a="#FFFFFF", color_b="#000000")
@@ -37,8 +35,8 @@ class TestTextureHelpers(unittest.TestCase):
         self.assertEqual(len(t["data"]), 4 * 4 * 4)
         # 首格白色 -> BGRA 全 255；第二格黑色 -> B/G/R=0, A=255
         self.assertEqual(t["data"][:4], [255, 255, 255, 255])
-        self.assertEqual(t["data"][8:12], [0, 0, 0, 255])  # x=2 进入第二格
-        self.assertEqual(t["data"][32:36], [0, 0, 0, 255])  # 字节 32 = 第 8 个像素 = y2,x0
+        self.assertEqual(t["data"][8:12], [0, 0, 0, 255]) # x=2 进入第二格
+        self.assertEqual(t["data"][32:36], [0, 0, 0, 255]) # 字节 32 = 第 8 个像素 = y2,x0
 
     def test_checker_rejects_bad_args(self):
         with self.assertRaises(ValueError):
@@ -70,8 +68,8 @@ class TestTextureHelpers(unittest.TestCase):
             path.write_bytes(png)
             t = ui.png_texture(path)
         self.assertEqual((t["width"], t["height"]), (2, 2))
-        self.assertEqual(t["data"][:4], [0, 0, 255, 255])  # red -> BGRA
-        self.assertEqual(t["data"][4:8], [0, 255, 0, 255])  # green
+        self.assertEqual(t["data"][:4], [0, 0, 255, 255]) # red -> BGRA
+        self.assertEqual(t["data"][4:8], [0, 255, 0, 255]) # green
 
     def test_png_rejects_non_png(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -80,11 +78,10 @@ class TestTextureHelpers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ui.png_texture(path)
 
-
 class TestViewport3DProps(unittest.TestCase):
     def setUp(self) -> None:
         self.app = App()
-        self.app._host = FakeHost()  # type: ignore[assignment]
+        self.app._host = FakeHost() # type: ignore[assignment]
         self.app._rendered = True
         self.win = Window(self.app, title="t")
         self.view = ui.Viewport3D(self.win, mesh={"vertices": [], "indices": []})
@@ -92,17 +89,16 @@ class TestViewport3DProps(unittest.TestCase):
     def test_material_property_routes_as_set(self):
         material = {"shading": "phong", "texture": ui.solid_texture("#FFFFFF")}
         self.app._flush_patches()
-        self.app._host.sent.clear()  # type: ignore[attr-defined]
+        self.app._host.sent.clear() # type: ignore[attr-defined]
         self.view.material = material
         self.assertEqual(self.view.material, material)
         self.app._flush_patches()
-        ops = self.app._host.sent[-1]["ops"]  # type: ignore[attr-defined]
+        ops = self.app._host.sent[-1]["ops"] # type: ignore[attr-defined]
         self.assertIn("material", ops[0]["props"])
 
     def test_camera_fov_passes_through(self):
         self.view.camera = {"yaw": 10, "fov": 60}
         self.assertEqual(self.view.camera["fov"], 60)
-
 
 if __name__ == "__main__":
     unittest.main()

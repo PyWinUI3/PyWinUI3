@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 
 namespace UniieWinUI3.Host.Protocol;
 
-/// <summary>Python → Host 的消息。</summary>
 public abstract record InboundMessage;
 
 public sealed record HelloMessage : InboundMessage
@@ -11,25 +10,22 @@ public sealed record HelloMessage : InboundMessage
     public required int Protocol { get; init; }
     public required string Client { get; init; }
     public int? Pid { get; init; }
+    public string? Lang { get; init; }
 }
 
 public sealed record RenderMessage : InboundMessage
 {
-    /// <summary>目标会话 id，缺省 main。首帧带新 id 时宿主会新建窗口。</summary>
     public string Session { get; init; } = "main";
 
     public required long Rev { get; init; }
     public required WindowSpec Window { get; init; }
     public required string Root { get; init; }
 
-    /// <summary>扁平节点列表，父子关系由 NodeSpec.Children 表达。</summary>
     public required List<NodeSpec> Nodes { get; init; }
 
-    /// <summary>.pui 顶层声明的回调名清单；仅静态文件导入时使用。</summary>
     public List<string>? Callbacks { get; init; }
 }
 
-/// <summary>从 stdin 导入 .pui 文件作为界面。path 由 Python 端转成绝对路径，宿主直接读文件。</summary>
 public sealed record ImportPuiMessage : InboundMessage
 {
     public required string Path { get; init; }
@@ -41,7 +37,6 @@ public sealed record PatchMessage : InboundMessage
 
     public required long Rev { get; init; }
 
-    /// <summary>按数组顺序依次应用，操作之间允许有依赖。</summary>
     public required List<PatchOp> Ops { get; init; }
 }
 
@@ -54,38 +49,28 @@ public sealed record InvokeMessage : InboundMessage
     public JsonObject? Args { get; init; }
 }
 
-/// <summary>
-/// 同步读取一个运行时值。invoke 是「让宿主做事」的单向命令，
-/// 没有返回值；query 补的是「问宿主要一个值」这半边。
-/// </summary>
 public sealed record QueryMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
 
-    /// <summary>请求 id，回包原样带回，便于并发时配对。</summary>
     public required string Id { get; init; }
 
-    /// <summary>目标节点 id；窗口级查询传根节点 id。</summary>
     public required string Node { get; init; }
 
-    /// <summary>要读的键，如 actualWidth / text / windowState。</summary>
     public required string Key { get; init; }
 
     public JsonObject? Args { get; init; }
 }
 
-/// <summary>弹出模态对话框。主要用于调试和演示，会阻塞窗口交互。</summary>
 public sealed record DialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
     public string Title { get; init; } = "提示";
     public string Body { get; init; } = "";
 
-    /// <summary>info / warn / error</summary>
     public string? Kind { get; init; }
 }
 
-/// <summary>WinUI 3 自绘消息框，宿主回 messageBoxResult 带按下的按钮值。</summary>
 public sealed record MessageBoxMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -96,10 +81,6 @@ public sealed record MessageBoxMessage : InboundMessage
     public string Icon { get; init; } = "info";
 }
 
-/// <summary>
-/// 定义一个控件模板：一组带局部 id 的节点声明，存进宿主 TemplateRegistry。
-/// 无应答——定义只是登记，真正展开在 templateInstance。
-/// </summary>
 public sealed record TemplateDefineMessage : InboundMessage
 {
     public required string Name { get; init; }
@@ -107,10 +88,6 @@ public sealed record TemplateDefineMessage : InboundMessage
     public required List<NodeSpec> Nodes { get; init; }
 }
 
-/// <summary>
-/// 实例化一个模板：idMap 把模板里的局部 id 映射到本次的真实节点 id。
-/// propsOverride 按局部 id 给节点补/覆盖属性。宿主拆解模板后回 templateInstanceResult。
-/// </summary>
 public sealed record TemplateInstanceMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -122,7 +99,6 @@ public sealed record TemplateInstanceMessage : InboundMessage
     public Dictionary<string, JsonObject>? PropsOverride { get; init; }
 }
 
-/// <summary>系统字体对话框（Win32 ChooseFont）。带 id，回 fontDialogResult。</summary>
 public sealed record FontDialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -133,7 +109,6 @@ public sealed record FontDialogMessage : InboundMessage
     public bool? Italic { get; init; }
 }
 
-/// <summary>自绘输入对话框（消息框骨架，内容换成输入框）。回 inputDialogResult。</summary>
 public sealed record InputDialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -143,7 +118,6 @@ public sealed record InputDialogMessage : InboundMessage
     public string Buttons { get; init; } = "okcancel";
 }
 
-/// <summary>系统剪贴板读写。action 取 get/set，回 clipboardResult。</summary>
 public sealed record ClipboardMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -152,18 +126,11 @@ public sealed record ClipboardMessage : InboundMessage
     public string Text { get; init; } = "";
 }
 
-/// <summary>
-/// 打开文件选择对话框（自绘，不用原生 Picker）。带 id，宿主回一条
-/// <c>fileDialogResult</c> 配对——和 query/result 同一个同步读回模型：
-/// invoke 只能单向做事，而文件选择必须把用户选中的路径带回来。
-/// </summary>
 public sealed record FileDialogMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
-    /// <summary>请求 id，回包原样带回。</summary>
     public required string Id { get; init; }
 
-    /// <summary>open / openMultiple / save / folder。</summary>
     public required string Mode { get; init; }
 
     public string? Title { get; init; }
@@ -172,7 +139,6 @@ public sealed record FileDialogMessage : InboundMessage
     public string? DefaultName { get; init; }
 }
 
-/// <summary>托盘图标操作：create / update / destroy。</summary>
 public sealed record TrayMessage : InboundMessage
 {
     public required string Action { get; init; }
@@ -180,19 +146,12 @@ public sealed record TrayMessage : InboundMessage
     public JsonObject? Spec { get; init; }
 }
 
-/// <summary>
-/// 窗口级控制：hide / show / close / focus。
-/// 与 close 协议命令不同，这里只关一个会话窗口，不结束整个宿主。
-/// </summary>
 public sealed record WindowActionMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
     public required string Action { get; init; }
 }
 
-/// <summary>
-/// 设置全局 QSS 样式表。Python 端只传原始文本，解析/层叠/伪状态全在宿主 C# 完成。
-/// </summary>
 public sealed record SetStyleSheetMessage : InboundMessage
 {
     public required string Text { get; init; }
@@ -203,13 +162,6 @@ public sealed record CloseMessage : InboundMessage
     public int Code { get; init; }
 }
 
-/// <summary>
-/// 一段在宿主 UI 线程内执行的受限指令。
-///
-/// 这不是可执行 C# 代码：program 只是数据，由 MicroRuntime 按固定语义解释，
-/// 指令白名单、数量上限、数值范围、时长上限都在这里和运行时双重校验。
-/// 引入它是为了把「每帧一次跨进程往返」的动画改成「一条消息跑完整段」。
-/// </summary>
 public sealed record MicroMessage : InboundMessage
 {
     public string Session { get; init; } = "main";
@@ -220,19 +172,11 @@ public sealed record MicroMessage : InboundMessage
     public bool Notify { get; init; }
 }
 
-/// <summary>
-/// 本宿主不认识的消息类型。协议第 7 章规定「新增 op 不算不兼容变更」，
-/// 因此未知 op 不能终止会话：回一条 warning 提醒版本错配，然后忽略。
-/// 这样新 Python 配旧宿主时只是新功能不可用，而不是第一条 query 就把会话打死。
-/// </summary>
 public sealed record UnknownMessage : InboundMessage
 {
     public required string Op { get; init; }
 }
 
-/// <summary>
-/// 入站消息解析。所有校验都在这里做完，渲染层拿到的就是类型化的对象。
-/// </summary>
 public static class Inbound
 {
     public static InboundMessage Parse(string line)
@@ -274,10 +218,8 @@ public static class Inbound
                 "close" => ParseClose(root),
                 "windowAction" => ParseWindowAction(root),
                 "tray" => ParseTray(root),
-                // 新增 op 不算不兼容变更，旧端遇到新消息应当忽略而不是终止会话。
                 // 字段缺失/类型错误走 bad-protocol：回一条 error 后跳过这一行，
                 // 同样不终止——消息逐行分帧，坏一行不影响下一行。
-                // 唯一致命的是 version-mismatch（见 Wire.IsFatal）。
                 var op => new UnknownMessage { Op = op },
             };
         }
@@ -288,12 +230,9 @@ public static class Inbound
         Protocol = (int)RequireLong(e, "protocol"),
         Client = RequireString(e, "client"),
         Pid = (int?)TryLong(e, "pid"),
+        Lang = TryString(e, "lang"),
     };
 
-    /// <summary>
-    /// 解析 .pui 文件里的静态界面描述。格式与 render 消息一致，
-    /// 但 rev / session 可省略（静态文件不需要版本号和会话路由）。
-    /// </summary>
     public static RenderMessage ParsePui(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -414,11 +353,6 @@ public static class Inbound
         Code = (int)(TryLong(e, "code") ?? 0),
     };
 
-    /// <summary>
-    /// 解析 micro 指令序列。这里只做**形状**校验，语义校验（白名单、数值范围、
-    /// 时长上限、节点是否存在）由 MicroRuntime 在 UI 线程再做一次。
-    /// 校验失败一律回非致命的 bad-micro，不让一条坏指令终止整个会话。
-    /// </summary>
     private static MicroMessage ParseMicro(JsonElement e)
     {
         var id = RequireString(e, "id");
@@ -440,14 +374,11 @@ public static class Inbound
                 throw new ProtocolException("bad-micro", "micro 指令必须是带 i 字段的对象", id);
             }
 
-            // 必须复制：JsonElement 在 using(doc) 结束后就失效了
             program.Add(JsonNode.Parse(op.GetRawText()));
         }
 
         return new MicroMessage
         {
-            // micro 必须按会话路由：非 main 窗口的节点只能由它自己的
-            // MicroRuntime 执行，否则找不到节点，甚至错写到 main 的同名节点。
             Session = TryString(e, "session") ?? "main",
             Id = id,
             Node = node,
@@ -707,10 +638,6 @@ public static class Inbound
 
     // ---- 字段读取辅助 ----
 
-    /// <summary>
-    /// 把 JsonElement 转成脱离 JsonDocument 生命周期的独立 JsonObject。
-    /// 直接持有 element 会在 using 结束后变成非法访问，所以必须复制。
-    /// </summary>
     private static JsonObject ToJsonObject(JsonElement e) =>
         (JsonObject)JsonNode.Parse(e.GetRawText(), null, default)!;
 

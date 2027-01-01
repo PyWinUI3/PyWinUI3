@@ -21,11 +21,9 @@ import sys
 import zipfile
 from pathlib import Path
 
-
 def record_hash(data: bytes) -> str:
     digest = hashlib.sha256(data).digest()
     return "sha256=" + base64.urlsafe_b64encode(digest).decode().rstrip("=")
-
 
 def retag(wheel_path: Path, platform_tag: str) -> Path:
     with zipfile.ZipFile(wheel_path) as archive:
@@ -90,7 +88,6 @@ def retag(wheel_path: Path, platform_tag: str) -> Path:
 
     return new_path
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="改写 wheel 的平台标签")
     parser.add_argument("wheel", type=Path)
@@ -104,7 +101,6 @@ def main() -> int:
     result = retag(args.wheel, args.platform)
     print(f"[retag] {args.wheel.name} -> {result.name}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

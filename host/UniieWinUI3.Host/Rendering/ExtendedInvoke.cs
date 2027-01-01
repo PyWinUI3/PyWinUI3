@@ -6,10 +6,6 @@ using Microsoft.UI.Xaml.Media;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 扩展 invoke 命令。Session 的主 switch 处理不了的都落到这里，
-/// 返回 false 才是真正的「未知方法」。
-/// </summary>
 internal static class ExtendedInvoke
 {
     public static bool TryInvoke(
@@ -104,7 +100,6 @@ internal static class ExtendedInvoke
                 return true;
 
             // ---------------- WebView2 脚本 ----------------
-            // 脚本是异步的，且协议没有「命令返回值」，所以结果用事件回推。
             case "execute_script":
                 if (element is WebView2 web && ValueParsers.AsString(args?["script"]) is { } script)
                 {

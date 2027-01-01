@@ -18,7 +18,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable, ClassVar
 
-from . import protocol
+from . import l10n, protocol
 from .errors import (
     HostExited,
     HostStartError,
@@ -36,7 +36,6 @@ DEFAULT_TIMEOUT = 10.0
 #: 事件循环的单次轮询间隔。足够跟上 60fps，又不会空转烧 CPU。
 POLL_INTERVAL = 0.05
 
-
 def _raise_timer_resolution() -> bool:
     """把 Windows 定时器精度提到 1ms，返回是否真的改了。
 
@@ -53,7 +52,6 @@ def _raise_timer_resolution() -> bool:
     except Exception:
         return False
 
-
 def _restore_timer_resolution(active: bool) -> None:
     if not active:
         return
@@ -65,9 +63,7 @@ def _restore_timer_resolution(active: bool) -> None:
         pass
 
 #: 同一帧内的多次属性赋值合并成一条 patch 的时间窗（毫秒）。
-#: 见 PLAN「决策三」；不合并的话拖动 Slider 或跑实时 UI 会把管道刷爆。
 MERGE_WINDOW_MS = 16
-
 
 class App:
     """宿主进程与应用生命周期。
@@ -100,8 +96,6 @@ class App:
         self._popup = popup
         self._timeout = timeout
         self._on_error = on_error
-        #: 非致命告警（属性名拼错、未知控件/事件）的回调，签名 ``(message, node_id)``。
-        #: 未设置时打到 stderr —— 不能像以前那样只留在宿主的临时日志里。
         self._on_warning = on_warning
 
         self._host: HostProcess | None = None
@@ -111,12 +105,10 @@ class App:
         self._query_seq = 0
         self._file_seq = 0
         self._msgbox_seq = 0
-        self._dialog_seq = 0  # 字体/输入/剪贴板等有应答对话框共用
+        self._dialog_seq = 0 # 字体/输入/剪贴板等有应答对话框共用
         self._template_seq = 0
-        self._templates: list[Any] = []  # 已登记模板，mainloop 前统一下发 define
-        # 宿主启动前声明的模板实例：(请求记录, TemplateInstance)。render 后统一展开。
+        self._templates: list[Any] = [] # 已登记模板，mainloop 前统一下发 define
         self._deferred_templates: list[tuple[dict[str, Any], Any]] = []
-        # .pui 回调名 → Python 函数，由 bind_pui 注册；导入时与 .pui 声明双向校验
         self._pui_callbacks: dict[str, Callable[..., Any]] = {}
         # mainloop 前调用 import_pui 时缓存绝对路径，宿主启动后统一发送
         self._pui_imports: list[str] = []
@@ -134,24 +126,18 @@ class App:
         self._session_seq = 0
         #: 节点 id -> 所属会话。render/patch/事件路由都靠它。
         self._session_of_node: dict[str, str] = {}
-        #: 托盘图标注册表
         self._trays: dict[str, Any] = {}
 
-        # query() 同步等 result 时，中途到达的事件消息不能丢，先存这里，
         # 事件循环下一轮优先派发。回调里调 query 也安全（可重入）。
-        # 用 deque：高频事件风暴下 list.pop(0) 是 O(n)，整轮派发会退化成 O(n²)。
         self._inbox: collections.deque[dict[str, Any]] = collections.deque()
 
         self._rendered = False
         self._running = False
         self._graceful = False
-        # token -> (deadline, callback)。用 token 才能取消，和 tkinter 的 after 对齐。
         self._timers: dict[str, tuple[float, Callable[[], None]]] = {}
         self._timer_seq = 0
 
         # 16ms 合并窗口：待发 patch 按节点聚合，窗口结束时一次性发出。
-        # _pending_index 记录 set/window 操作在 _pending 中的位置，便于合并；
-        # 遇到 insert/remove/move 会清空索引，避免跨结构变更错误合并。
         self._pending: list[dict[str, Any]] = []
         self._pending_index: dict[str, int] = {}
         self._flush_token: str | None = None
@@ -164,9 +150,7 @@ class App:
 
         App._default = self
 
-    # ------------------------------------------------------------------
     # 单例
-    # ------------------------------------------------------------------
 
     @classmethod
     def default(cls) -> App:
@@ -175,16 +159,12 @@ class App:
             cls._default = cls()
         return cls._default
 
-    # ------------------------------------------------------------------
     # 启动与握手
-    # ------------------------------------------------------------------
 
     def start(self) -> None:
         if self._host is not None:
             return
 
-        # 同一实例复用（quit 之后再次 mainloop）时，这些一次性状态必须复位：
-        # _graceful 留着 True 会让新会话的关闭流程走错分支，_rendered 留着 True
         # 会让首帧前的属性写入被当成补丁发出去。
         self._graceful = False
         self._running = False
@@ -211,7 +191,7 @@ class App:
 
     def _handshake(self) -> None:
         assert self._host is not None
-        self._host.send(protocol.hello(os.getpid()))
+        self._host.send(protocol.hello(os.getpid(), lang=l10n.get_lang()))
 
         try:
             message = self._host.recv(timeout=self._timeout)
@@ -240,14 +220,10 @@ class App:
 
         self.capabilities = message.get("capabilities") or {}
 
-        # 样式表可能在 mainloop / 宿主启动之前就设好了。握手后第一件事送原文，
-        # Python 端不做解析；宿主在 render 之前就能拿到完整样式。
         if self._stylesheet_text:
             self._host.send(protocol.set_stylesheet(self._stylesheet_text))
 
-    # ------------------------------------------------------------------
     # 渲染
-    # ------------------------------------------------------------------
 
     def _attach_window(self, window: Any) -> None:
         session = getattr(window, "_session", "main")
@@ -280,9 +256,7 @@ class App:
         )
         self._rendered = True
 
-    # ------------------------------------------------------------------
     # 事件循环
-    # ------------------------------------------------------------------
 
     def mainloop(self) -> None:
         """启动宿主、渲染窗口、进入事件循环。阻塞直到窗口关闭。"""
@@ -291,7 +265,6 @@ class App:
         # 动画/拖动依赖 after() 的精度，默认 15.6ms 会让 16ms 间隔落成 31ms
         high_resolution = _raise_timer_resolution()
         try:
-            # 模板定义必须先于 render：instantiate 时宿主要能查到模板。
             self._send_template_defines()
             # 渲染所有已创建的窗口：main 先渲染（触发 FirstRenderApplied），
             # 其余会话窗口按创建顺序发送 render，宿主收到后各自建窗。
@@ -316,7 +289,6 @@ class App:
         self._running = True
 
         while self._running:
-            # query() 阻塞期间攒下的消息优先派发，保证事件不丢、顺序不乱
             if self._inbox:
                 self._dispatch(self._inbox.popleft())
                 self._run_timers()
@@ -360,7 +332,6 @@ class App:
         elif kind == "bye":
             self._graceful = True
             self._running = False
-        # ack / ready / result 无需在此处理：result 由 query() 自己配对，
         # ack 只在 render 时回一次，rev 只是序号，不做同步等待
 
     def _dispatch_tray_event(self, message: dict[str, Any]) -> None:
@@ -377,7 +348,6 @@ class App:
         if window is None:
             return
 
-        # 这扇窗的所有节点从表里摘掉，避免事件误路由到已销毁的窗口
         for node_id, owner in list(self._session_of_node.items()):
             if owner == session:
                 self._nodes.pop(node_id, None)
@@ -402,7 +372,6 @@ class App:
             echo=bool(message.get("echo")),
         )
 
-        # 先同步变量，再决定要不要回调——echo 事件也要同步，否则变量会落后
         node._sync_from_event(event)
 
         if event.echo:
@@ -417,7 +386,7 @@ class App:
 
         try:
             handler(event)
-        except Exception:  # noqa: BLE001 - 回调异常不能杀掉事件循环
+        except Exception:
             traceback.print_exc()
 
     def _dispatch_warning(self, message: dict[str, Any]) -> None:
@@ -431,7 +400,7 @@ class App:
         if self._on_warning is not None:
             try:
                 self._on_warning(text, node_id if isinstance(node_id, str) else None)
-            except Exception:  # noqa: BLE001 - 告警回调不该杀掉事件循环
+            except Exception:
                 traceback.print_exc()
             return
 
@@ -447,7 +416,7 @@ class App:
         if self._on_error is not None:
             try:
                 self._on_error(error)
-            except Exception:  # noqa: BLE001
+            except Exception: # noqa: BLE001
                 traceback.print_exc()
         else:
             print(f"[uniiewinui3] {error}", file=sys.stderr)
@@ -457,7 +426,7 @@ class App:
         if self._on_micro_done is not None:
             try:
                 self._on_micro_done(message)
-            except Exception:  # noqa: BLE001
+            except Exception: # noqa: BLE001
                 traceback.print_exc()
         if not message.get("ok", False):
             print(
@@ -466,9 +435,7 @@ class App:
                 file=sys.stderr,
             )
 
-    # ------------------------------------------------------------------
     # 定时器
-    # ------------------------------------------------------------------
 
     def after(self, ms: int, callback: Callable[[], None]) -> str:
         """在 ms 毫秒后执行一次，返回可用于 :meth:`after_cancel` 的 token。
@@ -510,12 +477,10 @@ class App:
         for _, _, callback in sorted(due, key=lambda item: item[1]):
             try:
                 callback()
-            except Exception:  # noqa: BLE001
+            except Exception: # noqa: BLE001
                 traceback.print_exc()
 
-    # ------------------------------------------------------------------
     # 补丁合并与微代码
-    # ------------------------------------------------------------------
 
     def _merge_pending(self, ops: list[dict[str, Any]]) -> None:
         """把 ops 并入待发队列，同一节点的 set 合并成一个 op。
@@ -532,8 +497,6 @@ class App:
         for op in ops:
             # 内部键：宿主解析 PatchOp 时忽略未知字段，flush 时用它分组
             target_id = op.get("id") or op.get("parent")
-            # 显式带的 _session 优先（window op 无节点 id，只能显式带）；
-            # 用 "in" 而非 or，避免显式的 "main" 被节点查询覆盖。
             if "_session" in op:
                 session = op["_session"]
             else:
@@ -558,7 +521,6 @@ class App:
                     "t": "set",
                     "id": op.get("id"),
                     "props": dict(op.get("props") or {}),
-                    # 新建的合并 op 必须带上会话，否则 flush 时归到 main
                     "_session": session,
                 }
                 if "events" in op:
@@ -568,8 +530,6 @@ class App:
                 continue
 
             if kind == "window":
-                # 合并键按会话隔离：两个窗口同一帧改标题不能并成一条，
-                # 否则子窗口的属性会打到主窗口（旧实现全局共用一个键）。
                 key = "window:" + session
                 index = self._pending_index.get(key)
                 if index is not None and self._pending[index].get("t") == "window":
@@ -637,9 +597,7 @@ class App:
         self._host.send(protocol.micro(request_id, node_id, program, notify=notify, session=session))
         return request_id
 
-    # ------------------------------------------------------------------
     # 退出
-    # ------------------------------------------------------------------
 
     def _host_send(self, message: dict[str, Any]) -> None:
         """直接发一条协议报文（托盘、窗口控制等非控件消息）。"""
@@ -661,14 +619,13 @@ class App:
 
     def quit(self) -> None:
         """请求关闭窗口并退出事件循环。"""
-        # 合并窗口里可能还压着最后一次属性更新，关窗前必须落地
         self._flush_patches()
         self._graceful = True
         self._running = False
         if self._host is not None:
             try:
                 self._host.send(protocol.close(0))
-            except Exception:  # noqa: BLE001 - 退出路径上不抛
+            except Exception: # noqa: BLE001 - 退出路径上不抛
                 pass
 
     destroy = quit
@@ -687,9 +644,7 @@ class App:
         except HostExited:
             pass
 
-    # ------------------------------------------------------------------
     # 运行时读取（query / result）
-    # ------------------------------------------------------------------
 
     def query(
         self,
@@ -718,8 +673,6 @@ class App:
         if host is None:
             raise RuntimeError("宿主尚未启动，无法查询运行时状态")
 
-        # 同步读回必须看到最新状态：合并窗口里压着的 patch 先发出去。
-        # 少了这一步，query() 会读到上一次 flush 之前的旧值，而且很难察觉。
         self._flush_patches()
 
         self._query_seq += 1
@@ -1016,7 +969,6 @@ class App:
         self._running = False
         self._deferred_templates.clear()
 
-        # 默认单例不能继续指向已经关掉的 App：否则 Window() 会拿到死实例，
         # 新建控件的补丁被静默丢弃（不报错也不显示）。
         if App._default is self:
             App._default = None
@@ -1026,13 +978,11 @@ class App:
         if not self._graceful:
             try:
                 host.send(protocol.close(0))
-            except Exception:  # noqa: BLE001
+            except Exception: # noqa: BLE001
                 pass
         host.close()
 
-    # ------------------------------------------------------------------
     # 内部注册表（供 Widget 调用）
-    # ------------------------------------------------------------------
 
     def _alloc_session_id(self) -> str:
         self._session_seq += 1
@@ -1047,7 +997,6 @@ class App:
         """登记模板。重复名字以最后一次为准（和宿主 TemplateRegistry 一致）。"""
         self._templates = [t for t in self._templates if t.name != template.name]
         self._templates.append(template)
-        # 宿主已启动就立刻下发；否则等 mainloop 启动前统一 define
         if self._host is not None and self._rendered:
             self._host.send(template.define_message())
 
@@ -1072,10 +1021,9 @@ class App:
             return
 
         pending = self._deferred_templates
-        self._deferred_templates = []  # 先清空，避免回执等待期间被重入
+        self._deferred_templates = []
 
         # 同一父容器的实例按顺序插入：基准 index 是声明时记录的父容器子数，
-        # 每展开一个就 +1，否则多个实例会叠在同一个位置上互相挤。
         parent_index: dict[tuple[str, str], int] = {}
         for record, _instance in pending:
             key = (record["session"], record["parent"])
@@ -1122,7 +1070,6 @@ class App:
                 self._inbox.append(message)
 
             # 展开完成，清掉延迟标记：之后运行期的 configure 应直接发 patch，
-            # 而不是继续攒进已经发出去的 overrides。
             for proxy in _instance._proxies.values():
                 proxy.__dict__.pop("_template_deferred", None)
                 proxy.__dict__.pop("_template_local_id", None)
@@ -1145,9 +1092,7 @@ class App:
     def _unregister_handler(self, handler_id: str) -> None:
         self._handlers.pop(handler_id, None)
 
-    # ------------------------------------------------------------------
     # 全局样式表
-    # ------------------------------------------------------------------
     def set_stylesheet(self, text: str | None) -> None:
         """设置全局 QSS 样式表，立即重刷宿主里所有已创建控件。
 
@@ -1193,7 +1138,6 @@ class App:
         declared = list(message.get("callbacks") or [])
         bound = self._pui_callbacks
 
-        # 少挂、多挂都报 warn：.pui 声明的回调名与 bind_pui 的键必须一致
         missing = [n for n in declared if n not in bound]
         extra = [n for n in bound if n not in declared]
         if missing:
@@ -1264,15 +1208,12 @@ class App:
     def _send_invoke(self, node_id: str, method: str, args: dict[str, Any] | None = None) -> None:
         if self._host is None:
             return
-        # invoke 常紧跟在 insert / set 之后（例如插入节点后立刻 focus），
         # 不 flush 的话宿主会先执行 invoke、再看到节点，报 unknown-node。
         self._flush_patches()
         session = self._session_of_node.get(str(node_id), "main")
         self._host.send(protocol.invoke(node_id, method, args, session=session))
 
-    # ------------------------------------------------------------------
     # 上下文管理
-    # ------------------------------------------------------------------
 
     def __enter__(self) -> App:
         self.start()

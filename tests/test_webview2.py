@@ -8,8 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
 
 class FakeHost:
     def __init__(self) -> None:
@@ -18,12 +17,11 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class WebViewTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="webview", width=800, height=600)
         self.web = ui.WebView2(self.win, source="https://example.com")
@@ -38,7 +36,6 @@ class WebViewTestCase(unittest.TestCase):
         messages = [m for m in self.host.sent if m.get("op") == "invoke"]
         self.assertTrue(messages, "没有发出 invoke")
         return messages[-1]["method"], messages[-1].get("args", {})
-
 
 class TestMessaging(WebViewTestCase):
     def test_post_message_shape(self):
@@ -71,7 +68,6 @@ class TestMessaging(WebViewTestCase):
         self.web.execute_script("1+1", request_id="mine")
         self.assertEqual(self.last_invoke()[1]["requestId"], "mine")
 
-
 class TestLifecycleEvents(WebViewTestCase):
     def test_event_helpers_bind_expected_names(self):
         expected = {
@@ -93,7 +89,6 @@ class TestLifecycleEvents(WebViewTestCase):
                 events.update(op.get("events", {}))
         for name in expected.values():
             self.assertIn(name, events)
-
 
 class TestReplies(WebViewTestCase):
     def test_respond_new_window(self):
@@ -137,11 +132,10 @@ class TestReplies(WebViewTestCase):
         self.web.open_devtools()
         self.assertEqual(self.last_invoke()[0], "open_devtools")
 
-
 class TestSettings(unittest.TestCase):
     def test_snake_case_settings_map_to_protocol_keys(self):
         app = ui.App()
-        app._host = FakeHost()  # type: ignore[assignment]
+        app._host = FakeHost() # type: ignore[assignment]
         app._rendered = True
         win = ui.Window(app, title="webview", width=400, height=300)
         web = ui.WebView2(
@@ -161,7 +155,6 @@ class TestSettings(unittest.TestCase):
         self.assertFalse(web._props["isZoomControlEnabled"])
         app._host = None
         app._timers.clear()
-
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,20 +5,13 @@ using Xunit;
 
 namespace UniieWinUI3.Host.Tests;
 
-/// <summary>
-/// 协议常量与 JSON 口径。两端序列化必须完全一致，这里锁住那些
-/// 「改一个设置就静默破坏兼容性」的细节。
-/// </summary>
 public sealed class WireTests
 {
     [Fact]
     public void Ready_UsesStableProtocolIdentity()
     {
         Assert.Equal(1, Wire.Version);
-        // HostId 必须和包版本同步：从单一来源（python/pyproject.toml）读版本，
-        // 而不是在测试里再写死一个字符串。否则每次发版改了 Wire.HostId，
         // 这里就会漏改导致 CI 挂掉。CI 在仓库根跑 dotnet test，本地可能在
-        // bin 下，所以向上回溯找 pyproject.toml。
         Assert.Equal(Wire.HostId, $"UniieWinUI3.Host/{ReadPackageVersion()}");
         Assert.True(Wire.MaxLineBytes > 0);
     }
@@ -56,7 +49,6 @@ public sealed class WireTests
     [Fact]
     public void Json_DoesNotEscapeNonAscii()
     {
-        // 中文必须是裸字符，不能变成 \u4E2D：既省带宽也让管道日志可读。
         var json = JsonSerializer.Serialize(new { Text = "中文标签" }, Wire.Json);
         Assert.Contains("中文标签", json);
         Assert.DoesNotContain("\\u", json);
@@ -72,11 +64,8 @@ public sealed class WireTests
 
     private sealed record Probe(string? NodeId);
 
-    // ---------------------------------------------------------------
     // 错误分级：这是评审里「坏消息处置两端相反」的回归锁。
-    // 只有 version-mismatch 致命；bad-json / bad-protocol / bad-op / bad-micro
     // 一律非致命，逐行分帧下跳过坏行即可。
-    // ---------------------------------------------------------------
 
     [Theory]
     [InlineData("version-mismatch", true)]

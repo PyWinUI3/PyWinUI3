@@ -26,16 +26,16 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from .l10n import tr
+
 GITHUB_REPO = "UniieWinUI3/UniieWinUI3"
 HOST_EXE_NAME = "UniieWinUI3.Host.exe"
 MIRROR_ENV = "UNIIEWINUI3_MIRROR"
 _CHUNK = 1 << 20
 
-#: 注册表位置：HKCU\Software\UniieWinUI3\HostInstalled = 1 表示宿主已安装过。
 REG_PATH = r"Software\UniieWinUI3"
 REG_VALUE = "HostInstalled"
 INSTALL_COMMAND = 'python -c "import uniiewinui3; uniiewinui3.install_host()"'
-
 
 def _set_installed_flag(value: int = 1) -> None:
     if sys.platform != "win32":
@@ -50,7 +50,6 @@ def _set_installed_flag(value: int = 1) -> None:
     except OSError:
         pass
 
-
 def is_host_installed() -> bool:
     """注册表标记：是否执行过 install_host（安装成功后置 1）。"""
     if sys.platform != "win32":
@@ -64,7 +63,6 @@ def is_host_installed() -> bool:
     except (OSError, ValueError):
         return False
 
-
 def announce_if_missing() -> None:
     """import uniiewinui3 时调用：注册表标记不为 1 就输出安装提示。"""
     if sys.platform != "win32":
@@ -72,17 +70,15 @@ def announce_if_missing() -> None:
     if is_host_installed():
         return
     print(
-        "[uniiewinui3] 尚未安装宿主（UniieWinUI3.Host.exe）。\n"
-        f"  请运行以下命令从 GitHub Release 下载并安装宿主：\n  {INSTALL_COMMAND}",
+        tr("[uniiewinui3] 尚未安装宿主（UniieWinUI3.Host.exe）。\n"
+           "  请运行以下命令从 GitHub Release 下载并安装宿主：\n  {cmd}").format(cmd=INSTALL_COMMAND),
         flush=True,
     )
-
 
 def _package_version() -> str:
     from . import __version__
 
     return __version__
-
 
 def host_arch() -> str:
     """当前 CPU 架构对应的宿主包前缀：x64 / arm64。"""
@@ -93,27 +89,22 @@ def host_arch() -> str:
         return "x64"
     raise RuntimeError(f"不支持的 CPU 架构：{machine or '(未知)'}（仅支持 x64 / ARM64）")
 
-
 def host_cache_root(version: str | None = None) -> Path:
     base = os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local")
     return Path(base) / "UniieWinUI3" / "Host" / (version or _package_version())
-
 
 def cached_host(version: str | None = None, arch: str | None = None) -> Path:
     """已下载宿主 exe 的缓存路径（不保证文件存在）。"""
     return host_cache_root(version) / (arch or host_arch()) / HOST_EXE_NAME
 
-
 def host_asset_name(version: str, arch: str) -> str:
     return f"UniieWinUI3.Host-{version}-win-{arch}.zip"
-
 
 def host_release_url(version: str, arch: str) -> str:
     return (
         f"https://github.com/{GITHUB_REPO}/releases/download/"
         f"v{version}/{host_asset_name(version, arch)}"
     )
-
 
 def _download(url: str, dest: Path) -> None:
     print(f"[uniiewinui3] 下载 {url}")
@@ -135,14 +126,12 @@ def _download(url: str, dest: Path) -> None:
                     last_print = pct
     print(f"[uniiewinui3] 下载完成：{dest.stat().st_size / (1024 * 1024):.1f} MB")
 
-
 def _sha256_of(path: Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(_CHUNK), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
 
 def _fetch_expected_sha256(url: str) -> str | None:
     """下载 ``<zip>.sha256``；拿不到返回 None（例如镜像站没同步校验文件）。"""
@@ -157,7 +146,6 @@ def _fetch_expected_sha256(url: str) -> str | None:
     token = text.split()[0] if text else ""
     return token.lower() if len(token) == 64 else None
 
-
 def _candidate_urls(version: str, arch: str, explicit_url: str | None) -> list[str]:
     if explicit_url:
         return [explicit_url]
@@ -168,7 +156,6 @@ def _candidate_urls(version: str, arch: str, explicit_url: str | None) -> list[s
         urls.append(mirror.rstrip("/") + "/" + name)
     urls.append(host_release_url(version, arch))
     return urls
-
 
 def install_host(
     *,
@@ -222,7 +209,7 @@ def install_host(
             _set_installed_flag(1)
             print(f"[uniiewinui3] 宿主安装完成：{exe_path}")
             return exe_path
-        except Exception as exc:  # noqa: BLE001 - 逐个源尝试，最后汇总报错
+        except Exception as exc: # noqa: BLE001 - 逐个源尝试，最后汇总报错
             errors.append(f"{source}: {exc}")
             print(f"[uniiewinui3] 该源失败，尝试下一个：{exc}")
         finally:

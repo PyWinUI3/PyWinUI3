@@ -19,7 +19,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 import uniiewinui3 as ui
 
-
 def main() -> None:
     win = ui.Window(title="扩展控件总览", width=1000, height=760)
 
@@ -77,7 +76,6 @@ def main() -> None:
     box = ui.BorderBox(left, background="#FFF2F2F2", padding=12, corner_radius=6)
     ui.Label(box, "BorderBox：带背景和圆角的通用容器")
 
-    # ---------------- 右列：数据 / 导航 / 信息 ----------------
     ui.Label(right, "数据与导航", font_size=18, weight="semibold")
 
     grid_view = ui.GridView(
@@ -123,7 +121,6 @@ def main() -> None:
         lambda e: note(f"工具切换 → {e.data.get('key')}={e.data.get('checked')}"),
     )
 
-    # 完整 SVG：渐变 / filter / clipPath / textPath 都走宿主 Win2D SVG 文档模型。
     ui.Label(right, "完整 SVG", font_size=14, weight="semibold")
     svg = ui.Svg(
         right,
@@ -175,7 +172,6 @@ def main() -> None:
         win.after(int(auto_quit), win.quit)
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     main()

@@ -10,26 +10,12 @@ using Windows.UI;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// Win2D 立即模式画布。
-///
-/// 与 XAML 路线的 <c>Canvas</c> 是两种东西：
-/// - <c>Canvas</c>：每个图元一个 XAML 元素，能单独绑事件、单独改属性，
-///   适合"图元数量不多、要逐个交互"的编辑器场景。
-/// - <c>Canvas2D</c>：整块图元数组一次性下发，宿主在 GPU 画布上重绘，
-///   图元再多也只花一条 patch，适合"几千图元、要满帧"的渲染场景。
-///   代价是图元本身不是 UIElement，命中测试要自己在 Python 侧算。
-///
-/// 图元数组挂在 ConditionalWeakTable 上而不是控件 Tag：
-/// 控件被销毁时条目会自动释放，不会像字典那样留一堆死引用。
-/// </summary>
 internal static class Canvas2DSupport
 {
     private sealed class Holder
     {
         public JsonArray? Shapes;
 
-        /// <summary>id → 数组下标。全量设置时置空，第一次增量更新时惰性构建。</summary>
         public Dictionary<string, int>? Index;
     }
 
@@ -52,14 +38,6 @@ internal static class Canvas2DSupport
         control.Invalidate();
     }
 
-    /// <summary>
-    /// 按 id 增量更新图元：只覆盖传进来的字段，其余保持不变。
-    ///
-    /// 走 invoke 而不是属性：属性会被 16ms 合并窗口按节点合并，
-    /// 同一帧内多次增量会被压成最后一次，前面的更新直接丢掉。
-    ///
-    /// 全量重发 N 个图元 vs 增量只发变化的几个，差距在图元多时是几十倍。
-    /// </summary>
     public static void UpdateShapes(CanvasControl control, JsonArray updates)
     {
         if (!Store.TryGetValue(control, out var holder) || holder.Shapes is null)
@@ -94,7 +72,6 @@ internal static class Canvas2DSupport
                 continue;
             }
 
-            // JsonNode 只能有一个父节点，必须深拷贝才能挂到目标对象下
             foreach (var pair in patch)
             {
                 if (pair.Key == "id")
@@ -138,7 +115,6 @@ internal static class Canvas2DSupport
         }
         catch (Exception ex)
         {
-            // 绘制异常绝不能让宿主进程挂掉：一帧画不出来比整个应用消失好得多
             HostLog.Write(ex, "Canvas2D.Draw");
         }
     }
@@ -337,10 +313,6 @@ internal static class Canvas2DSupport
         }
     }
 
-    /// <summary>
-    /// 用 CanvasPathBuilder 构建几何。命令集与 XAML 路线一致，
-    /// 复用同一个词法器，避免两套解析逻辑走出不同结果。
-    /// </summary>
     private static CanvasGeometry? BuildGeometry(ICanvasResourceCreator creator, string d)
     {
         var tokens = ExtendedProperties.TokenizePath(d);

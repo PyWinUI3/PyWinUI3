@@ -14,11 +14,8 @@ import os
 
 import uniiewinui3 as ui
 
-# ---------------------------------------------------------------------------
 # 事件日志：所有回调都往这里写，方便观察事件是否真的回传了
-# ---------------------------------------------------------------------------
 log_lines: list[str] = []
-
 
 def log(text: str) -> None:
     log_lines.append(text)
@@ -26,10 +23,7 @@ def log(text: str) -> None:
         log_lines.pop(0)
     log_view.items = list(reversed(log_lines))
 
-
-# ---------------------------------------------------------------------------
 # 窗口骨架
-# ---------------------------------------------------------------------------
 win = ui.Window(title="uniiewinui3 能力总览", width=1180, height=800)
 
 root = ui.Row(win, spacing=0)
@@ -47,10 +41,7 @@ ui.Separator(right)
 ui.Label(right, "事件日志", font_size=12, weight="semibold", foreground="#5A5A5A")
 log_view = ui.ListBox(right, items=[], height=92, font_size=12)
 
-
-# ---------------------------------------------------------------------------
 # 页面构建器（每个函数往父容器里塞控件）
-# ---------------------------------------------------------------------------
 def page_basic(parent: ui.Widget) -> None:
     ui.Label(parent, "文本与排版", font_size=20, weight="semibold")
     ui.Label(parent, "Label：一行普通文字，支持字号、颜色、粗细、换行。")
@@ -76,7 +67,6 @@ def page_basic(parent: ui.Widget) -> None:
         cell = ui.Column(row, spacing=4, h_align="center")
         ui.Icon(cell, glyph=glyph, font_size=24)
         ui.Label(cell, name, font_size=11, foreground="#8A8A8A")
-
 
 def page_buttons(parent: ui.Widget) -> None:
     ui.Label(parent, "按钮家族", font_size=20, weight="semibold")
@@ -107,7 +97,6 @@ def page_buttons(parent: ui.Widget) -> None:
     ]
     ui.Button(row3, "点我弹窗", command=lambda: ui.dialog("对话框", "这是 dialog() 弹出的模态框"))
 
-
 def page_inputs(parent: ui.Widget) -> None:
     ui.Label(parent, "输入与表单", font_size=20, weight="semibold")
 
@@ -132,7 +121,6 @@ def page_inputs(parent: ui.Widget) -> None:
     ui.Label(parent, "ColorPicker", font_size=16, weight="semibold")
     ui.ColorPicker(parent, color="#0F6CBD")
 
-
 def page_datetime(parent: ui.Widget) -> None:
     ui.Label(parent, "日期与时间", font_size=20, weight="semibold")
     ui.Label(parent, "DatePicker / TimePicker / CalendarDatePicker", font_size=16, weight="semibold")
@@ -145,7 +133,6 @@ def page_datetime(parent: ui.Widget) -> None:
 
     ui.Label(parent, "ComboBox", font_size=16, weight="semibold")
     ui.ComboBox(parent, items=["选项一", "选项二", "选项三"], selected_index=0)
-
 
 def page_lists(parent: ui.Widget) -> None:
     ui.Label(parent, "列表与数据", font_size=20, weight="semibold")
@@ -193,7 +180,6 @@ def page_lists(parent: ui.Widget) -> None:
     ui.SelectorBar(parent, items=["标签一", "标签二", "标签三"])
     ui.ItemsView(parent, items=["项目 A", "项目 B", "项目 C"], height=100)
 
-
 def page_nav(parent: ui.Widget) -> None:
     ui.Label(parent, "导航与结构", font_size=20, weight="semibold")
 
@@ -223,7 +209,6 @@ def page_nav(parent: ui.Widget) -> None:
     ui.InfoBar(parent, title="警告", message="磁盘空间不足。", severity="warning")
     ui.InfoBar(parent, title="错误", message="保存失败。", severity="error")
 
-
 def page_richtext(parent: ui.Widget) -> None:
     ui.Label(parent, "富文本与编辑", font_size=20, weight="semibold")
 
@@ -243,7 +228,6 @@ def page_richtext(parent: ui.Widget) -> None:
 
     ui.Label(parent, "RichEditBox：可编辑纯文本（富文本写入暂未开放）", font_size=16, weight="semibold")
     ui.RichEditBox(parent, text="可以在这里输入多行文字。")
-
 
 def page_layout(parent: ui.Widget) -> None:
     ui.Label(parent, "布局与容器", font_size=20, weight="semibold")
@@ -281,7 +265,6 @@ def page_layout(parent: ui.Widget) -> None:
     ui.Label(rel, "锚点下方并左对齐", below=anchor, align_left_with=anchor)
     ui.Label(rel, "右下角", align_right_with_panel=True, align_bottom_with_panel=True)
 
-
 def page_binding(parent: ui.Widget) -> None:
     ui.Label(parent, "数据绑定与运行时读取", font_size=20, weight="semibold")
 
@@ -289,7 +272,6 @@ def page_binding(parent: ui.Widget) -> None:
     ui.Label(parent, "StringVar 双向绑定（改下面输入框，上面标签跟着变）",
              font_size=16, weight="semibold")
     ui.Entry(parent, textvariable=name_var)
-    # Label 不支持 textvariable，用 trace 手动同步（setattr 会下发 patch）
     name_shown = ui.Label(parent, text=name_var.get(), font_size=18, foreground="#0F6CBD")
     name_var.trace(lambda v: setattr(name_shown, "text", v))
 
@@ -319,10 +301,7 @@ def page_binding(parent: ui.Widget) -> None:
     ui.Switch(parent, textvariable=flag)
     ui.Label(parent, "（BooleanVar 绑定在 Switch 上，值变化会回写到变量）")
 
-
-# ---------------------------------------------------------------------------
 # 导航
-# ---------------------------------------------------------------------------
 PAGES = {
     "基础文本": page_basic,
     "按钮家族": page_buttons,
@@ -337,7 +316,6 @@ PAGES = {
 
 current_page = ui.Label(page, "…", font_size=12, foreground="#8A8A8A")
 
-
 def show(name: str) -> None:
     """切页：销毁旧子控件再重建。"""
     for child in list(page.children):
@@ -347,11 +325,9 @@ def show(name: str) -> None:
     builder(page)
     log(f"切换到「{name}」")
 
-
 nav = ui.ListBox(sidebar, items=list(PAGES.keys()), height=520, selected_index=0)
 nav.bind("selectionChanged", lambda e: show(e.data.get("value") or list(PAGES)[0]))
 
-# 开发时可以指定初始页，省得每次手动点：UNIIEWINUI3_SHOWCASE_START="布局容器"
 _initial = os.environ.get("UNIIEWINUI3_SHOWCASE_START") or list(PAGES)[0]
 if _initial in PAGES:
     nav.selected_index = list(PAGES).index(_initial)

@@ -8,26 +8,11 @@ using Windows.Foundation;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 把「读一个运行时值」的请求翻译成 WinUI 属性读取。
-///
-/// 协议原先只有 invoke（单向命令）和 event（异步通知），没有任何读回通道，
-/// 于是 ActualWidth、窗口是否最大化、文本框选区、媒体播放位置这类
-/// 「随时问一句」的能力全都做不到。query/result 就是为了补这半边。
-///
-/// 读取全部在 UI 线程同步执行（Session 的 Handle 已经调度过），
-/// 所以这里不能 await，也不能做耗时的异步操作。
-/// </summary>
 internal sealed class QueryExecutor
 {
     private readonly Window _window;
     private bool _active = true;
 
-    /// <summary>
-    /// 上次强制布局的时间戳（TickCount64，毫秒）。
-    /// 每次读几何值都 UpdateLayout 的话，连读 N 个属性就是 N 次全量布局，
-    /// 主线程同步阻塞会累加成明显卡顿；一帧内只跑一次即可。
-    /// </summary>
     private long _lastLayoutTick;
 
     public QueryExecutor(Window window)
@@ -37,10 +22,6 @@ internal sealed class QueryExecutor
             _active = e.WindowActivationState != WindowActivationState.Deactivated;
     }
 
-    /// <summary>
-    /// 读一个值。element 为 null 表示节点不存在，此时只有窗口级键还能读。
-    /// 抛出的异常由 Session 统一转成 ok=false 的 result。
-    /// </summary>
     public JsonNode? Read(FrameworkElement? element, string key, JsonObject? args)
     {
         // 窗口级键与具体控件无关，放最前面：根节点可能还没建好
@@ -76,12 +57,8 @@ internal sealed class QueryExecutor
             throw new InvalidOperationException($"节点不存在，无法读取 \"{key}\"");
         }
 
-        // 几何值必须先把挂起的布局跑完。控件多的时候首帧布局要好几秒，
-        // 不 UpdateLayout 就会在「已经 Loaded 但还没 Measure」的窗口期读到 0。
         if (key is "actualWidth" or "actualHeight" or "bounds")
         {
-            // 一帧（16ms）内只强制布局一次。连续读 actualWidth / actualHeight /
-            // bounds 时后两次直接复用上一帧的布局结果，不必再跑一遍整窗 Measure+Arrange。
             var now = Environment.TickCount64;
             if (now - _lastLayoutTick >= 16 || _lastLayoutTick == 0)
             {
@@ -104,7 +81,6 @@ internal sealed class QueryExecutor
             case "actualHeight": return element.ActualHeight;
             case "bounds":
                 // x/y 返回相对窗口内容根的位置，而不是写死 0。
-                // 这样绝对定位容器（vm_place）里子控件的真实坐标才能读回来验证。
                 var boundsOrigin = _window.Content is UIElement contentRoot
                     ? element.TransformToVisual(contentRoot).TransformPoint(new Point(0, 0))
                     : new Point(0, 0);
@@ -323,7 +299,6 @@ internal sealed class QueryExecutor
         RichTextBlock rich => string.Concat(rich.Blocks.OfType<Paragraph>()
             .SelectMany(p => p.Inlines.OfType<Run>()).Select(r => r.Text)),
         ComboBox combo => combo.SelectedItem as string ?? combo.Text,
-        // 必须在 ContentControl 之前：TabViewItem 也是 ContentControl，
         // 落到下面会去读 Content（TabPage 里预置的 StackPanel），
         // 返回的是标签内容的第一段文字，而不是标签标题。
         TabViewItem tab => ExtendedControls.TabHeaderText(tab),
@@ -331,7 +306,6 @@ internal sealed class QueryExecutor
         _ => null,
     };
 
-    /// <summary>带图标的按钮把文字放在 Content 里的 StackPanel 中。</summary>
     private static string? ReadContentText(object? content) => content switch
     {
         null => null,

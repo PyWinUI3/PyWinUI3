@@ -24,7 +24,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
 import uniiewinui3 as ui
 
-
 def main() -> None:
     forced = os.environ.get("UNIIEWINUI3_WEBVIEW2_FALLBACK") == "1"
 
@@ -104,7 +103,6 @@ def main() -> None:
     )
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     main()

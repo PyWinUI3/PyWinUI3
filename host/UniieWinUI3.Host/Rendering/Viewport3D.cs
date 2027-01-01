@@ -14,19 +14,8 @@ using WinRT;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// D3D11 三维视口，宿主在 <see cref="SwapChainPanel"/> 上直接呈现。
-///
-/// 与 Canvas2D 的根本区别：这里是真的 GPU 管线，有深度缓冲与可切换的着色模型
-/// （Lambert / Blinn-Phong / 无光照 / 法线可视化），支持 UV 纹理、材质参数、
-/// 点光源、线框与混合。渲染循环完全在 C# 里跑，不经过 Python。
-///
-/// Python 只描述场景（网格 / 材质 / 相机 / 灯光），改场景才发一条 patch；
-/// 自转这类每帧变化由宿主自己算，不产生跨进程流量。
-/// </summary>
 internal static class Viewport3DSupport
 {
-    // 着色模型编号，与 Python/协议侧约定一致
     private const int ShadeLambert = 0;
     private const int ShadePhong = 1;
     private const int ShadeUnlit = 2;
@@ -37,17 +26,17 @@ internal static class Viewport3DSupport
         {
             float4x4 WorldViewProj;
             float4x4 World;
-            float4   LightDirection;   // xyz 方向, w 高光指数 Shininess
-            float4   BaseColor;        // rgb 基础色, a 不透明度
-            float4   LightColor;       // rgb 主光颜色, a 主光强度
-            float4   AmbientColor;     // rgb 环境光
-            float4   SpecularColor;    // rgb 高光色, a 高光强度
-            float4   PointLightPos;    // xyz 位置, w 半径(<=0 关闭)
-            float4   PointLightColor;  // rgb 颜色, a 强度
-            float4   EyePosition;      // xyz 视点, w 平面着色开关
-            float4   Environment;      // rgb 天空色, a 天空强度
-            float4   GroundRim;        // rgb 地面色, a 边缘光强度
-            float4   Params;           // x 模型, y 有纹理, z 纹理U缩放, w 纹理V缩放
+            float4   LightDirection; // xyz 方向, w 高光指数 Shininess
+            float4   BaseColor; // rgb 基础色, a 不透明度
+            float4   LightColor; // rgb 主光颜色, a 主光强度
+            float4   AmbientColor; // rgb 环境光
+            float4   SpecularColor; // rgb 高光色, a 高光强度
+            float4   PointLightPos; // xyz 位置, w 半径(<=0 关闭)
+            float4   PointLightColor; // rgb 颜色, a 强度
+            float4   EyePosition; // xyz 视点, w 平面着色开关
+            float4   Environment; // rgb 天空色, a 天空强度
+            float4   GroundRim; // rgb 地面色, a 边缘光强度
+            float4   Params; // x 模型, y 有纹理, z 纹理U缩放, w 纹理V缩放
         };
 
         Texture2D AlbedoTex : register(t0);
@@ -197,7 +186,6 @@ internal static class Viewport3DSupport
         public ID3D11Texture2D? DepthTexture;
         public ID3D11DepthStencilView? DepthView;
 
-        // MSAA: render to multisampled offscreen target, resolve to single-sampled backbuffer
         public ID3D11Texture2D? MsaaColor;
         public ID3D11Texture2D? MsaaDepth;
         public uint MsaaCount = 1;
@@ -212,13 +200,12 @@ internal static class Viewport3DSupport
         public ID3D11Buffer? IndexBuffer;
         public int IndexCount;
 
-        // 材质与光照（默认保持旧版观感）
         public Vector4 BaseColor = new(0.31f, 0.76f, 0.97f, 1f);
         public Vector4 LightDirection = new(0.4f, -0.7f, -0.6f, 0f);
         public Vector4 LightColor = new(1f, 1f, 1f, 0.68f);
         public Vector4 AmbientColor = new(0.32f, 0.32f, 0.32f, 0f);
         public Vector4 Environment = new(0.55f, 0.68f, 0.85f, 0.35f); // rgb 天空色, a 强度
-        public Vector4 GroundRim = new(0.18f, 0.20f, 0.26f, 0.25f);   // rgb 地面色, a 边缘光强度
+        public Vector4 GroundRim = new(0.18f, 0.20f, 0.26f, 0.25f); // rgb 地面色, a 边缘光强度
         public Vector4 SpecularColor = new(1f, 1f, 1f, 0f);
         public Vector4 PointLightPos = new(0f, 0f, 0f, 0f);
         public Vector4 PointLightColor = new(1f, 1f, 1f, 0f);
@@ -247,7 +234,6 @@ internal static class Viewport3DSupport
         public int Width;
         public int Height;
 
-        /// <summary>自转累计角度（度），由宿主按时间推进。</summary>
         public double Spin;
         public long LastTick;
     }
@@ -432,7 +418,6 @@ internal static class Viewport3DSupport
 
         device.InputLayout = device.D3D.CreateInputLayout(elements, vsCode);
 
-        // 4x MSAA: only enable when both color and depth formats support it
         var colorLevels = device.D3D.CheckMultisampleQualityLevels(Format.B8G8R8A8_UNorm, 4);
         var depthLevels = device.D3D.CheckMultisampleQualityLevels(Format.D24_UNorm_S8_UInt, 4);
         if (colorLevels > 0 && depthLevels > 0)
@@ -646,7 +631,6 @@ internal static class Viewport3DSupport
         device.DepthView = device.D3D.CreateDepthStencilView(device.DepthTexture);
     }
 
-    /// <summary>Resolve MSAA offscreen texture to backbuffer before Present.</summary>
     private static void ResolveAndPresent(Device device)
     {
         if (device.MsaaCount > 1 && device.MsaaColor is not null)
@@ -713,7 +697,6 @@ internal static class Viewport3DSupport
         }
     }
 
-    /// <summary>把 Python 下发的顶点/索引上传成 GPU buffer，只在场景变化时发生。</summary>
     private static void UploadPendingMesh(SwapChainPanel panel, Device device)
     {
         if (!PendingMeshes.Remove(panel, out var mesh))
@@ -766,7 +749,6 @@ internal static class Viewport3DSupport
             return;
         }
 
-        // 没给法线就按面法线累加，否则光照会是一片死黑
         if (mesh["normals"] is JsonArray normalArray && normalArray.Count == vertices.Count)
         {
             for (var i = 0; i < vertices.Count; i++)
@@ -785,7 +767,6 @@ internal static class Viewport3DSupport
             ComputeNormals(vertices, indices);
         }
 
-        // 兼容旧版 mesh.color
         if (ValueParsers.AsColor(mesh["color"]) is { } color)
         {
             device.BaseColor = new Vector4(color.R / 255f, color.G / 255f, color.B / 255f, device.BaseColor.W);
@@ -992,7 +973,6 @@ internal static class Viewport3DSupport
         }
     }
 
-    /// <summary>纹理数据：{"width":w,"height":h,"data":[B,G,R,A,...]}，像素自左下角逐行。</summary>
     private static void UploadTexture(Device device, JsonObject texture)
     {
         if (texture["width"] is not JsonValue wValue ||

@@ -4,15 +4,9 @@ using Xunit;
 
 namespace UniieWinUI3.Host.Tests;
 
-/// <summary>
-/// Python → Host 的消息解析。覆盖合法形状，以及评审里点名的
-/// 「解析异常穿透」「坏消息处置不一致」「JsonElement 脱离文档生命周期」。
-/// </summary>
 public sealed class InboundTests
 {
-    // ---------------------------------------------------------------
     // 合法消息
-    // ---------------------------------------------------------------
 
     [Fact]
     public void Parse_Hello()
@@ -67,7 +61,6 @@ public sealed class InboundTests
     [Fact]
     public void Parse_Render_KeepsMaximizeRequestable()
     {
-        // 回归：ParseWindow 曾漏掉这个字段，导致 on_maximize_request() 在
         // mainloop 前挂好回调后，首帧 render 里 true 被丢弃，按钮永远灰着。
         var msg = Assert.IsType<RenderMessage>(Inbound.Parse("""
             {
@@ -203,9 +196,7 @@ public sealed class InboundTests
         Assert.Equal(0, close.Code);
     }
 
-    // ---------------------------------------------------------------
     // 文件对话框（自绘，不用原生 Picker）
-    // ---------------------------------------------------------------
 
     [Fact]
     public void Parse_FileDialog_AllFields()
@@ -269,15 +260,9 @@ public sealed class InboundTests
     [Fact]
     public void Parse_UnknownOp_BecomesNonFatalUnknownMessage()
     {
-        // 新增 op 不算不兼容变更：旧端遇到新消息忽略即可，不能终止会话。
         var msg = Assert.IsType<UnknownMessage>(Inbound.Parse("""{"op":"futureThing"}"""));
         Assert.Equal("futureThing", msg.Op);
     }
-
-    // ---------------------------------------------------------------
-    // 坏消息：必须抛 ProtocolException 且非致命，不能让 JsonException 穿透，
-    // 更不能终止会话（逐行分帧，跳过坏行继续）。
-    // ---------------------------------------------------------------
 
     [Theory]
     [InlineData("not json at all")]
@@ -288,7 +273,6 @@ public sealed class InboundTests
         var ex = Assert.Throws<ProtocolException>(() => Inbound.Parse(line));
         Assert.Equal("bad-json", ex.Code);
         Assert.False(ex.IsFatal);
-        // JsonDocument.Parse 实际抛的是 JsonReaderException（JsonException 子类），
         // 用 IsAssignableFrom 而不是 IsType，别把文档注释写死在基类上。
         Assert.IsAssignableFrom<System.Text.Json.JsonException>(ex.InnerException);
     }
@@ -302,10 +286,10 @@ public sealed class InboundTests
     }
 
     [Theory]
-    [InlineData("""{"client":"x"}""")]                       // 缺 op
-    [InlineData("""{"op":"hello","client":"x"}""")]          // 缺 protocol
+    [InlineData("""{"client":"x"}""")] // 缺 op
+    [InlineData("""{"op":"hello","client":"x"}""")] // 缺 protocol
     [InlineData("""{"op":"hello","protocol":"1","client":"x"}""")] // 类型错
-    [InlineData("""{"op":"query","id":"q","node":"n"}""")]   // 缺 key
+    [InlineData("""{"op":"query","id":"q","node":"n"}""")] // 缺 key
     public void Parse_MissingOrWrongField_ThrowsBadProtocol(string line)
     {
         var ex = Assert.Throws<ProtocolException>(() => Inbound.Parse(line));
@@ -378,12 +362,11 @@ public sealed class InboundTests
     [Fact]
     public void Parse_ArgsAreIndependentJsonObjects()
     {
-        // ToJsonObject 必须深拷贝：直接持有 JsonElement 会在 using(doc) 结束后失效。
         var msg = Assert.IsType<InvokeMessage>(Inbound.Parse(
             """{"op":"invoke","id":"i","method":"m","args":{"nested":{"v":7}}}"""));
 
         var args = msg.Args!;
-        args["added"] = "later"; // 原文档已释放，这里不能抛
+        args["added"] = "later";
         Assert.Equal("later", (string?)args["added"]);
         Assert.Equal(7, (int?)args["nested"]!["v"]);
     }

@@ -21,12 +21,6 @@ using Windows.UI;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 表单渲染器：持有节点表，负责全量建树与增量补丁。
-///
-/// 节点表的键是协议里的稳定 id。所有 patch 操作都靠它定位控件，
-/// 所以 id 的唯一性由 Python 侧保证，这里只做防御性校验。
-/// </summary>
 internal sealed class FormRenderer
 {
     private readonly Window _window;
@@ -41,10 +35,6 @@ internal sealed class FormRenderer
     private readonly Dictionary<string, NodeSpec> _specs = new();
     private readonly Dictionary<string, string> _parentOf = new();
 
-    /// <summary>
-    /// RelativePanel 引用型附加属性的待解析表：子节点 id → {属性名 → 目标节点 id}。
-    /// 属性应用时目标节点可能还没创建，整棵树组装完后才解析成 FrameworkElement。
-    /// </summary>
     private readonly Dictionary<string, Dictionary<string, string>> _relativeRefs =
         new(StringComparer.Ordinal);
     private readonly HashSet<string> _warnedRelativeRefs = new(StringComparer.Ordinal);
@@ -57,7 +47,6 @@ internal sealed class FormRenderer
 
     private string? _pendingTheme;
 
-    /// <summary>当前根节点 id。窗口级事件按它识别「这条事件属于窗口」。</summary>
     private string? _rootId;
 
     public FormRenderer(
@@ -73,11 +62,8 @@ internal sealed class FormRenderer
         _error = error;
         _emit = emit;
         // 没显式 theme 时跟随系统主题（读注册表，AppTheme.IsDark）。
-        // 系统深色下 XAML 控件是白字，自绘底色也必须变深，
-        // 否则白底白字内容全看不见。
         _isDark = AppTheme.IsDark;
         // 系统主题在运行时可切换：订阅变化，跟随系统模式（_pendingTheme 为空）时
-        // 重刷自绘外壳，避免控件变深而外壳仍是浅色（白底白字/黑底黑字）。
         try
         {
             _uiSettings = new Windows.UI.ViewManagement.UISettings();
@@ -87,7 +73,6 @@ internal sealed class FormRenderer
         {
             _warn($"订阅系统主题变化失败: {ex.Message}");
         }
-        // 兜底：unpackaged 下 ColorValuesChanged 不一定触发，窗口重新激活时也校验一次主题
         window.Activated += (_, _) => RefreshForSystemTheme();
         _applier = new PropertyApplier(warn, emit, CreateItemChild, ResetItemChildren);
         _bridge = new EventBridge(emit, warn, TryGetNodeId, OwnerOrNull);
@@ -95,19 +80,8 @@ internal sealed class FormRenderer
 
     public int NodeCount => _nodes.Count;
 
-    /// <summary>
-    /// 每个列表（按父节点 id）在上一轮 items 里创建过的子节点 id。
-    /// 列表刷新时据此把旧子节点从节点表摘掉，避免只增不减。
-    /// </summary>
     private readonly Dictionary<string, List<string>> _itemChildIds = new();
 
-    /// <summary>
-    /// 为 <c>items[].children</c> 创建子控件并注册到节点表。
-    ///
-    /// id 形如 <c>{列表id}#{条目序号}.{子控件序号}</c>：稳定、可预测，
-    /// 事件回传时能按元素反查到它。props 里缺省时给空对象，
-    /// 让 NodeFactory 走默认值而不是拿到 null。
-    /// </summary>
     private FrameworkElement? CreateItemChild(string parentId, int itemIndex, int childIndex, JsonObject spec)
     {
         var type = ValueParsers.AsString(spec["type"]);
@@ -149,7 +123,6 @@ internal sealed class FormRenderer
         return element;
     }
 
-    /// <summary>列表重建前，把上一轮该列表创建的子节点从节点表移除。</summary>
     private void ResetItemChildren(string parentId)
     {
         if (string.IsNullOrEmpty(parentId) || !_itemChildIds.Remove(parentId, out var ids))
@@ -165,7 +138,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>某个节点是否真的订阅了某个事件（select_tab 用它避免重复回事件）。</summary>
     public bool IsEventBound(string nodeId, string eventName) =>
         _bridge.IsBound(nodeId, eventName);
 
@@ -175,11 +147,6 @@ internal sealed class FormRenderer
     public bool TryGetElement(string id, [NotNullWhen(true)] out FrameworkElement? element) =>
         _nodes.TryGetValue(id, out element);
 
-    /// <summary>
-    /// 取某个节点的直接父元素（协议层的父，不是可视树的父）。
-    /// TabViewItem 放在 TabItems 里时 <c>Parent</c> 是 null，未选中的页
-    /// 往往还没实体化，沿可视树往上找并不可靠。
-    /// </summary>
     public bool TryGetOwner(string nodeId, out FrameworkElement owner)
     {
         if (_parentOf.TryGetValue(nodeId, out var parentId)
@@ -193,10 +160,6 @@ internal sealed class FormRenderer
         return false;
     }
 
-    /// <summary>
-    /// 把元素反查成节点 id。事件载荷需要指向「具体某个子元素」时用，
-    /// 例如用户关闭的是哪个标签页 —— 只回标题文字的话，同名标签会关错。
-    /// </summary>
     public string? TryGetNodeId(DependencyObject element)
     {
         foreach (var pair in _nodes)
@@ -210,17 +173,8 @@ internal sealed class FormRenderer
         return null;
     }
 
-    // ==================================================================
     // 全量渲染
-    // ==================================================================
 
-    /// <summary>
-    /// 全量渲染。
-    /// </summary>
-    /// <returns>
-    /// 成功返回 true。失败时会把加载圈换成错误提示并返回 false，
-    /// 调用方据此决定要不要把窗口装饰（最大化/最小化）交还给用户。
-    /// </returns>
     public bool Render(RenderMessage message)
     {
         HostLog.Write($"[render] start nodes={message.Nodes.Count} root={message.Root}");
@@ -231,12 +185,9 @@ internal sealed class FormRenderer
         _pendingTheme = message.Window.Theme;
         _rootId = message.Root;
 
-        // 注意：这里刻意先不碰窗口尺寸和内容。
-        // 建树要几百毫秒，如果先把窗口放大，用户会看到「窗口变大但内容还是加载圈」。
         // 尺寸调整放到最后，和切换 Content 紧挨着，让 WinUI 在同一帧里一起处理。
 
         // 第一步：把所有节点创建出来。
-        // 必须早于任何父子关系操作，因为 children 可以引用后面才定义的节点。
         foreach (var spec in message.Nodes)
         {
             if (string.IsNullOrEmpty(spec.Id))
@@ -264,7 +215,6 @@ internal sealed class FormRenderer
         HostLog.Write($"[render] created {_nodes.Count} nodes");
 
         // 第二步：应用属性。
-        // 放在组装之前，这样 Grid 的行列定义已经就绪，子元素加入时布局才正确。
         foreach (var spec in message.Nodes)
         {
             if (!_nodes.TryGetValue(spec.Id, out var element))
@@ -297,7 +247,6 @@ internal sealed class FormRenderer
             }
 
             // TabView 特殊：items 生成的普通标签页此时已经在 TabItems 里，
-            // 不能 Clear（会把它们冲掉）；子节点只追加，顺序由标签条自己管理。
             // 其它容器是全新树，先清空再按 children 顺序挂。
             if (parentElement is not TabView && ChildHostOf(parentElement) is { } panel)
             {
@@ -313,7 +262,6 @@ internal sealed class FormRenderer
                     continue;
                 }
 
-                // 同一个控件不能被挂到两个父容器下（WinUI 会直接抛异常终止进程），
                 // 这里提前拦下来，退化成一个可报告的协议错误
                 if (_parentOf.TryGetValue(childId, out var existingParent))
                 {
@@ -345,7 +293,6 @@ internal sealed class FormRenderer
         // 整棵树已就位，此时才能解析 RelativePanel 的兄弟节点引用
         ResolveRelativeRefs();
 
-        // 第四步：挂事件。放在最后，避免组装过程中的中间状态触发回调。
         foreach (var spec in message.Nodes)
         {
             if (!_nodes.TryGetValue(spec.Id, out var element))
@@ -386,7 +333,6 @@ internal sealed class FormRenderer
         var content = message.Window.Scroll == false ? root : WrapForScroll(root);
 
         // 所有窗口共用同一个外壳（自绘标题栏 + 内容区），这里只替换内容区。
-        // 标题栏不跟着控件树重建，否则每次 render 都会把拖动/悬停状态重置掉。
         EnsureShell();
         _contentHost!.Children.Clear();
         _contentHost.Children.Add(content);
@@ -397,7 +343,6 @@ internal sealed class FormRenderer
         return true;
     }
 
-    /// <summary>标题栏高度（DIP）。有返回按钮或输入框时加高，给部件留出空间。</summary>
     private const int CompactTitleBarHeight = WindowChrome.TitleBarHeight;
     private const int ExtendedTitleBarHeight = 46;
 
@@ -406,16 +351,9 @@ internal sealed class FormRenderer
             ? ExtendedTitleBarHeight
             : CompactTitleBarHeight;
 
-    /// <summary>标题栏输入框的字号与高度。上下 padding 由这两个值算出。</summary>
     private const double TitleInputFontSize = 12;
     private const double TitleInputHeight = 32;
 
-    /// <summary>
-    /// 建好窗口外壳（自绘标题栏 + 内容区），只建一次。
-    ///
-    /// 用常驻外壳而不是每次 render 重新包一层，是因为标题栏要保留状态：
-    /// 拖动中、按钮悬停、最大化图标，这些都不该被一次内容刷新打断。
-    /// </summary>
     private void EnsureShell()
     {
         if (_shell is not null)
@@ -450,15 +388,11 @@ internal sealed class FormRenderer
         };
 
         // 外围一圈**完全透明**的边。
-        //
         // 这里只画 Padding、不画任何底色：那一圈区域没有任何像素，
         // 露出的是 DWM 玻璃层后面的桌面——也就是真正的「透明边框」。
         // 内容区（inner）的尺寸不受影响，只是整体往里挪。
-        //
         // 这一层同时把外壳「降」成 Window.Content 的子元素：
-        // 要裁剪圆角只能靠 Composition 的 GeometricClip，而 Clip 设在
         // Window.Content 上是无效的（那是框架托管的 island 根 visual，
-        // 改动会被框架忽略），所以被裁的 inner 必须是普通元素。
         var root = new Border
         {
             Background = null,
@@ -477,8 +411,6 @@ internal sealed class FormRenderer
         // 窗口状态（最大化 / 嵌入）变了就要重算外观
         UpdateChrome();
 
-        // AppWindow 对**嵌入子窗口**是 null——它已经被 SetParent 改成 WS_CHILD，
-        // WinUI 的 AppWindow 随之失效。这里必须判空，否则子窗口一渲染就
         // NullReferenceException。
         var appWindow = _window.AppWindow;
         if (appWindow is not null)
@@ -486,7 +418,6 @@ internal sealed class FormRenderer
             appWindow.Changed += (_, _) => UpdateChrome();
         }
 
-        // 标题栏这会儿才建好，把之前收到的状态补上
         SetMaximizeRequestable(_maximizeRequestable);
         UpdateInnerBackground();
 
@@ -494,12 +425,6 @@ internal sealed class FormRenderer
         _ = RefreshTitleIconAsync();
     }
 
-    /// <summary>
-    /// 从 Win32 窗口属性读实际图标，填进自绘标题栏。
-    ///
-    /// AppWindow.SetIcon 是异步落地的，设置完立刻读可能还是旧图标；
-    /// 所以 ApplyWindowIcon 里也会再调一次来覆盖。
-    /// </summary>
     private async Task RefreshTitleIconAsync()
     {
         if (_titleIcon is null)
@@ -518,14 +443,6 @@ internal sealed class FormRenderer
         icon.Source = source;
     }
 
-    /// <summary>
-    /// 按当前窗口状态重算外观。
-    ///
-    /// 两条规则：
-    /// - **嵌入的子窗口**：不要外围透明边。
-    /// - **最大化**：不要外围透明边，也不要圆角——最大化时窗口就是整块屏幕，
-    ///   再留一圈透明边和圆角会露出屏幕边缘的一线，很怪。
-    /// </summary>
     private void UpdateChrome()
     {
         if (_outerFrame is null || _innerFrame is null)
@@ -545,10 +462,7 @@ internal sealed class FormRenderer
         }
 
         // 最大化按钮的图标也在这里统一管。
-        //
-        // 之前靠 Session 在切换最大化时调 SetMaximizedVisual，但**拖动标题栏
         // 还原**走的是 presenter.Restore()，不经过那条路径，图标就不更新了。
-        // 子窗口的按钮是「折叠/填满」语义，不受最大化影响。
         if (_maximizeGlyph is not null && !_embedded)
         {
             _maximizeGlyph.Glyph = maximized ? "\uE923" : "\uE922";
@@ -561,8 +475,6 @@ internal sealed class FormRenderer
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
 
-    /// <summary>从最大化还原成普通窗口。</summary>
-    /// <summary>窗口当前是不是最大化状态。</summary>
     private bool IsMaximizedNative()
     {
         var hwnd = WindowNative.GetWindowHandle(_window);
@@ -574,56 +486,27 @@ internal sealed class FormRenderer
         return (GetWindowLongPtr(hwnd, GWL_STYLE).ToInt64() & WS_MAXIMIZE) != 0;
     }
 
-    /// <summary>
-    /// XAML 内容用的圆角半径（DIP）。
-    ///
-    /// Win11：DWM 给带边框的窗口画 8px 系统圆角，XAML 这里用 9px——
-    /// 比 DWM 大 1px，让 XAML 的直角边缘落在 DWM 圆角遮罩以内，不会露出
-    /// 方角。窗口本身无边线（描边交给 DWM）。
-    /// Win10：DWM 没有系统圆角，XAML 保持直角，另套 1px 边线勾勒边界。
-    /// 最大化：直角铺满工作区，圆角会露出屏幕边缘一条缝。
-    /// </summary>
     private int ContentCornerRadius() => WindowChromeLook.CornerRadius(IsMaximizedNative());
 
-    /// <summary>1px 外框线颜色（#707070）。</summary>
     private static Windows.UI.Color FrameColor() => WindowChromeLook.Frame;
 
-    /// <summary>
-    /// 当前是否深色主题。自绘标题栏/内容底色都读它。
-    ///
-    /// 取值优先级：
-    /// 1. 窗口显式 theme=dark/light（ApplyWindowSpec / ApplyTheme 设置）；
-    /// 2. 没指定 theme 时跟随系统主题——系统深色下 XAML 控件渲染成白字，
-    ///    自绘底色若仍是白色就变成白底白字，内容全看不见。
-    /// </summary>
     private bool _isDark;
 
-    /// <summary>
-    /// 内容区底色。半透明，让底下的 SystemBackdrop（Win11 Mica /
-    /// Win10 Acrylic）透出来——刷成不透明纯色会把 Acrylic 完全盖住，
-    /// 表现为「backdrop 没降级，只有纯色」。
-    /// alpha：深色 1/2（128）、浅色 1/5（51）。
-    /// </summary>
     private Windows.UI.Color ContentBackground() => WindowChromeLook.Content(_isDark);
 
-    /// <summary>不透明底色：给 WebView2 等自身不透明的容器用。</summary>
     private Windows.UI.Color OpaqueContentBackground() => WindowChromeLook.Opaque(_isDark);
 
-    /// <summary>标题栏 / 内容里的文字与图标色。</summary>
     private Windows.UI.Color TitleGlyphColor() => WindowChromeLook.Glyph(_isDark);
 
-    /// <summary>标题栏按钮的悬停 / 按下灰（深色下用亮一档的灰）。</summary>
     private Windows.UI.Color TitleHoverColor() => WindowChromeLook.Hover(_isDark);
 
     private Windows.UI.Color TitlePressedColor() => WindowChromeLook.Pressed(_isDark);
 
-    /// <summary>标题栏：应用图标 + 标题文字 + 最小化 / 最大化 / 关闭。</summary>
     private FrameworkElement BuildTitleBar()
     {
         var glyphColor = TitleGlyphColor();
         var whiteColor = Windows.UI.Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
         var hoverGray = TitleHoverColor();
-        // 透明态必须保留目标灰的 RGB，只把 A 归零。
         // 若用 FromArgb(0,0,0,0)，淡入时会从纯黑插值到灰，中途出现黑色杂色。
         var clearGray = Windows.UI.Color.FromArgb(0, hoverGray.R, hoverGray.G, hoverGray.B);
         var clearRed = Windows.UI.Color.FromArgb(0, 0xC4, 0x2B, 0x1C);
@@ -632,9 +515,7 @@ internal sealed class FormRenderer
         var pressedRed = Windows.UI.Color.FromArgb(255, 0xF1, 0x70, 0x7A);
 
         // ---- 左侧：返回按钮（可选） + 窗口图标 + 标题 + 输入框（可选） ----
-        //
         // 图标从 Win32 窗口属性里读（WM_GETICON / 类默认图标），不是写死的
-        // Segoe 字形——那样设了 icon= 也只在任务栏生效，标题栏一个样。
         // WindowIcon.LoadAsync 是异步的，先放占位字形，拿到图标再替换。
 
         // 返回按钮在图标**左边**。和最大化按钮一样，点击不自己改窗口，
@@ -652,7 +533,6 @@ internal sealed class FormRenderer
             () => ReturnButtonPressed?.Invoke());
         // 和右侧按钮同宽：返回按钮贴到标题栏最左边时，左右视觉重量对称。
         returnBox.Width = 46;
-        // 右边留 8px，和图标到标题文字的间距一致——
         // 不加的话按钮直接贴着图标，看着挤在一起。
         returnBox.Margin = new Thickness(0, 0, 8, 0);
         returnBox.DoubleTapped += (_, e) => e.Handled = true;
@@ -680,7 +560,6 @@ internal sealed class FormRenderer
 
         // 标题右边的输入框：放大镜字形浮在 TextBox 左侧内边距里。
         // 边框画在 Host 的 Border 上，TextBox 自己那圈边框去掉，
-        // 否则会叠成两条线、圆角也对不上。
         var inputBorder = new Border
         {
             CornerRadius = new CornerRadius(4),
@@ -714,12 +593,9 @@ internal sealed class FormRenderer
             VerticalContentAlignment = VerticalAlignment.Center,
 
             // 填满 inputHost：边框、TextBox、放大镜三层占据同一格，
-            // 不能让 TextBox 自己居中，否则它的可点区域比边框窄一圈。
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
         };
-        // 图标和普通控件一致：字形 / png / jpg / ico / bmp / svg 都能用。
-        // IconSourceElement 把 IconSource 变成可放进 Grid 的 UIElement。
         var inputIcon = new IconSourceElement
         {
             IconSource = CreateTitleInputIconSource(),
@@ -746,7 +622,6 @@ internal sealed class FormRenderer
         inputHost.Children.Add(inputBox);
         inputHost.Children.Add(inputIcon);
 
-        // 输入框里的点击/双击不能被标题栏抢去拖动或最大化
         inputHost.PointerPressed += (_, e) => e.Handled = true;
         inputHost.DoubleTapped += (_, e) => e.Handled = true;
 
@@ -782,7 +657,6 @@ internal sealed class FormRenderer
         left.Children.Add(_titleText);
         left.Children.Add(inputHost);
 
-        // 「...」按钮：紧贴输入框右侧，位于最小化/最大化/关闭之前。
         // 和返回按钮一样只发事件，菜单内容完全交给 Python。
         var moreGlyph = new FontIcon
         {
@@ -837,13 +711,10 @@ internal sealed class FormRenderer
             {
                 if (_maximizeRequestable)
                 {
-                    // 挂了 Python 回调：交给 Python 决定（它会调 maximize()/restore()）
                     MaximizeButtonPressed?.Invoke();
                 }
                 else if (!_embedded)
                 {
-                    // 真实窗口没挂回调：走系统原生最大化/还原，
-                    // 按钮不能因为没回调就点不动。子窗口语义不同（折叠/填满），
                     // 未挂回调时保持禁用。
                     ToggleMaximizeNative();
                 }
@@ -929,19 +800,16 @@ internal sealed class FormRenderer
 
         // ---- 拖动 ----
         // 手动指针驱动：系统移动循环要求调用时左键已按下，从 PointerPressed 里
-        // 喂进去时机总差一拍。捕获指针是为了拖出标题条后仍能继续收到移动事件。
         bar.PointerPressed += (_, e) =>
         {
             e.Handled = true;
 
             // 最大化状态下拖标题栏 = 先还原再拖，由 BeginDrag 负责
-            // （它还原后会把窗口挪到光标位置，避免拖动时跳一下）。
 
             _draggingTitleBar = true;
             bar.CapturePointer(e.Pointer);
 
             // 记下指针在标题栏里的位置。从最大化还原时，要把标题栏上
-            // 「按下的那个点」对回鼠标底下，所以这个坐标得留一份。
             var point = e.GetCurrentPoint(bar).Position;
             EmbeddedWindow.BeginDrag(_window, point.X, point.Y);
         };
@@ -969,7 +837,6 @@ internal sealed class FormRenderer
             EmbeddedWindow.EndDrag(_window);
         };
 
-        // 双击标题栏 = 最大化 / 还原，和系统标题栏一致
         bar.DoubleTapped += (_, e) =>
         {
             e.Handled = true;
@@ -980,24 +847,17 @@ internal sealed class FormRenderer
             }
             else if (!_embedded)
             {
-                // 同按钮：真实窗口未挂回调也走原生切换
                 ToggleMaximizeNative();
             }
         };
 
         _titleBarBorder = bar;
 
-        // 标题栏刚建好，把 render 之前收到的开关补上
         ApplyTitleBarOptions();
 
         return bar;
     }
 
-    /// <summary>
-    /// <summary>
-    /// 弹出标题栏「...」菜单。菜单定义来自 window.moreMenu，每次点击重建，
-    /// 这样运行期 configure(moreMenu=...) 立刻生效，不需要维护缓存失效。
-    /// </summary>
     private void ShowMoreMenu(FrameworkElement anchor)
     {
         if (_moreMenu is not { Count: > 0 })
@@ -1007,7 +867,6 @@ internal sealed class FormRenderer
 
         var flyout = new MenuFlyout
         {
-            // 从按钮下方展开，并让菜单右缘对齐按钮右缘，避免越过窗口右边。
             Placement = FlyoutPlacementMode.BottomEdgeAlignedRight,
         };
         FillMoreMenu(flyout.Items, _moreMenu, new List<int>());
@@ -1092,10 +951,6 @@ internal sealed class FormRenderer
         _emit(_rootId!, "moreMenuClick", data, false);
     }
 
-    /// <summary>
-    /// 标题栏输入框的图标源：字形走 FontIconSource 并着色，图片走 IconResolver
-    /// （和 TabView 等控件同一套）；空串回到默认放大镜。
-    /// </summary>
     private IconSource? CreateTitleInputIconSource()
     {
         var icon = string.IsNullOrWhiteSpace(_textInputIcon) ? "\uE721" : _textInputIcon;
@@ -1108,11 +963,6 @@ internal sealed class FormRenderer
         return source;
     }
 
-    /// 按 window spec 显隐标题栏上的返回按钮和输入框。
-    ///
-    /// 两者始终建好，只切 Visibility——这样 configure() 改属性时不必重建
-    /// 标题栏（重建会打断拖动状态和输入框里的文字）。
-    /// </summary>
     private void ApplyTitleBarOptions()
     {
         var returnVisibility = _returnButton ? Visibility.Visible : Visibility.Collapsed;
@@ -1122,7 +972,6 @@ internal sealed class FormRenderer
         }
 
         // 返回按钮要贴到标题栏最左边——和右侧按钮组一样从边缘起算。
-        // 没有返回按钮时，图标仍然保留原来的 12px 缩进。
         if (_titleBarInner is not null)
         {
             _titleBarInner.Padding = new Thickness(_returnButton ? 0 : 12, 0, 0, 0);
@@ -1147,7 +996,6 @@ internal sealed class FormRenderer
             _titleInputIcon.IconSource = CreateTitleInputIconSource();
         }
 
-        // hideTitleBar：整条自绘标题栏收起（含三个窗口按钮和扩展部件），
         // 只留内容区。shell 第一行是 Auto，Collapsed 后自然塌成 0 高。
         var barVisibility = _hideTitleBar ? Visibility.Collapsed : Visibility.Visible;
         if (_titleBarBorder is not null && _titleBarBorder.Visibility != barVisibility)
@@ -1157,7 +1005,6 @@ internal sealed class FormRenderer
 
         // 任一扩展部件打开，标题栏从 32 加高到 46：
         // 返回按钮和输入框都比 32 高，挤在默认高度里会顶到上下边缘。
-        // 按钮、标题栏本体一起改，否则按钮会浮在加高后的空白里。
         var height = TitleBarHeight;
         if (_titleBarBorder is not null)
         {
@@ -1174,7 +1021,6 @@ internal sealed class FormRenderer
         }
 
         // 子窗口的拖动禁区按父窗口标题栏高度算，得跟着一起更新，
-        // 否则加高后子窗口还能被拖到标题栏的按钮上。
         var hwnd = WindowNative.GetWindowHandle(_window);
         if (hwnd != IntPtr.Zero)
         {
@@ -1182,7 +1028,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>把标题栏输入框里的文本发回 Python。</summary>
     private void EmitTitleInput(string name)
     {
         if (_rootId is null)
@@ -1194,7 +1039,6 @@ internal sealed class FormRenderer
         _emit(_rootId, name, data, false);
     }
 
-    /// <summary>标题栏上的普通按钮（最小化 / 最大化同款）：透明底，悬停浅灰。</summary>
     private Border CreateBarButton(
         FontIcon glyph,
         Windows.UI.Color clear,
@@ -1228,12 +1072,6 @@ internal sealed class FormRenderer
         return box;
     }
 
-    /// <summary>
-    /// 设置最大化按钮是否走 Python 回调。
-    ///
-    /// 真实窗口（顶层）永远可点：挂了回调交给 Python，没挂就走系统原生
-    /// 最大化/还原。嵌入子窗口语义不同（折叠/填满），未挂回调时保持禁用。
-    /// </summary>
     public void SetMaximizeRequestable(bool requestable)
     {
         _maximizeRequestable = requestable;
@@ -1248,7 +1086,6 @@ internal sealed class FormRenderer
         _maximizeBox.IsHitTestVisible = usable;
     }
 
-    /// <summary>系统原生最大化 / 还原切换（真实窗口未挂 Python 回调时走这条）。</summary>
     private void ToggleMaximizeNative()
     {
         if (_embedded || _window.AppWindow?.Presenter is not OverlappedPresenter presenter)
@@ -1267,7 +1104,6 @@ internal sealed class FormRenderer
         // 图标在 appWindow.Changed 回调里的 UpdateChrome 统一更新。
     }
 
-    /// <summary>最大化 / 还原状态变化时切图标。</summary>
     public void SetMaximizedVisual(bool maximized)
     {
         if (_maximizeGlyph is not null)
@@ -1276,7 +1112,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>标题文字联动，供 configure(title=...) 之后调用。</summary>
     public void SetTitleVisual(string title)
     {
         if (_titleText is not null)
@@ -1285,27 +1120,8 @@ internal sealed class FormRenderer
         }
     }
 
-
-    /// <summary>
-    /// 每个 brush 复用一个 Storyboard。
-    ///
-    /// 为什么要复用而不是每次新建：
-    /// 1. 新建的 Storyboard 只放在局部变量里，方法返回就可能被 GC 回收，
-    ///    动画停在半路——看起来就是"淡到一半不动"；
-    /// 2. 同一属性上跑着两条 Storyboard 会互相抢写，快速进出时颜色会抖。
-    /// 复用一个、每次 Stop 后重设 From/To 再 Begin，两个问题一起没了。
-    /// </summary>
     private static readonly Dictionary<SolidColorBrush, Storyboard> BrushAnimations = new();
 
-    /// <summary>
-    /// 把 brush 的颜色补间到目标色（默认 200ms，对齐系统标题栏按钮的过渡感）。
-    ///
-    /// 必须开 <c>EnableDependentAnimation</c>：ColorAnimation 走 UI 线程逐帧计算，
-    /// 不开这个开关 WinUI 会静默忽略整条动画——看起来像"没生效"，实际上是被拦掉了。
-    ///
-    /// <c>From</c> 取 brush 当前颜色：动画没播完就再次触发（悬停没结束就移出），
-    /// 会从"此刻屏幕上的颜色"接着补间，而不是跳回起点。
-    /// </summary>
     private static void FadeBrush(SolidColorBrush brush, Windows.UI.Color to, int milliseconds = 200)
     {
         if (!BrushAnimations.TryGetValue(brush, out var storyboard))
@@ -1329,25 +1145,12 @@ internal sealed class FormRenderer
         storyboard.Begin();
     }
 
-    /// <summary>
-    /// 关闭淡出用的 Storyboard 必须存实例字段：局部变量在方法返回后可能被 GC 回收，
-    /// 动画停在半路甚至根本不播——表现就是「淡出动画消失」。
-    /// </summary>
     private Storyboard? _closeFadeStoryboard;
 
-    /// <summary>窗口关闭前的淡出时长。</summary>
     private const int CloseFadeMilliseconds = 100;
 
-    /// <summary>关闭时窗口缩小到的比例。</summary>
     private const double CloseFadeScale = 0.9;
 
-    /// <summary>
-    /// 让整扇窗口的 XAML 内容一边缩小一边淡出，结束后回调。
-    ///
-    /// 动画的是外壳根容器的 RenderTransform 和 Opacity——不是改窗口透明度，
-    /// 也不是 ShowWindow：内容先缩到 90% 并淡到全透明，100ms 后再真正 Close，
-    /// 用户看到的是平滑消失而不是一瞬间没了。
-    /// </summary>
     public void FadeOut(Action onDone)
     {
         var root = _outerFrame;
@@ -1357,7 +1160,6 @@ internal sealed class FormRenderer
             return;
         }
 
-        // 缩放以窗口中心为锚点；从当前值起动画，避免已有变换时跳一下。
         root.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         var scale = root.RenderTransform as ScaleTransform;
         if (scale is null)
@@ -1366,8 +1168,6 @@ internal sealed class FormRenderer
             root.RenderTransform = scale;
         }
 
-        // 用 XAML Storyboard（Opacity + ScaleX + ScaleY），和 FadeBrush 同一套路子：
-        // Composition 的 CreateScalarAnimation 在这版 WinAppSDK 元数据里不可用。
         var duration = new Duration(TimeSpan.FromMilliseconds(CloseFadeMilliseconds));
         var opacity = new DoubleAnimation
         {
@@ -1401,7 +1201,7 @@ internal sealed class FormRenderer
 
         _closeFadeStoryboard?.Stop();
         var storyboard = new Storyboard { Children = { opacity, scaleX, scaleY } };
-        _closeFadeStoryboard = storyboard; // 持有引用，防止动画期间被 GC 回收
+        _closeFadeStoryboard = storyboard;
         storyboard.Completed += (_, _) => onDone();
         storyboard.Begin();
     }
@@ -1418,16 +1218,9 @@ internal sealed class FormRenderer
         _relativeRefs.Clear();
         _warnedRelativeRefs.Clear();
 
-        // 刻意不清空 Content：旧内容（加载圈，或上一版界面）留到新树建好再整体替换。
         // 提前清空的话，建树那几百毫秒里窗口会是一片空白，比割裂感更难受。
     }
 
-    /// <summary>
-    /// render 失败时把加载圈换成错误提示。
-    ///
-    /// 只处理「表单本身有问题」这类失败（根节点缺失、根节点有父节点）。
-    /// 协议层的致命错误会直接关掉宿主，那时窗口已经不在了，轮不到这里。
-    /// </summary>
     private void ShowErrorView(string detail)
     {
         try
@@ -1458,7 +1251,6 @@ internal sealed class FormRenderer
 
             if (!string.IsNullOrWhiteSpace(detail))
             {
-                // 窗口此刻还是加载态那个小尺寸，所以细节文字要限宽换行
                 stack.Children.Add(new TextBlock
                 {
                     Text = detail,
@@ -1473,7 +1265,6 @@ internal sealed class FormRenderer
 
             _window.Content = stack;
 
-            // 标题也一起改，否则标题栏还挂着「正在加载」，和内容自相矛盾
             _window.Title = "加载失败";
 
             HostLog.Write("[render] error view shown: " + detail);
@@ -1484,9 +1275,7 @@ internal sealed class FormRenderer
         }
     }
 
-    // ==================================================================
     // 增量补丁
-    // ==================================================================
 
     public void Apply(PatchMessage message)
     {
@@ -1519,7 +1308,6 @@ internal sealed class FormRenderer
             }
         }
 
-        // 新增节点或改了引用属性后，补解析之前悬空的 RelativePanel 引用
         ResolveRelativeRefs();
     }
 
@@ -1600,11 +1388,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>
-    /// 把一个模板展开成真实节点树，挂到 parent 下。复用 render/insert 的建节点管线
-    /// （NodeFactory → 属性 → 父子 → 事件），保证模板实例和普通控件行为一致。
-    /// 返回 false 时 error 带原因；调用方负责回 templateInstanceResult。
-    /// </summary>
     public bool InstantiateTemplate(
         Protocol.TemplateInstanceMessage message, out string? error)
     {
@@ -1637,8 +1420,6 @@ internal sealed class FormRenderer
             return false;
         }
 
-        // 模板 root 是列表里 children 不引用任何其它节点的那一个（Python 侧保证唯一）。
-        // 通过「谁不作为别人的 child」反推，避免依赖列表顺序。
         var childIds = new HashSet<string>(
             specs.Where(s => s.Children is not null).SelectMany(s => s.Children!),
             StringComparer.Ordinal);
@@ -1650,7 +1431,6 @@ internal sealed class FormRenderer
         }
         var rootId = roots[0].Id;
 
-        // 预检：id 不能和现有节点冲突，避免建到一半失败留下半棵树
         foreach (var spec in specs)
         {
             if (_nodes.ContainsKey(spec.Id))
@@ -1731,7 +1511,6 @@ internal sealed class FormRenderer
         }
         _parentOf[rootId] = message.Parent;
 
-        // 第五步：挂事件（最后，避免组装中间状态触发回调）
         foreach (var spec in specs)
         {
             if (spec.Events is { Count: > 0 })
@@ -1784,7 +1563,6 @@ internal sealed class FormRenderer
             _relativeRefs.Remove(id);
         }
 
-        // 如果有别的节点引用了被删掉的节点，清掉悬空记录，避免重建后误挂到新节点上
         foreach (var refs in _relativeRefs.Values)
         {
             foreach (var key in refs.Where(kv => doomed.Contains(kv.Value))
@@ -1846,17 +1624,9 @@ internal sealed class FormRenderer
         _parentOf[op.Id] = op.Parent;
     }
 
-    /// <summary>
-    /// 找到节点真正能挂子元素的地方。
-    ///
-    /// 普通容器本身就是 Panel；Scroll 节点是 ScrollViewer，它没有 Children，
-    /// 真正装内容的是里面那层 StackPanel。把差异收在这里，
-    /// 建树、插入、移动三条路径就不用各自判断一次。
-    /// </summary>
     private static Panel? ChildHostOf(FrameworkElement element)
     {
         // WebView2 缺运行时的降级占位也是 Border，但它的 Child 是提示文字，
-        // 不能让子节点把「加载失败」冲掉。
         if (element.Tag is "webview2-fallback")
         {
             return null;
@@ -1881,20 +1651,9 @@ internal sealed class FormRenderer
         };
     }
 
-    /// <summary>能不能挂子节点。TabView 的子节点是标签，不是 Panel.Children。</summary>
     private static bool CanHaveChildren(FrameworkElement element) =>
         element is TabView || ChildHostOf(element) is not null;
 
-    /// <summary>
-    /// 统一挂载入口：建树、insert、move 三条路径共用。
-    ///
-    /// TabView 的两类子元素都是 TabViewItem：
-    /// - PinnedTab 插到「固定标签块」的末尾，永远排在普通标签前面；
-    /// - TabPage 追加到 TabItems 末尾，受 WinUI 内置拖动重排 / 关闭机制管理。
-    ///
-    /// 两类标签都忽略协议里的 index：标签条的真实顺序由用户拖动决定，
-    /// 用 Python 侧 children 的下标去硬插反而会错位。
-    /// </summary>
     private static bool AttachChild(FrameworkElement parent, FrameworkElement child, int index)
     {
         if (parent is TabView tabs)
@@ -1903,7 +1662,6 @@ internal sealed class FormRenderer
             {
                 if (ExtendedControls.IsPinnedTab(tab))
                 {
-                    // 固定标签块内部保持添加顺序，整块永远在普通标签之前
                     var insertAt = 0;
                     while (insertAt < tabs.TabItems.Count
                            && ExtendedControls.IsPinnedTab(tabs.TabItems[insertAt]))
@@ -1934,13 +1692,6 @@ internal sealed class FormRenderer
         return true;
     }
 
-    /// <summary>
-    /// 收集某个节点及其全部子孙的 id。删除时要一起清出节点表。
-    ///
-    /// 旧实现每出队一个节点就遍历整个 _parentOf，还用 List.Contains 判重，
-    /// 删一棵 N 个节点的子树是 O(N²·M)；examples/03_live.py 里逐行 destroy()
-    /// 会把这个成本放大成明显的卡顿。先一次性建邻接表再 BFS，整体 O(N+M)。
-    /// </summary>
     private List<string> CollectSubtree(string rootId)
     {
         var childrenOf = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -1980,11 +1731,6 @@ internal sealed class FormRenderer
         return result;
     }
 
-    /// <summary>
-    /// 供 MicroRuntime 的 set 指令使用：走和普通 patch 完全相同的属性应用链
-    /// （含回声抑制），但不需要组装一条 patch 消息。
-    /// micro 是显式写入，不和样式表再合并。
-    /// </summary>
     public void ApplyMicroProps(string nodeId, JsonObject props)
     {
         if (!_nodes.TryGetValue(nodeId, out var element))
@@ -1995,7 +1741,6 @@ internal sealed class FormRenderer
         ApplyPropsSuppressed(nodeId, element, props);
     }
 
-    /// <summary>样式表热更新：重算所有节点的样式，并清掉旧规则留下的属性。</summary>
     public void RefreshStyles()
     {
         foreach (var id in _nodes.Keys.ToList())
@@ -2004,7 +1749,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>某个节点状态变化后只重刷它自己，避免整棵树抖动。</summary>
     private void RefreshNodeStyle(string nodeId)
     {
         if (!_nodes.TryGetValue(nodeId, out var element)
@@ -2014,8 +1758,6 @@ internal sealed class FormRenderer
         }
 
         // hover / focus 变化只该重算样式。
-        // 不能走 ApplyEffectivePropsSuppressed：那里会把 spec.Props 整批重放，
-        // 于是 items 被重建、selectedIndex 被打回初始值、autoCollapse 被重新
         // Attach 拉回，指针/focus 再触发一轮，侧栏就抽搐。
         var styleProps = ComputeStyleProps(nodeId);
         var previous = _lastStyleProps.TryGetValue(nodeId, out var old) ? old : null;
@@ -2037,9 +1779,6 @@ internal sealed class FormRenderer
         _lastStyleProps[nodeId] = styleProps;
     }
 
-    /// <summary>
-    /// 应用显式属性 + C# 样式引擎算出来的默认值。显式属性后写，天然覆盖样式。
-    /// </summary>
     private void ApplyEffectivePropsSuppressed(
         string nodeId,
         FrameworkElement element,
@@ -2119,11 +1858,6 @@ internal sealed class FormRenderer
         _lastStyleProps[nodeId] = styleProps;
     }
 
-    /// <summary>
-    /// 把待解析的 RelativePanel 引用型附加属性落到真实元素上。
-    /// 在 render / patch / 模板实例化的整棵树组装完成后调用；解析成功的条目会移除，
-    /// 目标尚不存在的留到后续 patch 补上（告警去重，不刷屏）。
-    /// </summary>
     private void ResolveRelativeRefs()
     {
         if (_relativeRefs.Count == 0)
@@ -2216,10 +1950,6 @@ internal sealed class FormRenderer
         return chain;
     }
 
-    /// <summary>
-    /// 首帧属性应用发生在父子挂载之前，_parentOf 还没填；这时从 NodeSpec.Children 反查。
-    /// 挂载之后优先用 _parentOf，避免跨树重复 id 时误判。
-    /// </summary>
     private string? FindProtocolParent(string nodeId)
     {
         if (_parentOf.TryGetValue(nodeId, out var parent))
@@ -2395,7 +2125,6 @@ internal sealed class FormRenderer
         RefreshNodeStyle(nodeId);
     }
 
-    /// <summary>应用属性，期间把元素标记为「程序在改」，压住回声事件。</summary>
     private void ApplyPropsSuppressed(string nodeId, FrameworkElement element, JsonObject? props)
     {
         _bridge.BeginSuppress(element);
@@ -2409,10 +2138,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>
-    /// 分发事件名：根节点上的窗口级事件挂到 Window 上，其余挂到元素本身。
-    /// Python 侧统一用 <c>win.bind("closing", ...)</c>，不需要知道宿主把处理器挂在哪。
-    /// </summary>
     private void BindEvents(string nodeId, FrameworkElement element, IEnumerable<string> names)
     {
         List<string>? windowEvents = null;
@@ -2445,19 +2170,8 @@ internal sealed class FormRenderer
         }
     }
 
-    // ==================================================================
     // 窗口
-    // ==================================================================
 
-    /// <summary>
-    /// true 表示这扇窗已经被嵌成父窗口的 WS_CHILD 子窗口，
-    /// 几何由 EmbeddedWindow 用 SetWindowPos 管，渲染层不能再 Resize 或动 presenter。
-    /// </summary>
-    /// <summary>
-    /// 嵌入的子窗口（WS_CHILD）。
-    ///
-    /// 子窗口不需要外围那圈透明边：它没有 DWM 那一套，边框留着只是白占地方。
-    /// </summary>
     public bool Embedded
     {
         get => _embedded;
@@ -2469,18 +2183,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>
-    /// 窗口外壳自绘的底色。
-    ///
-    /// 子窗口也**要**有不透明的底色：它下面就是父窗口的内容，完全透明的话
-    /// 父窗口的文字会直接透上来（子窗口是 WS_CHILD，永远画在父窗口之上，
-    /// 透明处照样能看见下层）。
-    ///
-    /// 之前那块「矩形白边」不是这里来的，是 **Window 根 Visual** 自带的默认
-    /// 底色——根 Visual 是矩形，不管里面的内容怎么裁都会露出来。
-    /// 那个由 TransparentBackdrop 负责置透明，这里这层照旧自绘圆角白底，
-    /// 两者不冲突：根 Visual 透明（矩形白边没了）+ 这层圆角白底（挡住下层文字）。
-    /// </summary>
     private void UpdateInnerBackground()
     {
         if (_innerFrame is null)
@@ -2491,120 +2193,76 @@ internal sealed class FormRenderer
         _innerFrame.Background = new SolidColorBrush(ContentBackground());
     }
 
-    /// <summary>嵌入子窗口的自绘标题栏点了关闭，由 Session 决定是发事件还是直接关。</summary>
     public Action? CloseButtonPressed { get; set; }
 
-    /// <summary>嵌入子窗口的自绘标题栏点了最小化（折叠到父窗口左下角）。</summary>
     public Action? MinimizeButtonPressed { get; set; }
 
-    /// <summary>标题栏的最大化 / 还原按钮，双击标题栏也走这里。</summary>
     public Action? MaximizeButtonPressed { get; set; }
 
-    /// <summary>标题栏应用图标左边的返回按钮，点了发 returnRequested 给 Python。</summary>
     public Action? ReturnButtonPressed { get; set; }
 
-    /// <summary>标题栏输入框右边、操作按钮左边的「...」按钮。</summary>
     public Action? MoreButtonPressed { get; set; }
 
-    /// <summary>
-    /// 嵌入子窗口当前是否折叠。标题栏的最小化按钮图标据此切换：
-    /// 折叠后变成「还原」，展开时是「最小化」。
-    /// </summary>
     public bool EmbeddedCollapsed { get; set; }
 
-    /// <summary>标题栏上那个会变的图标（最小化 / 还原二合一）。</summary>
     private FontIcon? _minimizeGlyph;
 
-    /// <summary>最大化 / 还原二合一的图标。</summary>
     private FontIcon? _maximizeGlyph;
 
-    /// <summary>标题栏上的标题文字，跟随 Window.Title 更新。</summary>
     private TextBlock? _titleText;
 
-    /// <summary>系统主题监听，跟随系统模式时重刷自绘外壳。</summary>
     private Windows.UI.ViewManagement.UISettings? _uiSettings;
 
-    /// <summary>窗口外壳：第一行标题栏，第二行内容。只建一次，之后只换内容区。</summary>
     private Grid? _shell;
 
-    /// <summary>内容区的宿主。控件树替换的是它，标题栏不受影响。</summary>
     private Grid? _contentHost;
 
-    /// <summary>圆角几何，尺寸变化时同步（Composition 裁剪带抗锯齿）。</summary>
-
-    /// <summary>外围透明边那一层。</summary>
     private Border? _outerFrame;
 
-    /// <summary>真正画内容的容器（白底 + 圆角 + 外框线）。</summary>
     private Border? _innerFrame;
 
-    /// <summary>自绘标题栏。最大化时要取消它的上两角圆角。</summary>
     private Border? _titleBarBorder;
 
-    /// <summary>隐藏整个自绘标题栏（只留内容区）。</summary>
     private bool _hideTitleBar;
 
-    /// <summary>标题栏上的窗口图标。</summary>
     private Microsoft.UI.Xaml.Controls.Image? _titleIcon;
 
-    /// <summary>标题栏上的最大化按钮（可能要禁用）。</summary>
     private Border? _maximizeBox;
 
-    /// <summary>标题栏上的最小化按钮。</summary>
     private Border? _minimizeBox;
 
-    /// <summary>标题栏上的关闭按钮。</summary>
     private Border? _closeBox;
 
-    /// <summary>应用图标左边的返回按钮。</summary>
     private Border? _returnBox;
 
-    /// <summary>输入框右边、操作按钮左边的「...」按钮。</summary>
     private Border? _moreBox;
 
-    /// <summary>标题栏里装左侧部件与右侧按钮的网格：左边距随返回按钮显隐变化。</summary>
     private Grid? _titleBarInner;
 
-    /// <summary>标题右边的带图标输入框（整个格子，控制显隐）。</summary>
     private Grid? _titleInputHost;
 
-    /// <summary>标题栏输入框本体，供运行期读写文本。</summary>
     private TextBox? _titleInput;
 
-    /// <summary>标题栏输入框左侧图标，供运行期换图标。</summary>
     private IconSourceElement? _titleInputIcon;
 
-    /// <summary>标题栏是否显示返回按钮。</summary>
     private bool _returnButton;
 
-    /// <summary>标题栏是否显示输入框。</summary>
     private bool _textInputBox;
 
-    /// <summary>标题栏是否显示「...」按钮。</summary>
     private bool _moreButton;
 
-    /// <summary>「...」按钮的悬浮菜单定义，可嵌套 children。</summary>
     private JsonArray? _moreMenu;
 
-    /// <summary>标题栏输入框左侧图标；缺省用放大镜。字形或图片文件路径。</summary>
     private string _textInputIcon = "\uE721";
 
-    /// <summary>已经应用到图标元素上的值，避免每次 ApplyTitleBarOptions 都重建。</summary>
     private string _appliedInputIcon = "\uE721";
 
-    /// <summary>
-    /// 最大化是否交给 Python 回调处理。
-    ///
-    /// 没挂回调时按钮是禁用的——宿主不自己决定要不要最大化。
-    /// </summary>
     private bool _maximizeRequestable;
 
     private bool _embedded;
 
-    /// <summary>标题栏是否正在被拖动（指针事件驱动，不用系统移动循环）。</summary>
     private bool _draggingTitleBar;
 
-    /// <summary>切换最小化按钮的图标外观。</summary>
     public void SetCollapsedVisual(bool collapsed)
     {
         EmbeddedCollapsed = collapsed;
@@ -2656,10 +2314,6 @@ internal sealed class FormRenderer
         ApplyWindowSpec(spec, contentReady: true);
     }
 
-    /// <param name="contentReady">
-    /// 为 true 表示窗口里已经有内容，可以就地调整「要不要滚动」。
-    /// 首次 render 传 false——那时新树还没挂上去，包旧内容纯属白做。
-    /// </param>
     private void ApplyWindowSpec(WindowSpec spec, bool contentReady = false)
     {
         try
@@ -2721,7 +2375,6 @@ internal sealed class FormRenderer
             if (Embedded)
             {
                 // 子窗口的尺寸/位置/presenter 全归 EmbeddedWindow 管。
-                // 这里只要碰 AppWindow.Resize，刚 SetWindowPos 摆好的几何就被打回默认值。
                 if (spec.Theme is { Length: > 0 } embeddedTheme)
                 {
                     _pendingTheme = embeddedTheme;
@@ -2755,7 +2408,6 @@ internal sealed class FormRenderer
             if (appWindow.Presenter is OverlappedPresenter presenter)
             {
                 // 走到这里说明内容已经渲染成功，先把加载态收走的窗口能力还给用户，
-                // 再用协议里的显式值覆盖。顺序反了的话上一步会把这里的设置抹掉。
                 presenter.IsMinimizable = true;
                 presenter.IsMaximizable = true;
                 presenter.IsResizable = true;
@@ -2834,7 +2486,6 @@ internal sealed class FormRenderer
             }
 
             // 没显式传 backdrop 时也要设背景：ResolveBackdrop(null) 会按
-            // 系统能力给默认值（Win11 Mica / Win10 Acrylic）。以前只有显式
             // 传了才设，导致 Win10 上默认窗口是纯色而非 Acrylic。
             var backdrop = spec.Backdrop;
             HostLog.Write($"[window] applying backdrop \"{backdrop ?? "(default)"}\"");
@@ -2852,14 +2503,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>
-    /// 把根节点包进 ScrollViewer。
-    ///
-    /// 几个参数刻意不取默认值：
-    /// - 关掉横向滚动：界面是纵向流式布局，横向滚动只会带来误触
-    /// - HorizontalContentAlignment 改成 Stretch：ScrollViewer 默认是 Left，
-    ///   会让原本撑满宽度的子元素突然缩到内容宽度，看起来像布局坏了
-    /// </summary>
     private static ScrollViewer WrapForScroll(FrameworkElement root) => new()
     {
         Content = root,
@@ -2870,7 +2513,6 @@ internal sealed class FormRenderer
         VerticalContentAlignment = VerticalAlignment.Top,
     };
 
-    /// <summary>运行中切换整窗滚动。只在窗口补丁路径调用。</summary>
     private void ApplyScrollMode(bool enabled)
     {
         if (_rootId is not { } id || !_nodes.TryGetValue(id, out var root))
@@ -2887,7 +2529,6 @@ internal sealed class FormRenderer
 
         if (enabled && current is not ScrollViewer)
         {
-            // 必须先摘下来：同一个控件挂在两个父容器上，WinUI 会直接杀进程
             _contentHost.Children.Clear();
             _contentHost.Children.Add(WrapForScroll(root));
             HostLog.Write("[window] scroll on");
@@ -2901,10 +2542,6 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>
-    /// 设置窗口图标。只接受磁盘上的绝对/相对路径，且文件必须存在——
-    /// AppWindow.SetIcon 对不存在的路径是静默忽略，不返回错误，很难排查。
-    /// </summary>
     private void ApplyWindowIcon(AppWindow appWindow, string? iconPath)
     {
         if (string.IsNullOrWhiteSpace(iconPath))
@@ -2959,18 +2596,11 @@ internal sealed class FormRenderer
         }
 
         // WebView2 的内容默认是白底，深色主题下要显式设背景色，
-        // 否则页面加载前/透明页会是一块刺眼的白。
         ApplyThemeToWebViews();
     }
 
-    /// <summary>
-    /// 系统深浅色切换：XAML 控件树（ElementTheme.Default）会自动跟随，但自绘标题栏
-    /// 和外框底色是在建窗口时按 _isDark 写死的，不跟着变——结果就是白底白字或黑底黑字。
-    /// 只在「跟随系统」模式（未显式 configure(theme=)）下重刷外壳。
-    /// </summary>
     private void OnSystemThemeChanged(Windows.UI.ViewManagement.UISettings sender, object args)
     {
-        // UISettings.ColorValuesChanged 可能从非 UI 线程触发，切回 UI 线程
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         if (dispatcher is null)
         {
@@ -2979,11 +2609,6 @@ internal sealed class FormRenderer
         dispatcher.TryEnqueue(RefreshForSystemTheme);
     }
 
-    /// <summary>
-    /// 检查系统主题是否与外壳当前主题一致，不一致就重刷外壳。
-    /// 由 ColorValuesChanged 和窗口 Activated 两条路径调用——后者是兜底：
-    /// unpackaged 下 ColorValuesChanged 不一定可靠，切回窗口时至少能校正。
-    /// </summary>
     private void RefreshForSystemTheme()
     {
         if (!string.IsNullOrEmpty(_pendingTheme))
@@ -3015,7 +2640,6 @@ internal sealed class FormRenderer
         }
         _shell.Children.Insert(0, newBar);
         ApplyTitleBarOptions();
-        // 新标题栏的 _titleIcon 是空的 Image，异步重新加载窗口图标，否则图标消失
         _ = RefreshTitleIconAsync();
 
         // 内容区底色 + 外框线
@@ -3033,7 +2657,6 @@ internal sealed class FormRenderer
         HostLog.Write($"[theme] 跟随系统切换 -> {(_isDark ? "dark" : "light")}");
     }
 
-    /// <summary>把当前主题的背景色应用到内容树里的所有 WebView2。</summary>
     private void ApplyThemeToWebViews()
     {
         if (_contentHost is null)
@@ -3067,12 +2690,8 @@ internal sealed class FormRenderer
         }
     }
 
-    /// <summary>已应用的 backdrop 类型。patch 改标题栏等属性时会重新走
-    /// ApplyWindowSpec → ApplyBackdrop，若效果没变就跳过重设——
-    /// 重新给 SystemBackdrop 赋值会让 Acrylic/Mica 重建，表现为「模糊闪一下」。</summary>
     private string? _appliedBackdrop;
 
-    /// <summary>最近一次请求的 backdrop 原文（系统主题切换时要按它重建）。</summary>
     private string? _backdropRequested;
 
     private void ApplyBackdrop(string requested)
@@ -3082,7 +2701,6 @@ internal sealed class FormRenderer
         // 先把请求解析成这台机器真能做的效果，Win10 上 Mica 会被降级成 Acrylic
         var kind = Capabilities.ResolveBackdrop(requested);
 
-        // 效果没变就不重建，避免重绘标题栏/改其他窗口属性时模糊丢失闪一下
         if (_appliedBackdrop == kind) return;
 
         try
@@ -3115,10 +2733,6 @@ internal sealed class FormRenderer
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
 
-    /// <summary>
-    /// 协议里的尺寸是逻辑像素（DIP），而 AppWindow 用的是物理像素，
-    /// 中间差一个显示器缩放系数。125% 缩放下不换算窗口会小一圈。
-    /// </summary>
     private double GetDpiScale()
     {
         try

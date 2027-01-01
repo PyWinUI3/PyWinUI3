@@ -22,9 +22,6 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-# Windows runner 的控制台默认编码是 cp1252，check() 里的中文标签会直接
-# UnicodeEncodeError 把冒烟脚本打断（Linux/macOS 是 UTF-8 所以本地不暴露）。
-# 强制把 stdout/stderr 换成 UTF-8，保证冒烟在 CI 的 windows-latest 上能跑完。
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8")
 if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
@@ -32,7 +29,6 @@ if sys.stderr.encoding and sys.stderr.encoding.lower() != "utf-8":
 
 HOST_EXE = "UniieWinUI3.Host.exe"
 PROTOCOL_VERSION = 1
-
 
 def default_exe() -> Path:
     root = Path(__file__).resolve().parents[1]
@@ -45,7 +41,6 @@ def default_exe() -> Path:
         raise SystemExit(f"找不到 {HOST_EXE}，先 dotnet build")
     return candidates[0]
 
-
 class Host:
     def __init__(self, exe: Path):
         self.exe = exe
@@ -55,7 +50,7 @@ class Host:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             bufsize=0,
-            creationflags=0x08000000,  # CREATE_NO_WINDOW
+            creationflags=0x08000000, # CREATE_NO_WINDOW
         )
         self._queue: queue.Queue[str | None] = queue.Queue()
         threading.Thread(target=self._read_loop, daemon=True).start()
@@ -110,7 +105,6 @@ class Host:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
 
-
 def list_windows(pid: int) -> list[tuple[int, bool, str, int, int]]:
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
@@ -133,7 +127,6 @@ def list_windows(pid: int) -> list[tuple[int, bool, str, int, int]]:
 
     user32.EnumWindows(enum_proc(callback), 0)
     return [w for w in found if w[1]]
-
 
 def build_nodes() -> tuple[str, list[dict]]:
     """一张覆盖主要控件的测试表单。"""
@@ -179,9 +172,7 @@ def build_nodes() -> tuple[str, list[dict]]:
     ]
     return "n0", nodes
 
-
 _QUERY_SEQ = iter(range(1, 100_000))
-
 
 def query_value(host: "Host", node: str, key: str) -> dict:
     """发一条 query 并等到对应的 result。
@@ -195,7 +186,6 @@ def query_value(host: "Host", node: str, key: str) -> dict:
         message = host.recv(timeout=8)
         if message.get("t") == "result" and message.get("id") == request_id:
             return message
-
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -286,11 +276,9 @@ def main() -> int:
         ct = query_value(host, "n9", "controlType")
         check("VMPlace 建成 VmPlacePanel", ct.get("value") == "VmPlacePanel", str(ct.get("value")))
         b0 = query_value(host, "n10", "bounds").get("value") or {}
-        # n10 初始 x=40,y=30（相对 vm_place 左上角），容器在 n0 里还带 padding
         check("place 绝对坐标已布局",
               isinstance(b0.get("x"), (int, float)) and isinstance(b0.get("y"), (int, float)),
               str(b0))
-        # patch 改成居中（relx/rely + anchor），坐标必须变化——证明 C# 端重算了
         host.send({
             "op": "patch", "rev": 4,
             "ops": [{
@@ -373,7 +361,6 @@ def main() -> int:
         check("模板展开子节点存在且属性覆盖生效",
               tpl_text.get("value") == "模板实例化成功", str(tpl_text))
 
-        # --- 保持窗口以便外部截图 ---
         if args.hold > 0:
             print(f"\n[5] 保持窗口 {args.hold:.0f} 秒供截图…")
             time.sleep(args.hold)
@@ -397,7 +384,6 @@ def main() -> int:
 
     print("ALL PASSED")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

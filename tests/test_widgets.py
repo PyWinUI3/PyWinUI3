@@ -12,9 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python"))
 
-import uniiewinui3 as ui  # noqa: E402
-from uniiewinui3.event import Event  # noqa: E402
-
+import uniiewinui3 as ui # noqa: E402
+from uniiewinui3.event import Event # noqa: E402
 
 class FakeHost:
     """只记录发出的消息，不启动进程。"""
@@ -25,19 +24,17 @@ class FakeHost:
     def send(self, message: dict) -> None:
         self.sent.append(message)
 
-
 class WidgetTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self.app = ui.App()
         self.host = FakeHost()
-        self.app._host = self.host  # type: ignore[assignment]
+        self.app._host = self.host # type: ignore[assignment]
         self.app._rendered = True
         self.win = ui.Window(self.app, title="test", width=400, height=300)
 
     def tearDown(self) -> None:
         self.app._host = None
         self.app._timers.clear()
-
 
 class TestAfterCancel(WidgetTestCase):
     def test_after_returns_token_and_runs(self):
@@ -57,7 +54,7 @@ class TestAfterCancel(WidgetTestCase):
         self.assertEqual(hits, [])
 
     def test_cancel_unknown_token_is_silent(self):
-        self.app.after_cancel("nope")  # 不应抛异常
+        self.app.after_cancel("nope") # 不应抛异常
 
     def test_one_shot_only(self):
         hits: list[str] = []
@@ -78,7 +75,6 @@ class TestAfterCancel(WidgetTestCase):
         self.app._run_timers()
         self.assertEqual(hits, ["first", "second"])
 
-
 class TestAnimateWidth(WidgetTestCase):
     def test_new_animation_supersedes_old(self):
         label = ui.Label(self.win, "x", width=10)
@@ -98,7 +94,6 @@ class TestAnimateWidth(WidgetTestCase):
         for _ in range(10):
             self.app._run_timers()
         self.assertEqual(float(label.width), 50.0)
-
 
 class TestListBoxAutoCollapse(WidgetTestCase):
     """折叠逻辑在宿主侧，Python 只负责下发参数与转发命令。"""
@@ -179,9 +174,8 @@ class TestListBoxAutoCollapse(WidgetTestCase):
     def test_plain_listbox_has_no_auto_collapse(self):
         nav = ui.ListBox(self.win, ["a"])
         self.assertFalse(nav._props["autoCollapse"])
-        nav.set_open(True)  # 空操作
+        nav.set_open(True) # 空操作
         self.assertEqual(self.invokes(), [])
-
 
 class TestPatchGeneration(WidgetTestCase):
     def settle(self) -> None:
@@ -227,7 +221,7 @@ class TestPatchGeneration(WidgetTestCase):
     def test_same_frame_writes_merge_into_one_patch(self):
         label = ui.Label(self.win, "hi")
         self.settle()
-        label.text = "bye"          # 三次赋值落在同一个 16ms 窗口
+        label.text = "bye" # 三次赋值落在同一个 16ms 窗口
         label.font_size = 18
         label.text = "final"
         sent = self.flush()
@@ -239,7 +233,7 @@ class TestPatchGeneration(WidgetTestCase):
         label = ui.Label(self.win, "hi")
         self.settle()
         label.text = "before"
-        label.destroy()             # remove 会清空合并索引
+        label.destroy() # remove 会清空合并索引
         label.text = "after"
         sent = self.flush()
         kinds = [op["t"] for op in sent[0]["ops"]]
@@ -251,7 +245,6 @@ class TestPatchGeneration(WidgetTestCase):
         label.text = "x"
         self.app._send_invoke(label._id, "focus")
         self.assertEqual([m["op"] for m in self.host.sent], ["patch", "invoke"])
-
 
 class TestDestroyCleanup(WidgetTestCase):
     """回归：destroy 曾只发 remove，不注销 handler、不解绑变量。"""
@@ -283,7 +276,7 @@ class TestDestroyCleanup(WidgetTestCase):
 
         self.settle()
         before = len(self.host.sent)
-        var.set("b")  # 不应再向已移除节点发 patch
+        var.set("b") # 不应再向已移除节点发 patch
         self.settle()
         self.assertEqual(len(self.host.sent), before)
 
@@ -297,7 +290,6 @@ class TestDestroyCleanup(WidgetTestCase):
 
         self.assertNotIn(child._id, self.app._nodes)
         self.assertFalse(any(h in self.app._handlers for h in handler_ids))
-
 
 if __name__ == "__main__":
     unittest.main()

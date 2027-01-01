@@ -7,16 +7,6 @@ using Colors = Microsoft.UI.Colors;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 调色框：不再用 WinUI 原生 ColorPicker，也不再是内嵌的 RGB 滑块面板。
-///
-/// 形态改为「当前颜色色块 + 点击弹出独立的『编辑颜色』窗口」：
-/// 色块本身就是入口，点它打开 <see cref="ColorDialogWindow"/>（6×8 基本色板、
-/// 8×2 自定义色、色相/亮度区、HSV/RGB 数值框）。用户点「确定」才把颜色写回。
-///
-/// 对外契约与原生控件一致（<see cref="Color"/> 属性 + <see cref="ColorChanged"/>
-/// 事件），所以 ExtendedProperties / ExtendedEvents / QueryExecutor 的接线不变。
-/// </summary>
 internal sealed class CustomColorPicker : UserControl
 {
     private readonly Border _swatch;
@@ -62,7 +52,6 @@ internal sealed class CustomColorPicker : UserControl
         };
     }
 
-    /// <summary>颜色变化事件，参数就是新的 Color 值。</summary>
     public delegate void ColorChangedHandler(Color color);
 
     public event ColorChangedHandler? ColorChanged;
@@ -95,7 +84,6 @@ internal sealed class CustomColorPicker : UserControl
 
         var dialog = new ColorDialogWindow(_color, ApplyPickedColor);
         // 无论确定、取消还是点 ×，窗口关闭后都要清掉引用，
-        // 否则之后再点色块会因为 _dialog 非空而打不开。
         dialog.Closed += () => _dialog = null;
         _dialog = dialog;
         dialog.Show();

@@ -16,7 +16,6 @@ import sys
 
 import uniiewinui3 as ui
 
-
 def main() -> None:
     win = ui.Window(title="三种按钮", width=560, height=470, x=240, y=140)
 
@@ -88,7 +87,6 @@ def main() -> None:
         win.after(6000, win.quit)
 
     win.mainloop()
-
 
 if __name__ == "__main__":
     main()

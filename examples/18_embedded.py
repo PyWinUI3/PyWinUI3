@@ -20,9 +20,7 @@ import uniiewinui3 as ui
 
 app = ui.App()
 
-# ---------------------------------------------------------------------------
 # 父窗口
-# ---------------------------------------------------------------------------
 parent = ui.Window(app, title="父窗口 · 子窗口嵌在这里", width=900, height=640)
 ui.Label(parent, "父窗口", font_size=22, weight="semibold")
 ui.Label(
@@ -32,9 +30,7 @@ ui.Label(
     foreground="#8A8A8A",
 )
 
-# ---------------------------------------------------------------------------
 # 子窗口 A：highest
-# ---------------------------------------------------------------------------
 front = ui.Window(
     app,
     title="子窗口 · highest",
@@ -48,9 +44,7 @@ front = ui.Window(
 ui.Label(front, "highest", font_size=18, weight="semibold")
 ui.Label(front, "我压在 lowest 上面", font_size=12, foreground="#0F6CBD")
 
-# ---------------------------------------------------------------------------
 # 子窗口 B：lowest
-# ---------------------------------------------------------------------------
 back = ui.Window(
     app,
     title="子窗口 · lowest",
@@ -64,14 +58,9 @@ back = ui.Window(
 ui.Label(back, "lowest", font_size=18, weight="semibold")
 ui.Label(back, "和 highest 重叠的区域会被它盖住", font_size=12, foreground="#8A8A8A")
 
-
-# ---------------------------------------------------------------------------
-# 关闭按钮交给 Python：highest 接管，lowest 用默认行为（直接关）
-# ---------------------------------------------------------------------------
 def close_front(_event) -> None:
     print("[embedded] highest 的关闭请求交给了 Python", flush=True)
     front.close()
-
 
 front.on_close_request(close_front)
 

@@ -7,14 +7,6 @@ using Microsoft.UI.Xaml.Media;
 
 namespace UniieWinUI3.Host.Rendering;
 
-/// <summary>
-/// 自绘表格控件：真正的单元格网格（横竖线）+ 列头（排序/拖拽调宽/漏斗过滤）
-/// + 行选择复选框 + 自绘过滤菜单。不依赖第三方 NuGet。
-///
-/// 表头和数据行用同一批 ColumnWidth 源绑定列宽，拖拽时一起变。
-/// 每个单元格是一个 Border（右边框=竖线、下边框=横线），拼出完整网格。
-/// 拖拽手柄叠在表头单元格右缘，不占独立列，保证网格连续。
-/// </summary>
 internal sealed class CustomTableView : UserControl
 {
     internal sealed class ColumnWidth : DependencyObject
@@ -39,10 +31,8 @@ internal sealed class CustomTableView : UserControl
 
     private const double HandleWidth = 6;
 
-    /// <summary>行高固定才能按滚动位置算虚拟窗口，不猜高度。</summary>
     private const double RowHeight = 36;
 
-    /// <summary>上下各多实体化几行，滚动时不会出现空白。</summary>
     private const int OverscanRows = 8;
 
     private static readonly Thickness CellBorder = new(0, 0, 1, 1); // 右 + 下 = 网格线
@@ -85,10 +75,8 @@ internal sealed class CustomTableView : UserControl
 
     private readonly Microsoft.UI.Xaml.Media.Animation.Storyboard _fadeStoryboard = new();
 
-    /// <summary>可编辑模式：开启后双击单元格进入透明编辑框。</summary>
     public bool Editable { get; set; }
 
-    /// <summary>单元格编辑提交：(源行号, 列号, 列键, 新值, 旧值)。</summary>
     public event Action<int, int, string, string, string>? CellEdit;
 
     public CustomTableView()
@@ -169,7 +157,6 @@ internal sealed class CustomTableView : UserControl
         return box;
     }
 
-    /// <summary>列定义：字符串（表头=键）或 {"header","key","width"} 对象。</summary>
     public void SetColumns(JsonArray? array)
     {
         _columns.Clear();
@@ -254,7 +241,6 @@ internal sealed class CustomTableView : UserControl
         ApplyView();
     }
 
-    /// <summary>行数据：数组每项是一个对象 {键: 值}。</summary>
     public void SetRows(JsonArray? array)
     {
         _allRows.Clear();
@@ -301,10 +287,6 @@ internal sealed class CustomTableView : UserControl
         AnimateRowsIn();
     }
 
-    /// <summary>
-    /// 行虚拟化：只实体化滚动视口附近的若干行，上下用等高 spacer 撑出真实滚动范围。
-    /// 行号仍是 _viewRows 的全局索引，所以选中、排序、过滤语义不变。
-    /// </summary>
     private void UpdateVirtualRows(bool force = false)
     {
         var viewport = _scroller.ViewportHeight > 0
@@ -314,7 +296,6 @@ internal sealed class CustomTableView : UserControl
         var first = Math.Max(0, (int)Math.Floor(offset / RowHeight) - OverscanRows);
         var wanted = Math.Max(1, (int)Math.Ceiling(viewport / RowHeight) + OverscanRows * 2);
         // 过滤/排序后行数可能骤减，ScrollViewer 的旧 offset 会暂时越界；
-        // 这里主动夹住窗口起点，避免 top spacer 比真实数据还高。
         first = Math.Min(first, Math.Max(0, _viewRows.Count - wanted));
         var last = Math.Min(_viewRows.Count, first + wanted);
 
@@ -358,10 +339,6 @@ internal sealed class CustomTableView : UserControl
         }
     }
 
-    /// <summary>
-    /// 刷新所有选中框。相邻选中格子的共边隐藏、共角抹平，
-    /// 让连通的选中区看起来是一个整体圆角矩形，而不是一堆小格子。
-    /// </summary>
     private void RefreshSelection()
     {
         const double r = 6;
@@ -424,7 +401,6 @@ internal sealed class CustomTableView : UserControl
         }
     }
 
-    /// <summary>当前选中单元格，按 (行,列) 返回，供 Python 查询。</summary>
     public JsonArray GetSelectedCells()
     {
         var result = new JsonArray();
@@ -439,7 +415,6 @@ internal sealed class CustomTableView : UserControl
         return result;
     }
 
-    /// <summary>由 Python 设置选中单元格：数组每项 [行,列]。</summary>
     public void SetSelectedCells(JsonArray? cells)
     {
         _selectedCells.Clear();
@@ -461,7 +436,6 @@ internal sealed class CustomTableView : UserControl
         RefreshSelection();
     }
 
-    /// <summary>框选：把 (r1,c1) 到 (r2,c2) 的矩形区域全部选中。</summary>
     private void SelectRect(int r1, int c1, int r2, int c2)
     {
         _selectedCells.Clear();
@@ -480,7 +454,6 @@ internal sealed class CustomTableView : UserControl
     private CellMark? FindMark(int row, int col) =>
         _cellOverlays.FirstOrDefault(m => m.Row == row && m.Col == col);
 
-    /// <summary>按圆心用三次贝塞尔逼近 1/4 圆（方向由几何决定，不依赖 sweep）。</summary>
     private static Microsoft.UI.Xaml.Media.PathGeometry ArcPath(
         Windows.Foundation.Point start, Windows.Foundation.Point center,
         Windows.Foundation.Point end)
@@ -489,8 +462,6 @@ internal sealed class CustomTableView : UserControl
         var va = new Windows.Foundation.Point(start.X - center.X, start.Y - center.Y);
         var vb = new Windows.Foundation.Point(end.X - center.X, end.Y - center.Y);
 
-        // 起点与终点的切线必须是同一旋转方向（都 +90° 或都 -90°），
-        // 否则弧会被拧反。先定起点方向，终点沿用同一个 sign。
         var plus90 = new Windows.Foundation.Point(-va.Y, va.X);
         var sign = plus90.X * (end.X - start.X) + plus90.Y * (end.Y - start.Y) >= 0 ? 1 : -1;
         var ta = sign > 0 ? new Windows.Foundation.Point(-va.Y, va.X)
@@ -533,7 +504,6 @@ internal sealed class CustomTableView : UserControl
 
     private FrameworkElement BuildRow(Dictionary<string, object?> row, int rowIndex)
     {
-        // 固定高度是虚拟化的前提；不要把行内容撑高，否则滚动位置与实际高度会脱节。
         var grid = new Grid { Height = RowHeight };
         AddColumnDefinitions(grid);
 
@@ -583,7 +553,6 @@ internal sealed class CustomTableView : UserControl
 
             cell.PointerPressed += (_, e) =>
             {
-                // 自己判双击：PointerPressed 设了 Handled，系统 DoubleTapped 不会触发。
                 var now = DateTime.UtcNow;
                 if (Editable
                     && _lastTapRow == capturedRow && _lastTapCol == capturedCol
@@ -639,10 +608,6 @@ internal sealed class CustomTableView : UserControl
         return grid;
     }
 
-    /// <summary>
-    /// 在单元格内放一个透明 TextBox 编辑文本：Enter 或失焦提交并变回 TextBlock，
-    /// Esc 取消；提交后更新行数据并通过 CellEdit 事件把新值回传。
-    /// </summary>
     private void BeginCellEdit(
         Border cell, TextBlock text, Dictionary<string, object?> row, int colIndex, Column col)
     {
@@ -660,8 +625,6 @@ internal sealed class CustomTableView : UserControl
         var sourceRow = _allRows.IndexOf(row);
         // 和标题栏搜索框同一套对齐算法：文字占的是行高（pt → px 约 ×1.334），
         // 上下按「行高 - 字号行高」平分，左侧与 TextBlock 的 8px margin 对齐，
-        // 并显式指定 TextAlignment/HorizontalContentAlignment/VerticalContentAlignment，
-        // 否则 TextBox 默认样式的文字/光标会和原文本错位。
         const double ptToPx = 1.334;
         var fontSize = text.FontSize;
         var vpad = Math.Max(0, (RowHeight - fontSize * ptToPx) / 2.0);
@@ -729,7 +692,6 @@ internal sealed class CustomTableView : UserControl
         editor.SelectAll();
     }
 
-    /// <summary>四角内凹弧的承载 Path：6×6，贴对应角，默认无内容。</summary>
     private Microsoft.UI.Xaml.Shapes.Path CornerArc(
         HorizontalAlignment h, VerticalAlignment v) => new()
     {

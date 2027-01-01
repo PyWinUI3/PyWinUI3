@@ -14,7 +14,6 @@ from typing import Any, ClassVar, Iterable
 from . import protocol
 from .widgets import Widget
 
-
 class _ValueWidget(Widget):
     """带一个主值的控件共用的 ``value`` / ``get()`` / ``set()``。"""
 
@@ -37,13 +36,11 @@ class _ValueWidget(Widget):
     def set(self, value: Any) -> None:
         self.value = value
 
-
 class _TextWidget(_ValueWidget):
     _value_key: ClassVar[str] = "text"
     _default: ClassVar[Any] = ""
     _var_prop: ClassVar[str | None] = "text"
     _var_field: ClassVar[str | None] = "text"
-
 
 class _ItemsWidget(Widget):
     """带 ``items`` 列表的控件共用选中项读取。"""
@@ -82,11 +79,7 @@ class _ItemsWidget(Widget):
     def scroll_to(self, index: int = 0) -> None:
         self._app._send_invoke(self._id, "scroll_to", {"index": index})
 
-
-# --------------------------------------------------------------------------
 # 表单输入
-# --------------------------------------------------------------------------
-
 
 class NumberBox(_ValueWidget):
     """带上下微调按钮的数字输入框。
@@ -107,7 +100,6 @@ class NumberBox(_ValueWidget):
         step_frequency: float = 1,
         **kwargs: Any,
     ):
-        # ±inf 不能进 JSON，只在用户真的给了有限值时才下发
         props: dict[str, Any] = {"value": value, "step_frequency": step_frequency}
         if min != -float("inf"):
             props["min"] = min
@@ -116,7 +108,6 @@ class NumberBox(_ValueWidget):
         props.update(kwargs)
         super().__init__(master, **props)
 
-
 class PasswordBox(_TextWidget):
     """密码输入框（比 ``Entry(password=True)`` 更直白的类型名）。"""
 
@@ -124,7 +115,6 @@ class PasswordBox(_TextWidget):
 
     def __init__(self, master: Any, text: str = "", **kwargs: Any):
         super().__init__(master, text=text, **kwargs)
-
 
 class Icon(Widget):
     """图标节点（Segoe Fluent Icons 码点）。
@@ -140,7 +130,6 @@ class Icon(Widget):
 
     def __init__(self, master: Any, glyph: str = "", **kwargs: Any):
         super().__init__(master, glyph=glyph, **kwargs)
-
 
 class RichTextBlock(_TextWidget):
     """只读富文本块。
@@ -161,10 +150,8 @@ class RichTextBlock(_TextWidget):
     _type = "RichTextBlock"
 
     def __init__(self, master: Any, text: str = "", **kwargs: Any):
-        # 默认换行，但允许调用方覆盖（之前硬编码会导致 wrap= 重复传参报错）
         kwargs.setdefault("wrap", True)
         super().__init__(master, text=text, **kwargs)
-
 
 class RichEditBox(_TextWidget):
     """多行可编辑富文本框。
@@ -179,7 +166,6 @@ class RichEditBox(_TextWidget):
     def __init__(self, master: Any, text: str = "", **kwargs: Any):
         kwargs.setdefault("height", 120)
         super().__init__(master, text=text, **kwargs)
-
 
 class AutoSuggestBox(_TextWidget):
     """带建议列表的搜索框。
@@ -202,7 +188,6 @@ class AutoSuggestBox(_TextWidget):
             kwargs.setdefault("items", list(items))
         super().__init__(master, text=text, **kwargs)
 
-
 class DatePicker(_ValueWidget):
     """日期选择。``date`` 用 ``YYYY-MM-DD`` 字符串。"""
 
@@ -214,7 +199,6 @@ class DatePicker(_ValueWidget):
 
     def __init__(self, master: Any, date: str = "", **kwargs: Any):
         super().__init__(master, date=date, **kwargs)
-
 
 class TimePicker(_ValueWidget):
     """时间选择。``time`` 用 ``HH:MM`` 字符串。"""
@@ -228,12 +212,10 @@ class TimePicker(_ValueWidget):
     def __init__(self, master: Any, time: str = "12:00", **kwargs: Any):
         super().__init__(master, time=time, **kwargs)
 
-
 class CalendarDatePicker(DatePicker):
     """下拉日历式的日期选择。"""
 
     _type = "CalendarDatePicker"
-
 
 class CalendarView(DatePicker):
     """整月日历。``selection_mode`` 可取 ``single`` / ``multiple`` / ``none``。
@@ -253,7 +235,6 @@ class CalendarView(DatePicker):
         """当前选中的全部日期（多选），``YYYY-MM-DD`` 字符串列表。"""
         return list(self._props.get("dates") or ([self.value] if self.value else []))
 
-
 class RatingControl(_ValueWidget):
     """星级评分，``value`` 默认 0，``max_rating`` 默认 5。"""
 
@@ -261,7 +242,6 @@ class RatingControl(_ValueWidget):
 
     def __init__(self, master: Any, value: float = 0, **kwargs: Any):
         super().__init__(master, value=value, **kwargs)
-
 
 class ColorPicker(_ValueWidget):
     """颜色选择器。``color`` 用 ``#AARRGGBB`` 或 ``#RRGGBB``。"""
@@ -275,7 +255,6 @@ class ColorPicker(_ValueWidget):
     def __init__(self, master: Any, color: str = "#FFFFFFFF", **kwargs: Any):
         super().__init__(master, color=color, **kwargs)
 
-
 class DropDownButton(Widget):
     """点击弹出菜单的按钮；菜单项用 ``set_menu()`` 设置，点击回 ``menu`` 事件。"""
 
@@ -283,7 +262,6 @@ class DropDownButton(Widget):
 
     def __init__(self, master: Any, text: str = "选择", **kwargs: Any):
         super().__init__(master, text=text, **kwargs)
-
 
 class ToggleSplitButton(Widget):
     """带开关状态的分段按钮。"""
@@ -303,7 +281,6 @@ class ToggleSplitButton(Widget):
     def value(self, checked: bool) -> None:
         self.configure(checked=checked)
 
-
 class PersonPicture(Widget):
     """头像。``display_name`` 显示姓名，``initials`` 直接指定首字母。"""
 
@@ -312,11 +289,7 @@ class PersonPicture(Widget):
     def __init__(self, master: Any, display_name: str = "", **kwargs: Any):
         super().__init__(master, display_name=display_name, **kwargs)
 
-
-# --------------------------------------------------------------------------
 # 数据 / 导航
-# --------------------------------------------------------------------------
-
 
 class DataGrid(Widget):
     """表格（宿主自绘）。
@@ -411,7 +384,6 @@ class DataGrid(Widget):
         """清空选中。"""
         self.set_selected_cells([])
 
-
 class GridView(_ItemsWidget):
     """网格列表。``selection_mode`` 支持 ``single`` / ``multiple`` / ``extended``。"""
 
@@ -420,7 +392,6 @@ class GridView(_ItemsWidget):
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         kwargs.setdefault("height", 200)
         super().__init__(master, items, **kwargs)
-
 
 class FlipView(_ItemsWidget):
     """一次显示一项、可左右翻页的列表。"""
@@ -431,7 +402,6 @@ class FlipView(_ItemsWidget):
         kwargs.setdefault("height", 200)
         super().__init__(master, items, **kwargs)
 
-
 class Pivot(_ItemsWidget):
     """顶部标签切换。"""
 
@@ -440,7 +410,6 @@ class Pivot(_ItemsWidget):
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         kwargs.setdefault("height", 200)
         super().__init__(master, items, **kwargs)
-
 
 class TabView(_ItemsWidget):
     """标签页容器。
@@ -468,8 +437,6 @@ class TabView(_ItemsWidget):
         super().__init__(master, items, **kwargs)
 
     def _on_event(self, event: Any) -> None:
-        # 内部钩子先于用户回调执行，且不会被 bind() 覆盖（见 App._dispatch_event）。
-        # 用户点关闭时把对应节点从 Python 侧控件树里摘掉，否则宿主移除了标签、
         # Python 还留着一个孤儿节点，后续 set/query 都会报 unknown-node。
         if event.name != "tabCloseRequested":
             return
@@ -492,7 +459,6 @@ class TabView(_ItemsWidget):
     def add_pinned(self, text: str, **kwargs: Any) -> "PinnedTab":
         """追加一个不可移动、不可关闭的固定选项卡（同样是标签页）。"""
         return PinnedTab(self, text, **kwargs)
-
 
 class PinnedTab(Widget):
     """固定选项卡：真正的标签页，只是不能关闭、不能拖动重排。
@@ -517,7 +483,6 @@ class PinnedTab(Widget):
     def select(self) -> None:
         """把这个固定选项卡切到前台（和点它一下等价）。"""
         self._app._send_invoke(self._id, "select_tab")
-
 
 class TabPage(Widget):
     """普通标签页：可拖动重排、可关闭，并且能放子控件。
@@ -548,7 +513,6 @@ class TabPage(Widget):
         """把这个标签页切到前台。"""
         self._app._send_invoke(self._id, "select_tab")
 
-
 class TreeView(_ItemsWidget):
     """树。``items`` 里可以放 ``{"label": "父", "children": [...]}`` 表示层级。"""
 
@@ -557,7 +521,6 @@ class TreeView(_ItemsWidget):
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         kwargs.setdefault("height", 220)
         super().__init__(master, items, **kwargs)
-
 
 class NavigationView(_ItemsWidget):
     """WinUI 原生导航侧栏（和用 ListBox 模拟的自动收缩侧栏不是一回事）。
@@ -572,7 +535,6 @@ class NavigationView(_ItemsWidget):
         kwargs.setdefault("height", 320)
         super().__init__(master, items, **kwargs)
 
-
 class MenuBar(_ItemsWidget):
     """顶部菜单栏，点击项回 ``click`` 事件，``e.data["index"]`` 是下标。"""
 
@@ -581,7 +543,6 @@ class MenuBar(_ItemsWidget):
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         super().__init__(master, items, **kwargs)
 
-
 class CommandBar(_ItemsWidget):
     """命令栏，点击回 ``click`` 事件。"""
 
@@ -589,7 +550,6 @@ class CommandBar(_ItemsWidget):
 
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         super().__init__(master, items, **kwargs)
-
 
 class ToolBar(Widget):
     """内置工具栏。
@@ -631,7 +591,6 @@ class ToolBar(Widget):
     def clear(self) -> None:
         self.configure(items=[])
 
-
 class BreadcrumbBar(_ItemsWidget):
     """面包屑导航，点击回 ``itemClick`` 事件。"""
 
@@ -639,7 +598,6 @@ class BreadcrumbBar(_ItemsWidget):
 
     def __init__(self, master: Any, items: Iterable[Any] | None = None, **kwargs: Any):
         super().__init__(master, items, **kwargs)
-
 
 class ItemsView(_ItemsWidget):
     """WinUI 1.8 的现代化集合视图（列表/网格统一控件）。"""
@@ -650,23 +608,17 @@ class ItemsView(_ItemsWidget):
         kwargs.setdefault("height", 200)
         super().__init__(master, items, **kwargs)
 
-
 class RadioButtons(_ItemsWidget):
     """成组单选按钮。"""
 
     _type = "RadioButtons"
-
 
 class SelectorBar(_ItemsWidget):
     """WinUI 1.8 的选择条。"""
 
     _type = "SelectorBar"
 
-
-# --------------------------------------------------------------------------
 # 信息 / 容器
-# --------------------------------------------------------------------------
-
 
 class InfoBar(Widget):
     """应用内提示条。``severity`` 可取 ``info`` / ``success`` / ``warning`` / ``error``。"""
@@ -689,7 +641,6 @@ class InfoBar(Widget):
 
     def hide(self) -> None:
         self._app._send_invoke(self._id, "hide")
-
 
 class Expander(Widget):
     """可折叠容器，子控件放在 Content 里。"""
@@ -715,18 +666,15 @@ class Expander(Widget):
     def hide(self) -> None:
         self._app._send_invoke(self._id, "hide")
 
-
 class BorderBox(Widget):
     """带背景/边框的通用容器，可以放子控件。"""
 
     _type = "BorderBox"
 
-
 class Viewbox(Widget):
     """把子内容等比缩放填满可用空间。"""
 
     _type = "Viewbox"
-
 
 class RelativePanel(Widget):
     """相对布局面板，按子控件之间的关系定位。
@@ -754,7 +702,6 @@ class RelativePanel(Widget):
         kwargs.setdefault("height", 160)
         super().__init__(master, **kwargs)
 
-
 class TwoPaneView(Widget):
     """双栏容器，子控件进 Pane1；``pane_priority`` 可切到 Pane2。"""
 
@@ -764,7 +711,6 @@ class TwoPaneView(Widget):
         kwargs.setdefault("height", 220)
         super().__init__(master, **kwargs)
 
-
 class RefreshContainer(Widget):
     """下拉刷新容器，触发 ``refreshRequested`` 事件。"""
 
@@ -773,7 +719,6 @@ class RefreshContainer(Widget):
     def __init__(self, master: Any, **kwargs: Any):
         kwargs.setdefault("height", 200)
         super().__init__(master, **kwargs)
-
 
 class Canvas(Widget):
     """画布，同名双逻辑——按有没有 ``shapes`` 自动选渲染路径：
@@ -821,7 +766,6 @@ class Canvas(Widget):
             return
         self._app._send_invoke(self._id, "update_shapes", {"updates": updates})
 
-
 class VMPlace(Widget):
     """虚拟绝对定位容器，对应 tkinter 的 ``place()`` 布局。
 
@@ -848,7 +792,6 @@ class VMPlace(Widget):
 
     def __init__(self, master: Any, **kwargs: Any):
         super().__init__(master, **kwargs)
-
 
 class Svg(Widget):
     """完整 SVG 控件。
@@ -890,7 +833,6 @@ class Svg(Widget):
         """运行期替换文件路径 / data URI / XML 文本。"""
         self.configure(source=source)
 
-
 class _Shape(Widget):
     """图元基类：统一 ``fill`` / ``stroke`` / ``stroke_width`` 入口。
 
@@ -914,18 +856,15 @@ class _Shape(Widget):
             kwargs["stroke_width"] = stroke_width
         super().__init__(master, **kwargs)
 
-
 class Rect(_Shape):
     """矩形。``left`` / ``top`` 定位，``radius_x`` / ``radius_y`` 圆角。"""
 
     _type = "Rect"
 
-
 class Ellipse(_Shape):
     """椭圆，尺寸由 ``width`` / ``height`` 决定。"""
 
     _type = "Ellipse"
-
 
 class Line(_Shape):
     """直线：``x1, y1`` → ``x2, y2``。"""
@@ -935,7 +874,6 @@ class Line(_Shape):
     def __init__(self, master: Any, x1: float = 0, y1: float = 0, x2: float = 0, y2: float = 0, **kwargs: Any):
         kwargs.update({"x1": x1, "y1": y1, "x2": x2, "y2": y2})
         super().__init__(master, **kwargs)
-
 
 class Path(_Shape):
     """路径，``d`` 用 SVG 路径语法（M / L / C / Q / A / Z …）。
@@ -950,7 +888,6 @@ class Path(_Shape):
             kwargs["d"] = d
         super().__init__(master, **kwargs)
 
-
 class Polygon(_Shape):
     """闭合多边形，``points`` 用 ``[[x, y], ...]``。"""
 
@@ -961,12 +898,10 @@ class Polygon(_Shape):
             kwargs["points"] = points
         super().__init__(master, **kwargs)
 
-
 class Polyline(Polygon):
     """折线（不闭合），与 Polygon 同构。"""
 
     _type = "Polyline"
-
 
 class Canvas2D(Canvas):
     """Win2D 批量画布，:class:`Canvas` 的强制 shapes 别名。
@@ -990,10 +925,8 @@ class Canvas2D(Canvas):
     改 ``shapes`` 会触发整块重绘；``shapes`` 也可以直接赋值。
     """
 
-    # 同名双逻辑：与 Canvas 发同一个节点类型，构造时强制带 shapes 走 Win2D 路径。
     def __init__(self, master: Any, shapes: list[dict[str, Any]] | None = None, **kwargs: Any):
         super().__init__(master, shapes=shapes if shapes is not None else [], **kwargs)
-
 
 def checker_texture(
     width: int = 128,
@@ -1028,7 +961,6 @@ def checker_texture(
             data.extend((bl, g, r, 255))
     return {"width": width, "height": height, "data": data}
 
-
 def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]:
     """生成单色纹理，常用于给无贴图网格加一层统一底色。"""
     text = color.lstrip("#")
@@ -1042,7 +974,6 @@ def solid_texture(color: str, width: int = 4, height: int = 4) -> dict[str, Any]
         "height": height,
         "data": [b, g, r, 255] * (width * height),
     }
-
 
 def png_texture(path: str | Path) -> dict[str, Any]:
     """读取 PNG 文件为纹理字典（仅标准库，支持 8 位 RGB/RGBA、非隔行）。
@@ -1118,7 +1049,6 @@ def png_texture(path: str | Path) -> dict[str, Any]:
 
     return {"width": width, "height": height, "data": out}
 
-
 class Viewport3D(Widget):
     """D3D11 三维视口：真 GPU 管线，可切换着色模型、材质与纹理。
 
@@ -1183,7 +1113,6 @@ class Viewport3D(Widget):
         if material is not None:
             kwargs["material"] = material
         super().__init__(master, **kwargs)
-
 
 class TrayIcon:
     """系统托盘图标。
@@ -1255,11 +1184,9 @@ class TrayIcon:
         if handler:
             handler(None)
 
-
 def _default_app() -> Any:
     from .app import App
     return App.default()
-
 
 __all__ = [
     "NumberBox",
