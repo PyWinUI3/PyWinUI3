@@ -7,7 +7,7 @@
 - `pip install uniiewinui3` 现在只装 Python 代码（几十 KB），不再把 140+ MB 的宿主打进 wheel；wheel 仍保留 `win_amd64` / `win_arm64` 平台标签，让非 Windows 在 pip 安装阶段就被拒绝。
 - 新增 **`uniiewinui3.install_host()`**：按当前版本与 CPU 架构从 GitHub Release 下载 `UniieWinUI3.Host-<版本>-win-<x64|arm64>.zip`，校验 `.sha256` 后解压到 `%LOCALAPPDATA%\UniieWinUI3\Host\<版本>\<架构>\`。
 - **注册表标记**：`HKCU\Software\UniieWinUI3\HostInstalled` 在宿主安装成功后写为 `1`；`import uniiewinui3` 时若该值不为 `1`，会输出安装提示（不会中断导入）。
-- `locate_host()` 查找顺序：环境变量 `UNIIEWINUI3_HOST` → 宿主缓存目录 → 包内 `runtime/`（兼容本地开发 / 旧版安装）→ 源码树构建产物；找不到时给出 `python -c "import uniiewinui3; uniiewinui3.install_host()"` 提示。
+- 宿主定位改为包内部实现（`_locate_host()`，禁止外部调用）：查找顺序为环境变量 `UNIIEWINUI3_HOST` → 宿主缓存目录 → 包内 `runtime/`（兼容本地开发 / 完整 wheel）→ 源码树构建产物；找不到时提示运行 `python -c "import uniiewinui3; uniiewinui3.install_host()"`。
 - 支持环境变量 `UNIIEWINUI3_MIRROR` 指定镜像基址（镜像失败自动回退 GitHub Release），`install_host(url=..., force=True, version=...)` 可手动指定 zip 或重装。
 
 ## GitHub Release 仍保留完整 wheel

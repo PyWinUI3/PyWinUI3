@@ -1958,20 +1958,18 @@ def hello(pid: int, client: str = CLIENT_ID) -> dict[str, Any]:
 def invoke(node_id: str, method: str, args: dict[str, Any] | None = None, session: str = 'main') -> dict[str, Any]:
 ```
 
-### `locate_host`
+### `install_host`
 
-定义位置：`python/uniiewinui3/transport.py`
+定义位置：`python/uniiewinui3/installer.py`
 
 ```python
-def locate_host() -> Path:
+def install_host(*, version: str | None = None, force: bool = False,
+                 url: str | None = None) -> Path:
 ```
 
-定位宿主可执行文件。
-
-查找顺序：
-  1. 环境变量 ``UNIIEWINUI3_HOST``
-  2. 包内自带的 ``runtime/UniieWinUI3.Host/``（发布形态）
-  3. 源码树里 ``host/UniieWinUI3.Host/bin/**``（开发形态，取最新构建）
+从 GitHub Release 下载对应版本与架构的宿主 zip，校验 sha256 后解压到
+`%LOCALAPPDATA%\UniieWinUI3\Host\<版本>\<架构>\`，并在注册表写入已安装标记。
+宿主的定位由包内部完成，调用方无需也不应查找宿主路径。
 
 ### `message_type`
 

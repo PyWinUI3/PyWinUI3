@@ -10,7 +10,7 @@ GitHub Release 里。首次使用（或换架构 / 清缓存）后执行::
 
     %LOCALAPPDATA%\\UniieWinUI3\\Host\\<版本>\\<x64|arm64>\\
 
-``transport.locate_host()`` 会自动从这里找到宿主。
+``transport._locate_host()`` 会自动从这里找到宿主（内部函数，外部不要调用）。
 """
 
 from __future__ import annotations

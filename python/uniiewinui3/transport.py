@@ -31,7 +31,7 @@ HOST_PATH_ENV = "UNIIEWINUI3_HOST"
 INSTALL_HOST_COMMAND = 'python -c "import uniiewinui3; uniiewinui3.install_host()"'
 
 
-def locate_host() -> Path:
+def _locate_host() -> Path:
     """定位宿主可执行文件。
 
     查找顺序：
@@ -85,7 +85,7 @@ class HostProcess:
     """一个宿主进程实例，提供线程安全的消息收发。"""
 
     def __init__(self, exe: Path | str | None = None, *, extra_args: list[str] | None = None):
-        self._exe = Path(exe) if exe else locate_host()
+        self._exe = Path(exe) if exe else _locate_host()
         self._extra_args = extra_args or []
         self._proc: subprocess.Popen[bytes] | None = None
         self._queue: queue.Queue[dict[str, Any] | object] = queue.Queue()

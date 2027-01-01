@@ -64,13 +64,12 @@ win.mainloop()
 ```python
 import uniiewinui3 as ui
 print(ui.__file__)                      # 模块从哪加载
-from uniiewinui3.transport import locate_host
-print(locate_host())                    # 宿主 exe 在哪
 ```
 
-若 `locate_host()` 抛「找不到宿主」，先确认 wheel 是对应架构的版本（x64 机器不能用
-arm64 wheel），或用 `UNIIEWINUI3_HOST` 显式指定 exe 路径。`pip install -e python` 的
-开发版会从源码树找宿主。
+宿主的定位由包内部自动完成，不提供外部查询接口。若启动时报「找不到宿主」，
+先运行 `python -c "import uniiewinui3; uniiewinui3.install_host()"` 下载宿主；
+或用 `UNIIEWINUI3_HOST` 显式指定 exe 路径。`pip install -e python` 的开发版
+可从源码树找宿主。
 
 ---
 
@@ -448,7 +447,7 @@ panel.micro([
 | 现象 | 原因 / 解法 |
 |---|---|
 | 双击示例没反应、找不到 `uniiewinui3` | 没装包。装 wheel 或 `pip install -e python`；别用裸 `python`（可能是别的解释器） |
-| 「找不到宿主」 | wheel 架构与机器不符，或开发版宿主没构建。用 `locate_host()` 排查，或设 `UNIIEWINUI3_HOST` |
+| 「找不到宿主」 | 尚未安装宿主，运行 `python -c "import uniiewinui3; uniiewinui3.install_host()"`；或用 `UNIIEWINUI3_HOST` 显式指定 |
 | 侧栏撑不满整窗高度 | 没用 `layout="grid"`，`*` 行拿不到真实剩余高度 |
 | 深色主题下白底白字 | 示例自己写死了浅色 `background=`。去掉硬编码，让控件跟随主题 |
 | 看不到 Acrylic / Mica 效果 | 内容区被不透明底色盖住了；确认没给根容器刷不透明 `background` |
